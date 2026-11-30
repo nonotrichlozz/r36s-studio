@@ -122,6 +122,7 @@ sealed interface DialogState {
     data class Message(val text: String) : DialogState
     data class ConfirmCopy(val items: List<CopyItem>, val space: String, val folder: String) : DialogState
     data class ConfirmDelete(val name: String, val sizeBytes: Long, val space: String, val folder: String) : DialogState
+    data object ConfirmRomStore : DialogState
 }
 
 /** Un fichier du téléphone à copier sur la carte. */
@@ -729,6 +730,71 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } finally {
                 browserWriting = false
             }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // R36S ROM STORE : déposer son installateur dans « ports » (exFAT)
+    // ------------------------------------------------------------------
+
+    fun askRomStore() {
+        if (!canStartCardAction()) return
+        _state.update { it.copy(dialog = DialogState.ConfirmRomStore) }
+    }
+
+    fun confirmRomStore() {
+        dismissDialog()
+        if (busy) return
+        val ready = _state.value.card as? CardState.Ready ?: return
+        if (ready.writeProtected) {
+            showMessage(Strings.ERROR_WRITE_PROTECTED)
+            return
+        }
+        startOperation(Strings.OP_ROM_STORE, Strings.PHASE_DOWNLOAD, cardOperation = true) { token ->
+            // 1. Installateur officiel, épinglé et vérifié (SHA-256) avant de toucher à la carte.
+            log(Strings.logDownloading(RomStore.FILE_NAME))
+            val directory = File(app.getExternalFilesDir(null) ?: app.filesDir, "RomStore")
+            val file = Firmwares.download(RomStore.ASSET, directory, token, ProgressMeter(progressListener))
+            log(Strings.LOG_DOWNLOAD_VERIFIED, LogKind.SUCCESS)
+
+            // 2. L'espace de jeux exFAT qui a un dossier « ports » à sa racine.
+            setPhase(Strings.PHASE_ROM_STORE_FIND)
+            val block = acquire(ready.device).block
+            val readOnly = ReadOnlyBlockDevice(block)
+            var target: PartitionInfo? = null
+            var ports: FsEntry? = null
+            for (p in PartitionList.read(readOnly)) {
+                val volume = try {
+                    Filesystems.open(VolumeReader(readOnly, p.startBytes, p.sizeBytes))
+                } catch (e: IOException) {
+                    continue
+                }
+                if (volume !is ExFatVolume) continue
+                val found = RomStore.findPortsFolder(volume.listRoot()) ?: continue
+                target = p
+                ports = found
+                break
+            }
+            if (target == null || ports == null) {
+                log(Strings.ERROR_ROM_STORE_NO_PORTS, LogKind.ERROR)
+                return@startOperation
+            }
+            log(Strings.logDetail("espace ${target.number} : début à l'octet ${target.startBytes}, dossier ${ports.name}"), LogKind.DETAIL)
+
+            // 3. Copie + relecture, comme une copie de jeu (remplace une ancienne version du même installateur).
+            setPhase(Strings.PHASE_COPY)
+            val writer = ExFatWriter(block, target.startBytes, target.sizeBytes)
+            val meter = ProgressMeter(progressListener)
+            val progress = CopyProgress { done, total, work -> meter.update(done, total, work, force = done == total) }
+            log(Strings.LOG_COPY_WRITE)
+            val added = writer.copyFile(listOf(ports.name), RomStore.FILE_NAME, file.length(), { FileInputStream(file) }, token, progress, replace = true)
+            log(Strings.logDetail(writer.lastPlanDescription), LogKind.DETAIL)
+            log(Strings.LOG_COPY_VERIFY)
+            setPhase(Strings.PHASE_VERIFY)
+            meter.reset()
+            writer.verify(added, { FileInputStream(file) }, token, progress)
+            log(Strings.LOG_ROM_STORE_DONE, LogKind.SUCCESS)
+            log(Strings.LOG_ROM_STORE_NEXT)
         }
     }
 

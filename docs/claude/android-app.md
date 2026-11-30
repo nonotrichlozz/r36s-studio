@@ -348,6 +348,31 @@ l'ancien fichier toujours intact. Aucun `mkfs.exfat`/`fsck.exfat` n'existe dans
 l'environnement de travail : le vérificateur maison est le meilleur contrôle
 disponible, il ne remplace pas `chkdsk` sur une vraie carte.
 
+## R36S ROM STORE (2026-11-30)
+
+Demande d'Arnaud : que l'appli Android propose R36S ROM STORE, comme la
+version ordinateur (`data/portmaster_ports.json`, tuto
+`docs/tutos/r36s-rom-store.md` (branche main)). Appli communautaire de JammesPark
+(GPL-3.0, BETA, Lua/LÖVE) : boutique qui s'ouvre dans « Ports » sur la
+console et installe jeux, BIOS et thèmes en Wi-Fi.
+
+- Tuile « Installer R36S ROM STORE » (section « Ta carte ») -> fenêtre de
+  confirmation (non rouge : un fichier ajouté, rien d'effacé) -> opération
+  `OP_ROM_STORE`.
+- `RomStore.kt` : installateur officiel `INSTALAR_R36S_ROM_STORE.sh`,
+  **épinglé sur l'étiquette `store-v0.7.3-beta`** avec sa SHA-256 (52 008
+  octets) et téléchargé par `Firmwares.download` (jamais sans empreinte).
+  Nouvelle version : changer `VERSION`, l'adresse et l'empreinte ensemble.
+- Destination : premier espace **exFAT** dont la racine contient un dossier
+  `ports` (casse ignorée), cherché en lecture seule ; copie par
+  `ExFatWriter.copyFile(replace = true)` puis `verify`, mêmes protections que
+  la copie de jeux. Sans dossier `ports` : rien n'est écrit, message
+  « démarre une fois la console ». Le dossier n'est jamais créé (l'écrivain
+  ne sait pas créer de dossier).
+- Le reste (téléchargement de l'appli complète) est fait par la console au
+  premier lancement de l'installateur, en Wi-Fi.
+- Jamais lancé sur une vraie carte.
+
 ## Mes pages web (2026-11-17)
 
 Pendant de la tuile « Web » personnelle de la version ordinateur

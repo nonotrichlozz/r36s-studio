@@ -157,6 +157,13 @@ fun MainScreen(viewModel: MainViewModel, keepScreenOn: (Boolean) -> Unit) {
                     enabled = !busy,
                     onClick = viewModel::openBrowser,
                 )
+                Tile(
+                    title = Strings.TILE_ROM_STORE,
+                    description = Strings.TILE_ROM_STORE_DESC,
+                    ready = cardReady,
+                    enabled = !busy,
+                    onClick = viewModel::askRomStore,
+                )
 
                 if (state.webShortcuts.isNotEmpty()) {
                     Text(
@@ -269,6 +276,10 @@ fun MainScreen(viewModel: MainViewModel, keepScreenOn: (Boolean) -> Unit) {
                 dialog = dialog,
                 onCancel = viewModel::dismissDialog,
                 onConfirm = { viewModel.confirmDelete(dialog) },
+            )
+            DialogState.ConfirmRomStore -> ConfirmRomStoreDialog(
+                onCancel = viewModel::dismissDialog,
+                onConfirm = viewModel::confirmRomStore,
             )
             is DialogState.Message -> MessageDialog(text = dialog.text, onDismiss = viewModel::dismissDialog)
         }
@@ -674,6 +685,20 @@ private fun ConfirmDeleteDialog(dialog: DialogState.ConfirmDelete, onCancel: () 
             ) {
                 Text(Strings.CONFIRM_DELETE_GO, fontWeight = FontWeight.Bold)
             }
+        }
+    }
+}
+
+/** R36S ROM STORE : un fichier ajouté dans « ports », rien d'effacé, donc pas de fenêtre rouge. */
+@Composable
+private fun ConfirmRomStoreDialog(onCancel: () -> Unit, onConfirm: () -> Unit) {
+    DialogPanel(onDismiss = onCancel) {
+        Text(Strings.CONFIRM_ROM_STORE_TITLE, color = Palette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(Strings.CONFIRM_ROM_STORE_TEXT, color = Palette.TextPrimary, fontSize = 14.sp)
+        Text(Strings.CONFIRM_ROM_STORE_NOTE, color = Palette.TextSecondary, fontSize = 13.sp)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+            SecondaryButton(Strings.CANCEL, enabled = true, onClick = onCancel)
+            PrimaryButton(Strings.CONFIRM_ROM_STORE_GO, enabled = true, onClick = onConfirm)
         }
     }
 }

@@ -1394,6 +1394,13 @@ STRINGS = {
     "filter_undo_previous_button": "Annuler le filtrage précédent de ce dossier",
     # « Convertir des jeux » (`tri/convert.py`, `ConvertScreen`) : textes
     # propres ; les autres retombent sur ceux du tri (`tri_*`).
+    "home_tile_rom_store": "Installer R36S ROM STORE",
+    "home_tile_rom_store_desc": "Ajoute à ta carte une boutique gratuite qui s'ouvre dans Ports : jeux, BIOS et thèmes s'installent ensuite depuis la console, en Wi-Fi.",
+    "rom_store_confirm": "R36S Studio va télécharger l'installateur officiel de R36S ROM STORE (version {version}) et le copier dans le dossier « ports » de ta carte. Rien n'est effacé.\n\nEnsuite, sur la console : connecte le Wi-Fi, va dans Ports et lance INSTALAR_R36S_ROM_STORE.\n\nAppli communautaire en version d'essai (de JammesPark), en anglais, portugais, espagnol ou russe. N'y prends que des jeux que tu as le droit d'avoir.",
+    "rom_store_downloading_log": "Téléchargement de l'installateur de R36S ROM STORE…",
+    "rom_store_ready_log": "Installateur téléchargé et vérifié (SHA-256). Choisis maintenant ta carte.",
+    "rom_store_failed": "Impossible de télécharger l'installateur de R36S ROM STORE. Vérifie ta connexion à internet et réessaie. Rien n'a été copié sur ta carte.",
+    "rom_store_done_log": "Installateur de R36S ROM STORE copié dans « ports ». Sur la console : connecte le Wi-Fi, ouvre Ports et lance INSTALAR_R36S_ROM_STORE.",
     "home_tile_convert_games": "Convertir des jeux",
     "home_tile_convert_games_desc": (
         "Repère les jeux dans un format que ta console ne lit pas (.7z) et les convertit en .zip."

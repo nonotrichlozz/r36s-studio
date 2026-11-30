@@ -1007,6 +1007,13 @@ STRINGS_EN = {
     ),
     "filter_undo_button": "Undo the filtering",
     "filter_undo_previous_button": "Undo the previous filtering of this folder",
+    "home_tile_rom_store": "Install R36S ROM STORE",
+    "home_tile_rom_store_desc": "Adds a free store to your card that opens in Ports: games, BIOS files and themes then install from the console, over Wi-Fi.",
+    "rom_store_confirm": "R36S Studio will download the official R36S ROM STORE installer (version {version}) and copy it to the \"ports\" folder of your card. Nothing is erased.\n\nThen, on the console: connect to Wi-Fi, go to Ports and run INSTALAR_R36S_ROM_STORE.\n\nCommunity app in beta (by JammesPark), in English, Portuguese, Spanish or Russian. Only get games you are allowed to own.",
+    "rom_store_downloading_log": "Downloading the R36S ROM STORE installer…",
+    "rom_store_ready_log": "Installer downloaded and verified (SHA-256). Now choose your card.",
+    "rom_store_failed": "Could not download the R36S ROM STORE installer. Check your internet connection and try again. Nothing was copied to your card.",
+    "rom_store_done_log": "R36S ROM STORE installer copied to \"ports\". On the console: connect to Wi-Fi, open Ports and run INSTALAR_R36S_ROM_STORE.",
     "home_tile_convert_games": "Convert games",
     "home_tile_convert_games_desc": (
         "Finds games in a format your console can't read (.7z) and converts them to .zip."

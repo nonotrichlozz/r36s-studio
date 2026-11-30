@@ -1242,6 +1242,8 @@ class HomeScreen(Screen):
     sort_games_requested = Signal()
     filter_games_requested = Signal()
     convert_games_requested = Signal()
+    # Outil « Installer R36S ROM STORE » (rom_store.py) : dépose l'installateur dans ports/.
+    rom_store_requested = Signal()
     # Choix de la langue (i18n.py) -- cet écran ne fait qu'émettre le
     # code choisi, main_window.py le mémorise.
     language_selected = Signal(str)
@@ -1417,6 +1419,11 @@ class HomeScreen(Screen):
         )
         convert_badge.setVisible(False)
         rows_layout.addWidget(self._convert_games_row)
+        self._rom_store_row, rom_store_badge = self._build_row(
+            "◆", tr("home_tile_rom_store"), tr("home_tile_rom_store_desc"), self.rom_store_requested
+        )
+        rom_store_badge.setVisible(False)
+        rows_layout.addWidget(self._rom_store_row)
 
         # Tuile personnelle « Web » -- construite inconditionnellement
         # (même principe que `HelpDialog`, dont le bouton déclencheur n'est
@@ -1466,6 +1473,7 @@ class HomeScreen(Screen):
         self._sort_games_row.setEnabled(not busy)
         self._filter_games_row.setEnabled(not busy)
         self._convert_games_row.setEnabled(not busy)
+        self._rom_store_row.setEnabled(not busy)
 
     def set_web_tile_visible(self, visible: bool) -> None:
         self._web_row.setVisible(visible)

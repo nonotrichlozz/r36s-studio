@@ -107,6 +107,8 @@ from .android_runner import (
     AndroidPlatformToolsDownloadRunner,
     AndroidPlatformToolsSizeRunner,
 )
+from r36s_studio import rom_store
+from .rom_store_runner import RomStorePrepareRunner
 from .doublons_runner import DoublonsMoveRunner, DoublonsResumeRunner, DoublonsScanRunner, DoublonsUndoRunner
 from .partition_runner import (
     GamesDriveLetterRunner,
@@ -527,6 +529,11 @@ class MainWindow(QMainWindow):
         # jamais utilisée en dehors de `self._mode == "reset_card"`.
         self._reset_card_label: str = DEFAULT_RESET_LABEL
         self._runner: Optional[object] = None  # WorkerRunner | PartitionJobRunner
+        # Outil « Installer R36S ROM STORE » (rom_store.py) : dossier préparé
+        # (racine contenant ports/) copié ensuite par le job copy_games habituel.
+        self._rom_store_source: Optional[str] = None
+        self._rom_store_copy_active = False
+        self._rom_store_runner: Optional[RomStorePrepareRunner] = None
         # Éjection (étape F/bouton du journal/automatique en mode assisté,
         # §4.4/§4.5) -- toujours un `WorkerRunner` dédié, distinct de
         # `self._runner` ci-dessus pour ne jamais interférer avec le
@@ -1005,6 +1012,7 @@ class MainWindow(QMainWindow):
         self._journey_dialog.open_url_requested.connect(lambda url: QDesktopServices.openUrl(QUrl(url)))
         self._journey_dialog.image_chosen.connect(self._on_journey_image_chosen)
         self._home.find_duplicates_requested.connect(self._start_doublons_tool)
+        self._home.rom_store_requested.connect(self._start_rom_store)
         self._home.sort_games_requested.connect(self._open_tri_screen)
         self._home.filter_games_requested.connect(self._open_filter_screen)
         self._home.convert_games_requested.connect(self._open_convert_screen)
@@ -1212,6 +1220,8 @@ class MainWindow(QMainWindow):
 
     def _start_flow(self, mode: str) -> None:
         self._catalogue_flash_active = False
+        self._rom_store_source = None
+        self._rom_store_copy_active = False
         self._mode = mode
         self._device = None
         self._file_path = None
@@ -1241,6 +1251,17 @@ class MainWindow(QMainWindow):
         self._device_dialog.close()
 
         if self._mode in ARKOS_ONLY_STEPS and self._refuse_non_arkos_card(device, self._mode):
+            return
+
+        if self._mode == "copy_games" and self._rom_store_source:
+            # « Installer R36S ROM STORE » : le dossier à copier est déjà
+            # préparé (ports/INSTALAR_R36S_ROM_STORE.sh), pas de fenêtre
+            # Choix du fichier. Ajout d'un fichier, rien d'effacé : pas de
+            # fenêtre rouge, comme une copie de jeux.
+            self._file_path = self._rom_store_source
+            self._rom_store_source = None
+            self._rom_store_copy_active = True
+            self._start_worker()
             return
 
         if self._mode == "flash" and self._skip_file_dialog_for_flash:
@@ -2133,6 +2154,36 @@ class MainWindow(QMainWindow):
         seconde éjection ferait double emploi."""
         return self._mode == "flash" and not self._wizard_active
 
+    def _start_rom_store(self) -> None:
+        """Outil « Installer R36S ROM STORE » (rom_store.py, docs/tutos/
+        r36s-rom-store.md) : explication, téléchargement vérifié de
+        l'installateur hors du thread principal, puis choix de la carte et
+        copie dans ports/ par le job copy_games."""
+        if self._rom_store_runner is not None and self._rom_store_runner.isRunning():
+            return
+        answer = QMessageBox.question(
+            self,
+            tr("home_tile_rom_store"),
+            tr("rom_store_confirm", version=rom_store.VERSION),
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+        )
+        if answer != QMessageBox.StandardButton.Ok:
+            return
+        self._log_panel.append_log(tr("rom_store_downloading_log"))
+        runner = RomStorePrepareRunner(parent=self)
+        runner.finished_prepare.connect(self._on_rom_store_prepared)
+        self._rom_store_runner = runner
+        runner.start()
+
+    def _on_rom_store_prepared(self, ok: bool, root: str, detail: str) -> None:
+        if not ok:
+            self._log_panel.append_log(f"[diagnostic] rom-store : {detail}")
+            QMessageBox.warning(self, tr("app_title"), tr("rom_store_failed"))
+            return
+        self._log_panel.append_log(tr("rom_store_ready_log"))
+        self._start_flow("copy_games")
+        self._rom_store_source = root
+
     def _success_message(self) -> str:
         if self._mode == "backup":
             return tr("success_backup", display=self._device.display, path=self._file_path)
@@ -2140,6 +2191,9 @@ class MainWindow(QMainWindow):
             return tr("success_backup_system", display=self._device.display, path=self._file_path)
         if self._mode == "extract_easyroms":
             return tr("success_extract_easyroms")
+        if self._mode == "copy_games" and self._rom_store_copy_active:
+            self._rom_store_copy_active = False
+            return tr("rom_store_done_log")
         if self._mode == "copy_games":
             return tr("success_copy_games", display=self._device.display)
         if self._mode == "reset_card":

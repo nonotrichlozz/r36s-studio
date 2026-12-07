@@ -2101,7 +2101,7 @@ class FileDialog(Dialog):
             # peut le remplacer entièrement, y compris l'emplacement.
             path, _ = QFileDialog.getSaveFileName(self, title, self._path_label.text(), "Image (*.img)")
         elif self._mode == "flash":
-            path, _ = QFileDialog.getOpenFileName(self, title, "", "Image disque (*.img *.img.gz *.img.xz);;*.img.instable")
+            path, _ = QFileDialog.getOpenFileName(self, title, "", "Image disque (*.img *.img.gz *.img.xz *.7z *.7z.001);;*.img.instable")
         elif self._mode in _DESTINATION_MODES:
             # Démarre sur l'emplacement déjà affiché (le défaut proposé,
             # ou le dernier choisi) plutôt que de repartir de zéro.

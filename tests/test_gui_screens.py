@@ -2486,7 +2486,7 @@ def test_file_dialog_shows_releases_button_only_in_flash_mode(qapp):
     dialog = FileDialog()
     dialog.show()
 
-    dialog.set_mode("flash")
+    dialog.set_mode("flash", firmware="arkos")
     assert dialog._releases_button.isVisible() is True
 
     dialog.set_mode("backup")
@@ -2499,13 +2499,13 @@ def test_file_dialog_shows_releases_button_only_in_flash_mode(qapp):
 
 def test_file_dialog_releases_button_emits_signal(qapp):
     dialog = FileDialog()
-    dialog.set_mode("flash")
+    dialog.set_mode("flash", firmware="arkos")
     received = []
     dialog.releases_requested.connect(lambda firmware: received.append(firmware))
 
     dialog._releases_button.click()
 
-    assert received == ["darkosen"]  # première entrée du catalogue depuis le 2026-10-14
+    assert received == ["arkos"]
 
 
 def test_file_dialog_releases_button_emits_emuelec_when_selected(qapp):
@@ -2552,8 +2552,9 @@ def test_file_dialog_defaults_to_darkosen_when_no_firmware_given(qapp):
     dialog.set_mode("flash")
 
     assert dialog._firmware_radios["darkosen"].isChecked() is True
-    assert dialog._releases_button.isVisible() is True
-    assert dialog._rocknix_download_button.isVisible() is False
+    # Téléchargement automatique depuis le 2026-12-08 (archive en morceaux).
+    assert dialog._releases_button.isVisible() is False
+    assert dialog._rocknix_download_button.isVisible() is True
 
 
 def test_file_dialog_set_mode_initializes_firmware_from_config(qapp):

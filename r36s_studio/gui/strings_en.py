@@ -388,7 +388,7 @@ STRINGS_EN = {
     "journey_console_reference_continue": "Continue with this reference",
     "journey_console_unknown": "I don't know",
     "journey_system_title": "The system to put on the card",
-    "journey_system_origin": "It's an original console: the recommended system is dArkOSen. Open the download page, take the latest version and its two files .7z.001 and .7z.002, extract them with 7-Zip to get the .img file, then come back here and choose it. After installing, if the screen stays black, open “Choose the console's screen”.",
+    "journey_system_origin": "It's an original console: the recommended system is dArkOSen. Open the download page, take the latest version and its two files .7z.001 and .7z.002 (in the same folder), then come back here and choose the .7z.001: R36S Studio opens the archive by itself. After installing, if the screen stays black, open “Choose the console's screen”.",
     "journey_system_clone": "It's a “clone” console: the recommended system is ArkOS-K36. It hasn't been updated since March 2026, but it's still the only one made for clones. Open the download page and take the “K36 and Similar Clones” version (.img.xz file, on Google Drive, Mediafire or MEGA), then come back here and choose the file.",
     "journey_system_ambiguous": "This reference exists on both original consoles and clones: it isn't enough to tell them apart. Try dArkOSen first: it got an R36S with this reference to start again. Take the latest version and its two files .7z.001 and .7z.002, extract them with 7-Zip to get the .img file, then come back here and choose it. If the console doesn't start, it's probably a clone: take ArkOS-K36 instead (button below).",
     "journey_system_unknown": "Without knowing which console it is, the safest choice is ArkOS-K36: it includes several spare screens and has a good chance of starting on most consoles. It hasn't been updated since March 2026. Open the download page and take the “K36 and Similar Clones” version (.img.xz file), then come back here and choose the file.",
@@ -417,9 +417,10 @@ STRINGS_EN = {
     "file_firmware_darkosen_desc": (
         "Recommended for an original R36S. An enhanced version of dArkOS, updated about every two "
         "weeks. Only for genuine R36 consoles "
-        "(R36S, R36S Plus, R36H, R36H ProMax): it does not work on any clone console. The download "
-        "comes as two files, .7z.001 and .7z.002: extract them with 7-Zip to get the .img file. "
-        "After installing, choose your console's model (tool provided on the card)."
+        "(R36S, R36S Plus, R36H, R36H ProMax): it does not work on any clone console. “Download "
+        "the latest version” gets its two files, .7z.001 and .7z.002, and extracts the .img file by "
+        "itself (about 10 GB of free space needed). After installing, choose your console's model "
+        "(tool provided on the card)."
     ),
     "file_firmware_rocknix_title": "ROCKNIX",
     "file_firmware_rocknix_desc": "A more recent system, with built-in game transfer over USB.",
@@ -467,9 +468,20 @@ STRINGS_EN = {
         "Without this step, dArkOSen may not work properly."
     ),
     "file_manual_download_hint": (
-        "The downloaded file may be an archive (.7z, .zip…): extract it first if needed, then "
-        "choose here the .img file it contains."
+        "The downloaded file may be an archive: a .7z archive (even in several parts "
+        ".7z.001, .7z.002…) opens by itself, choose it directly; a .zip archive must be "
+        "extracted first."
     ),
+    "execute_title_extract_archive": "Opening the system archive…",
+    "archive_extract_parts_log": "Archive in {count} part(s): extracting the system image (a few minutes)…",
+    "archive_extract_success": "System image ready: {path}",
+    "archive_part_download_log": "Downloading part {index} of {count}: {name}",
+    "archive_part_reused_log": "Part {name} already downloaded and checked: no need to get it again.",
+    "error_archive_part_missing": "A part of the archive is missing (.7z.001, .7z.002…). Put all the parts in the same folder, then try again.",
+    "error_archive_no_image": "This archive does not contain a usable system image (.img).",
+    "error_archive_no_space": "Not enough space on the computer to extract the system. Free some space (about 10 GB), then try again.",
+    "error_archive_corrupt": "The archive is damaged or incomplete. Delete its parts and download it again.",
+    "error_archive_cancelled": "Extraction cancelled. Nothing was written to the card.",
     "file_rocknix_download_button": "Download the latest version",
     "rocknix_variant_consoles": "For: {consoles}",
     "rocknix_variant_r36s": "★ Recommended for an R36S",

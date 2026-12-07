@@ -71,6 +71,11 @@ class AutoDownload:
     motif_fichier: str
     url_directe: str
     sha256_connus: Tuple[Tuple[str, str], ...]
+    # Image livrée en archive 7-Zip (entière ou en morceaux `.7z.001`...) :
+    # morceaux pris dans la release la plus récente qui les a tous
+    # (`telechargement.resoudre_morceaux`), puis décompressés avant la
+    # Confirmation (`imaging/archive_7z.py`). `url_directe` inutilisée.
+    archive_morceaux: bool = False
 
 
 KNULLI_R36S_DOWNLOAD = AutoDownload(
@@ -110,6 +115,22 @@ ARCHR_CLONE_DOWNLOAD = AutoDownload(
     motif_fichier=r"^ArchR-R36S\.aarch64-\d{8}-clone\.img\.gz$",
     url_directe=f"{ARCHR_RELEASES_URL}/download/{ARCHR_FALLBACK_TAG}/{ARCHR_CLONE_FILE}",
     sha256_connus=((ARCHR_CLONE_FILE, ARCHR_CLONE_SHA256),),
+)
+
+
+# dArkOSen (2026-12-08) : image publiée sur les releases GitHub en archive
+# 7-Zip découpée (`dArkOSen_R36_11112026.7z.001` + `.002`, 2,7 Go en tout,
+# nom relevé sur les fichiers téléchargés par Arnaud). La release la plus
+# récente peut ne contenir qu'un script (« debloat ») : on prend la plus
+# récente qui a tous les morceaux, avec le `digest` SHA-256 de GitHub pour
+# chacun -- sans lui, rien n'est téléchargé. Jamais essayé de bout en bout
+# depuis l'app.
+DARKOSEN_R36S_DOWNLOAD = AutoDownload(
+    depot="djparentx/dArkOSen-R36S",
+    motif_fichier=r"^dArkOSen_R36_\d{8}\.7z(\.\d{3})?$",
+    url_directe="",
+    sha256_connus=(),
+    archive_morceaux=True,
 )
 
 
@@ -159,15 +180,18 @@ FIRMWARE_CATALOG: Tuple[FirmwareEntry, ...] = (
     # lançait, avec l'écran d'origine reposé (`partitions/screen_backup.py`).
     # « maintenu » (vérifié le 2026-09-29, voir `identify/
     # releases.py::DARKOSEN_R36S_RELEASES_URL`). Jamais `is_clone_safe` :
-    # son README l'exclut explicitement de tout clone. Lien manuel : l'image
-    # est attachée à la release mais en 7-Zip découpé, que l'app ne
-    # décompresse pas (téléchargement automatique à part, non fait).
+    # son README l'exclut explicitement de tout clone -- d'où `r36s_only`
+    # (même contrôle de la carte que KNULLI avant la Confirmation).
+    # Téléchargement automatique depuis le 2026-12-08 (archive 7-Zip en
+    # morceaux, décompressée par l'app : `DARKOSEN_R36S_DOWNLOAD`).
     FirmwareEntry(
         "darkosen",
         "file_firmware_darkosen_title",
         "file_firmware_darkosen_desc",
         status="maintained",
-        releases_url=DARKOSEN_R36S_RELEASES_URL,
+        releases_url=None,
+        auto_download=DARKOSEN_R36S_DOWNLOAD,
+        r36s_only=True,
     ),
     FirmwareEntry(
         "arkos",
@@ -265,6 +289,7 @@ FIRMWARE_CATALOG: Tuple[FirmwareEntry, ...] = (
 FIRMWARE_BY_ID: Dict[str, FirmwareEntry] = {entry.id: entry for entry in FIRMWARE_CATALOG}
 
 __all__ = [
+    "DARKOSEN_R36S_DOWNLOAD",
     "ARCHR_CLONE_DOWNLOAD",
     "ARCHR_R36S_DOWNLOAD",
     "AutoDownload", "FirmwareEntry", "FIRMWARE_CATALOG", "FIRMWARE_BY_ID", "KNULLI_R36S_DOWNLOAD"]

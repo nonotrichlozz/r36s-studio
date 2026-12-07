@@ -14,6 +14,7 @@ privilège à franchir : on les appelle directement, dans ce process, sur un
 
 from __future__ import annotations
 
+import hashlib
 import platform
 import subprocess
 import time
@@ -37,6 +38,7 @@ from r36s_studio.identify.rocknix import (
     resolve_latest_r36s_assets,
 )
 from r36s_studio.identify import rocknix_r36s
+from r36s_studio.imaging import archive_7z
 from r36s_studio.imaging.copy import PROGRESS_INTERVAL, OperationCancelled, ProgressEvent
 from r36s_studio.imaging.system_backup import GamesPartitionNotFound, estimate_system_backup_size_unprivileged
 from r36s_studio.partitions import (
@@ -256,11 +258,24 @@ class RocknixDownloadRunner(QThread):
     error = Signal(str, str)  # code, msg
     finished_download = Signal(bool, str)  # ok, chemin téléchargé ("" si échec)
 
-    def __init__(self, asset: RocknixAsset, expected_sha256: Optional[str] = None, parent=None, transform=None):
+    reused = Signal(str)  # nom d'un fichier déjà présent et vérifié, pas retéléchargé
+
+    def __init__(
+        self,
+        asset: RocknixAsset,
+        expected_sha256: Optional[str] = None,
+        parent=None,
+        transform=None,
+        reuse_existing: bool = False,
+    ):
         super().__init__(parent)
         self._asset = asset
         self._expected_sha256 = expected_sha256
         self._transform = transform  # déchiffrement MEGA (`consoles_diverses/mega.py`)
+        # Morceaux d'archive dArkOSen (2,7 Go) : un fichier déjà là, de la
+        # taille annoncée et à la SHA-256 attendue, n'est pas retéléchargé
+        # (nouvel essai après une décompression ratée...). Jamais sans somme.
+        self._reuse_existing = reuse_existing
         self._cancelled = False
 
     def cancel(self) -> None:
@@ -288,6 +303,10 @@ class RocknixDownloadRunner(QThread):
             self.progress.emit(done, total, speed)
 
         destination = default_firmware_downloads_dir() / self._asset.name
+        if self._reuse_existing and self._existing_is_valid(destination):
+            self.reused.emit(self._asset.name)
+            self.finished_download.emit(True, str(destination))
+            return
         try:
             download_asset(
                 self._asset,
@@ -312,6 +331,76 @@ class RocknixDownloadRunner(QThread):
 
         self.finished_download.emit(True, str(destination))
 
+    def _existing_is_valid(self, destination: Path) -> bool:
+        if not self._expected_sha256 or not self._asset.size_bytes:
+            return False
+        try:
+            if not destination.is_file() or destination.stat().st_size != self._asset.size_bytes:
+                return False
+            digest = hashlib.sha256()
+            with open(destination, "rb") as handle:
+                while True:
+                    if self._cancelled:
+                        return False
+                    block = handle.read(4 * 1024 * 1024)
+                    if not block:
+                        break
+                    digest.update(block)
+        except OSError:
+            return False
+        return digest.hexdigest() == self._expected_sha256.lower()
+
+
+class ArchiveExtractRunner(QThread):
+    """Décompression de l'image `.img` d'une archive 7-Zip (entière ou en
+    morceaux, dArkOSen) avant la fenêtre Confirmation
+    (`imaging/archive_7z.py`). Rien n'est écrit sur une carte ici ;
+    annulation coopérative comme `RocknixDownloadRunner`."""
+
+    progress = Signal("qint64", "qint64", float)  # done, total, speed
+    error = Signal(str, str)  # code, msg
+    finished_extract = Signal(bool, str)  # ok, chemin de l'image ("" si échec)
+
+    def __init__(self, archive_path: str, parent=None):
+        super().__init__(parent)
+        self._archive_path = archive_path
+        self._cancelled = False
+
+    def cancel(self) -> None:
+        self._cancelled = True
+
+    def run(self) -> None:
+        start = time.monotonic()
+        last_emit = start
+
+        def on_progress(done: int, total: int) -> None:
+            nonlocal last_emit
+            now = time.monotonic()
+            if now - last_emit < PROGRESS_INTERVAL and done != total:
+                return
+            last_emit = now
+            elapsed = now - start
+            self.progress.emit(done, total, done / elapsed if elapsed > 0 else 0.0)
+
+        try:
+            image = archive_7z.extract_image(
+                self._archive_path,
+                on_progress=on_progress,
+                should_cancel=lambda: self._cancelled,
+            )
+        except archive_7z.ArchiveExtractCancelled as exc:
+            self.error.emit("ARCHIVE_CANCELLED", str(exc))
+            self.finished_extract.emit(False, "")
+            return
+        except archive_7z.ArchiveImageError as exc:
+            self.error.emit(exc.code, str(exc))
+            self.finished_extract.emit(False, "")
+            return
+        except Exception as exc:  # filet : jamais d'exception qui traverse le thread
+            self.error.emit("ARCHIVE_CORRUPT", str(exc))
+            self.finished_extract.emit(False, "")
+            return
+        self.finished_extract.emit(True, str(image))
 
 
 class RocknixPanelDownloadRunner(QThread):

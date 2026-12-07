@@ -30,7 +30,7 @@ from r36s_studio.identify import console_profile
 from .screens import Dialog
 from .strings import tr
 
-IMAGE_FILTER = "*.img *.img.gz *.img.xz"
+IMAGE_FILTER = "*.img *.img.gz *.img.xz *.7z *.7z.001"
 
 
 class ConsoleJourneyDialog(Dialog):

@@ -91,7 +91,7 @@ from r36s_studio.imaging import (
     check_image_format,
     estimate_total_bytes,
 )
-from r36s_studio.imaging import sf3000_clone
+from r36s_studio.imaging import archive_7z, sf3000_clone
 from r36s_studio.imaging.fat32 import Fat32VolumeTooSmall
 from r36s_studio.imaging.image_source import is_unstable_image
 from r36s_studio.imaging.source_verify import ImageModified, check_sidecar_matches_size
@@ -115,6 +115,7 @@ from .partition_runner import (
     IdentifyRunner,
     OriginalScreenSaveRunner,
     PartitionJobRunner,
+    ArchiveExtractRunner,
     RocknixDownloadRunner,
     RocknixPanelDownloadRunner,
     RocknixListRunner,
@@ -574,6 +575,13 @@ class MainWindow(QMainWindow):
         # une carte avec cette sauvegarde ».
         self._catalogue_flash_active = False
         self._catalogue_firmware_name = ""
+        # (image, archive) : dernière image décompressée d'une archive 7-Zip
+        # (dArkOSen), pour reconnaître le firmware à son archive d'origine.
+        self._extracted_image: Optional[tuple] = None
+        # Morceaux d'archive restant à télécharger / déjà téléchargés.
+        self._auto_parts_pending: list = []
+        self._auto_parts_done: list = []
+        self._auto_parts_total = 0
         self._catalogue_page_url: Optional[str] = None  # « Ouvrir la page » si le téléchargement échoue
         # Copies après flash de la fiche (`Telechargement.apres_flash`),
         # transmises au worker seulement si `_catalogue_flash_active`.
@@ -1528,6 +1536,12 @@ class MainWindow(QMainWindow):
         # octets d'en-tête (`check_image_format`), pas seulement
         # l'extension -- un fichier .7z renommé en .img serait sinon
         # écrit tel quel sur la carte sans la moindre erreur.
+        # Archive 7-Zip, entière ou en morceaux (dArkOSen) : l'image est
+        # d'abord décompressée sur l'ordinateur, puis on revient ici avec le
+        # .img -- rien n'est écrit sur la carte avant la Confirmation.
+        if self._file_path and archive_7z.is_seven_zip_archive(self._file_path):
+            self._start_archive_extraction(self._file_path)
+            return
         try:
             check_image_format(self._file_path)
         except SevenZipArchiveError:
@@ -1586,7 +1600,13 @@ class MainWindow(QMainWindow):
         entry = FIRMWARE_BY_ID.get(self._app_config.firmware)
         if entry is None or entry.auto_download is None or not self._file_path:
             return None
-        return entry if re.search(entry.auto_download.motif_fichier, Path(self._file_path).name) else None
+        names = [Path(self._file_path).name]
+        # Image sortie d'une archive (dArkOSen) : c'est l'archive qui porte
+        # le nom reconnaissable, pas l'image qu'elle contenait.
+        if self._extracted_image is not None and self._extracted_image[0] == self._file_path:
+            names.append(Path(self._extracted_image[1]).name)
+        motif = entry.auto_download.motif_fichier
+        return entry if any(re.search(motif, name) for name in names) else None
 
     def _auto_firmware_title(self) -> str:
         """Nom du firmware coché (KNULLI, Arch R...) pour les messages
@@ -2602,9 +2622,10 @@ class MainWindow(QMainWindow):
         telechargement = Telechargement(
             depot=download.depot,
             motif_fichier=download.motif_fichier,
-            url_directe=download.url_directe,
+            url_directe=download.url_directe or None,
             sha256_connus=download.sha256_connus,
             exiger_sha256=True,
+            archive_morceaux=download.archive_morceaux,
         )
         self._log_panel.start_operation(tr("execute_title_download_firmware", firmware=title))
         self._set_catalogue_install_busy(True)
@@ -2620,6 +2641,14 @@ class MainWindow(QMainWindow):
         self._log_panel.finish_error(friendly_error_message(code), details=error_log_detail(code, msg))
 
     def _on_auto_download_resolved(self, fichier) -> None:
+        if isinstance(fichier, tuple):
+            # Archive 7-Zip en morceaux (dArkOSen) : un téléchargement par
+            # morceau, puis la décompression, puis la Confirmation.
+            self._auto_parts_pending = list(fichier)
+            self._auto_parts_done = []
+            self._auto_parts_total = len(fichier)
+            self._download_next_auto_part()
+            return
         self._log_panel.append_log(tr("catalogue_install_file_log", name=fichier.nom))
         # Croisement avec le tableau des notes de version : journal seulement.
         if fichier.appareil_notes:
@@ -2632,6 +2661,70 @@ class MainWindow(QMainWindow):
         self._runner.error.connect(self._on_worker_error)
         self._runner.finished_download.connect(self._on_auto_download_finished)
         self._runner.start()
+
+    def _download_next_auto_part(self) -> None:
+        fichier = self._auto_parts_pending.pop(0)
+        index = self._auto_parts_total - len(self._auto_parts_pending)
+        self._log_panel.append_log(tr("archive_part_download_log", index=index, count=self._auto_parts_total, name=fichier.nom))
+        asset = RocknixAsset(name=fichier.nom, download_url=fichier.url, size_bytes=fichier.taille)
+        self._runner = RocknixDownloadRunner(asset, fichier.sha256, parent=self, reuse_existing=True)
+        self._runner.progress.connect(self._on_progress)
+        self._runner.error.connect(self._on_worker_error)
+        self._runner.reused.connect(lambda name: self._log_panel.append_log(tr("archive_part_reused_log", name=name)))
+        self._runner.finished_download.connect(self._on_auto_part_finished)
+        self._runner.start()
+
+    @Slot(bool, str)
+    def _on_auto_part_finished(self, ok: bool, path: str) -> None:
+        if not ok:
+            self._auto_parts_pending = []
+            self._set_catalogue_install_busy(False)
+            friendly = friendly_error_message(self._last_error_code or "")
+            self._log_panel.finish_error(friendly, details=error_log_detail(self._last_error_code, self._last_error_msg))
+            return
+        self._auto_parts_done.append(path)
+        if self._auto_parts_pending:
+            self._download_next_auto_part()
+            return
+        # Tous les morceaux sont là et vérifiés : décompression (même
+        # chemin qu'une archive choisie par Parcourir), puis Confirmation.
+        # Même opération dans le journal : les lignes du téléchargement restent.
+        self._file_path = self._auto_parts_done[0]
+        self._start_archive_extraction(self._file_path, continuing=True)
+
+    def _start_archive_extraction(self, archive_path: str, continuing: bool = False) -> None:
+        """Décompresse l'image d'une archive 7-Zip (`ArchiveExtractRunner`)
+        puis reprend `_proceed_to_flash_confirmation` avec le .img obtenu.
+        `continuing` : suite du téléchargement, journal gardé."""
+        if not continuing:
+            self._log_panel.start_operation(tr("execute_title_extract_archive"))
+        try:
+            parts = archive_7z.archive_parts(archive_path)
+        except archive_7z.ArchiveImageError as exc:
+            self._set_catalogue_install_busy(False)
+            self._log_panel.finish_error(friendly_error_message(exc.code), details=error_log_detail(exc.code, str(exc)))
+            return
+        self._log_panel.append_log(tr("archive_extract_parts_log", count=len(parts)))
+        self._set_catalogue_install_busy(True)
+        self._last_error_code = None
+        self._last_error_msg = None
+        self._runner = ArchiveExtractRunner(archive_path, parent=self)
+        self._runner.progress.connect(self._on_progress)
+        self._runner.error.connect(self._on_worker_error)
+        self._runner.finished_extract.connect(lambda ok, path: self._on_archive_extracted(ok, path, archive_path))
+        self._runner.start()
+
+    def _on_archive_extracted(self, ok: bool, path: str, archive_path: str) -> None:
+        self._set_catalogue_install_busy(False)
+        if not ok:
+            friendly = friendly_error_message(self._last_error_code or "")
+            self._log_panel.finish_error(friendly, details=error_log_detail(self._last_error_code, self._last_error_msg))
+            return
+        # Rien n'a encore été écrit sur la carte : pas d'éjection proposée.
+        self._log_panel.finish_success(tr("archive_extract_success", path=path), allow_eject=False, reveal_path=path)
+        self._extracted_image = (path, archive_path)
+        self._file_path = path
+        self._proceed_to_flash_confirmation()
 
     @Slot(bool, str)
     def _on_auto_download_finished(self, ok: bool, path: str) -> None:

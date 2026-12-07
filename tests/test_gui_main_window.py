@@ -2463,21 +2463,34 @@ def test_system_backup_worker_shares_the_same_macos_auth_session_as_flash(mock_l
 def test_choosing_a_seven_zip_file_for_flash_blocks_confirm_dialog(
     mock_list, mock_filter, mock_detect, mock_warning, qapp, tmp_path
 ):
+    """Depuis le 2026-12-08 : une archive 7-Zip (même renommée en .img,
+    détectée par ses octets d'en-tête) est d'abord décompressée sur
+    l'ordinateur -- jamais écrite telle quelle, jamais de fenêtre rouge
+    avant d'avoir l'image."""
     device = _make_device()
     mock_list.return_value = [device]
     mock_filter.return_value = [device]
     seven_zip_path = tmp_path / "ArkOS.img"  # renommé -- détecté par octets d'en-tête
     seven_zip_path.write_bytes(bytes.fromhex("377ABCAF271C") + b"\x00" * 20)
+    extract_class = _mock_rocknix_runner_class()
 
     window = MainWindow()
     window._home.flash_selected.emit()
     window._device_dialog._list.setCurrentRow(0)
     window._device_dialog._emit_chosen()
-    window._file_dialog.file_chosen.emit(str(seven_zip_path))
+    with patch("r36s_studio.gui.main_window.ArchiveExtractRunner", extract_class):
+        window._file_dialog.file_chosen.emit(str(seven_zip_path))
 
     assert window._confirm_dialog.isVisible() is False
-    mock_warning.assert_called_once()
-    assert "archive 7-Zip" in mock_warning.call_args[0][2]
+    assert extract_class.instances[0].init_args == (str(seven_zip_path),)
+    extract_class.instances[0].start.assert_called_once()
+    mock_warning.assert_not_called()
+
+    # Archive abîmée : message clair, toujours aucune fenêtre rouge.
+    window._on_worker_error("ARCHIVE_CORRUPT", "en-tête illisible")
+    window._on_archive_extracted(False, "", str(seven_zip_path))
+    assert window._confirm_dialog.isVisible() is False
+    assert "abîmée" in window._log_panel._log_view.toPlainText()
 
 
 @patch("r36s_studio.gui.main_window.QMessageBox.warning")
@@ -7154,3 +7167,138 @@ def test_extract_easyroms_on_knulli_card_keeps_the_generic_refusal(
 
     message = mock_warning.call_args.args[2]
     assert "KNULLI" in message and "\\KNULLI" not in message
+
+
+
+# --- dArkOSen : archive 7-Zip en morceaux (2026-12-08) -----------------------
+
+_DARKOSEN_CONFIG = AppConfig(ui_mode="expert", firmware="darkosen")
+
+
+def _darkosen_part(name, size):
+    from r36s_studio.consoles_diverses.telechargement import FichierFirmware
+
+    return FichierFirmware(
+        nom=name,
+        url=f"https://github.com/djparentx/dArkOSen-R36S/releases/download/11112026/{name}",
+        taille=size,
+        sha256="d" * 64,
+        depuis_derniere_release=True,
+    )
+
+
+@patch("r36s_studio.gui.main_window.app_config.save_config")
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=_DARKOSEN_CONFIG)
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_darkosen_download_resolves_the_split_archive(mock_list, mock_filter, mock_load, mock_save, qapp):
+    window = _knulli_flash_window()
+    resolve_class = _mock_rocknix_runner_class()
+    with patch("r36s_studio.gui.main_window.FirmwareResolveRunner", resolve_class):
+        window._on_rocknix_download_requested()
+    (telechargement,) = resolve_class.instances[0].init_args
+    assert telechargement.depot == "djparentx/dArkOSen-R36S"
+    assert telechargement.archive_morceaux is True
+    assert telechargement.exiger_sha256 is True
+    resolve_class.instances[0].start.assert_called_once()
+
+
+@patch("r36s_studio.gui.main_window.app_config.save_config")
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=_DARKOSEN_CONFIG)
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_darkosen_parts_are_downloaded_one_by_one_then_extracted(mock_list, mock_filter, mock_load, mock_save, qapp, tmp_path):
+    window = _knulli_flash_window()
+    download_class = _mock_rocknix_runner_class()
+    extract_class = _mock_rocknix_runner_class()
+    parts = (_darkosen_part("dArkOSen_R36_11112026.7z.001", 1415577600), _darkosen_part("dArkOSen_R36_11112026.7z.002", 1351625024))
+    first = tmp_path / "dArkOSen_R36_11112026.7z.001"
+    second = tmp_path / "dArkOSen_R36_11112026.7z.002"
+    first.write_bytes(b"7z")
+    second.write_bytes(b"7z")
+
+    with patch("r36s_studio.gui.main_window.RocknixDownloadRunner", download_class), patch(
+        "r36s_studio.gui.main_window.ArchiveExtractRunner", extract_class
+    ):
+        window._on_auto_download_resolved(parts)
+        assert len(download_class.instances) == 1
+        asset, sha = download_class.instances[0].init_args
+        assert asset.name == "dArkOSen_R36_11112026.7z.001" and sha == "d" * 64
+        assert download_class.instances[0].init_kwargs["reuse_existing"] is True
+        window._on_auto_part_finished(True, str(first))
+        assert download_class.instances[1].init_args[0].name == "dArkOSen_R36_11112026.7z.002"
+        assert extract_class.instances == []
+        window._on_auto_part_finished(True, str(second))
+
+    # Tous les morceaux sont là : décompression du premier, rien d'écrit sur la carte.
+    assert extract_class.instances[0].init_args == (str(first),)
+    extract_class.instances[0].start.assert_called_once()
+    assert window._confirm_dialog.isVisible() is False
+    log_text = window._log_panel._log_view.toPlainText()
+    assert "morceau 1 sur 2" in log_text and "morceau 2 sur 2" in log_text
+
+
+@patch("r36s_studio.gui.main_window.app_config.save_config")
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=_DARKOSEN_CONFIG)
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_darkosen_failed_part_stops_before_any_extraction(mock_list, mock_filter, mock_load, mock_save, qapp):
+    window = _knulli_flash_window()
+    download_class = _mock_rocknix_runner_class()
+    extract_class = _mock_rocknix_runner_class()
+    parts = (_darkosen_part("dArkOSen_R36_11112026.7z.001", 10), _darkosen_part("dArkOSen_R36_11112026.7z.002", 10))
+    with patch("r36s_studio.gui.main_window.RocknixDownloadRunner", download_class), patch(
+        "r36s_studio.gui.main_window.ArchiveExtractRunner", extract_class
+    ):
+        window._on_auto_download_resolved(parts)
+        window._on_worker_error("ROCKNIX_CHECKSUM_MISMATCH", "somme fausse")
+        window._on_auto_part_finished(False, "")
+    assert len(download_class.instances) == 1  # le .002 n'est jamais demandé
+    assert extract_class.instances == []
+
+
+@patch("r36s_studio.gui.main_window.app_config.save_config")
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=_DARKOSEN_CONFIG)
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_archive_chosen_by_browse_is_extracted_then_goes_to_the_clone_check(mock_list, mock_filter, mock_load, mock_save, qapp, tmp_path):
+    """Parcourir accepte un .7z.001 : l'image en est sortie, puis le chemin
+    habituel reprend -- dArkOSen reconnu par le nom de l'archive (vraie R36S
+    seulement : lecture de la carte avant la fenêtre rouge)."""
+    window = _knulli_flash_window()
+    archive = tmp_path / "dArkOSen_R36_11112026.7z.001"
+    archive.write_bytes(b"7z")
+    image = tmp_path / "dArkOSen_R36_11112026.img"
+    image.write_bytes(b"\x00" * 16)
+    extract_class = _mock_rocknix_runner_class()
+    identify_class = _mock_rocknix_runner_class()
+    with patch("r36s_studio.gui.main_window.ArchiveExtractRunner", extract_class):
+        window._file_path = str(archive)
+        window._proceed_to_flash_confirmation()
+    extract_class.instances[0].start.assert_called_once()
+    assert window._confirm_dialog.isVisible() is False
+
+    with patch("r36s_studio.gui.main_window.check_image_format"), patch.object(
+        window, "_check_flash_image_integrity_or_warn", return_value=True
+    ), patch("r36s_studio.gui.main_window.sf3000_clone.whole_card_used_bytes", return_value=None), patch(
+        "r36s_studio.gui.main_window.IdentifyRunner", identify_class
+    ):
+        window._on_archive_extracted(True, str(image), str(archive))
+
+    assert window._file_path == str(image)
+    assert window._auto_download_flash_entry().id == "darkosen"
+    identify_class.instances[0].start.assert_called_once()  # contrôle clone, puis Confirmation
+    assert window._confirm_dialog.isVisible() is False
+
+
+@patch("r36s_studio.gui.main_window.app_config.save_config")
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=_DARKOSEN_CONFIG)
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_failed_extraction_shows_a_clear_message_and_no_confirmation(mock_list, mock_filter, mock_load, mock_save, qapp, tmp_path):
+    window = _knulli_flash_window()
+    archive = tmp_path / "dArkOSen_R36_11112026.7z.001"
+    window._on_worker_error("ARCHIVE_NO_SPACE", "place")
+    window._on_archive_extracted(False, "", str(archive))
+    assert window._confirm_dialog.isVisible() is False
+    assert "Pas assez de place" in window._log_panel._log_view.toPlainText()

@@ -330,3 +330,83 @@ def test_fiche_du_catalogue_inchangee_sans_sha_exigee():
     """Les fiches « Consoles diverses » gardent leur repli sans somme."""
     fichier = resoudre(_tel(), opener=_opener_en_panne)
     assert fichier.sha256 is None
+
+
+# --- archives 7-Zip en morceaux (dArkOSen, 2026-12-08) ----------------------
+
+from r36s_studio.consoles_diverses.telechargement import nom_morceau_sur, resoudre_morceaux  # noqa: E402
+
+_DEPOT_DARKOSEN = "djparentx/dArkOSen-R36S"
+_MOTIF_DARKOSEN = r"^dArkOSen_R36_\d{8}\.7z(\.\d{3})?$"
+
+
+def _asset_darkosen(name, size=1000, digest="sha256:" + "b" * 64):
+    data = {
+        "name": name,
+        "size": size,
+        "browser_download_url": f"https://github.com/{_DEPOT_DARKOSEN}/releases/download/x/{name}",
+    }
+    if digest is not None:
+        data["digest"] = digest
+    return data
+
+
+def _tel_darkosen():
+    return Telechargement(_DEPOT_DARKOSEN, _MOTIF_DARKOSEN, exiger_sha256=True, archive_morceaux=True)
+
+
+def test_morceaux_pris_dans_la_plus_recente_release_complete():
+    releases = [
+        {"tag_name": "debloat", "assets": [_asset_darkosen("dArkOSen_cleanup.sh")]},
+        {
+            "tag_name": "11112026",
+            "assets": [
+                _asset_darkosen("dArkOSen_R36_11112026.7z.002", size=1351625024),
+                _asset_darkosen("dArkOSen_R36_11112026.7z.001", size=1415577600),
+            ],
+        },
+        {"tag_name": "10312026", "assets": [_asset_darkosen("dArkOSen_R36_10312026.7z.001")]},
+    ]
+    seen = []
+    fichiers = resoudre_morceaux(_tel_darkosen(), opener=_opener_json(releases, seen))
+    assert [f.nom for f in fichiers] == ["dArkOSen_R36_11112026.7z.001", "dArkOSen_R36_11112026.7z.002"]
+    assert [f.taille for f in fichiers] == [1415577600, 1351625024]
+    assert all(f.sha256 == "b" * 64 for f in fichiers)
+    assert seen == [f"https://api.github.com/repos/{_DEPOT_DARKOSEN}/releases?per_page=10"]
+
+
+def test_release_avec_un_trou_ou_sans_somme_est_ignoree():
+    trou = {"tag_name": "a", "assets": [_asset_darkosen("dArkOSen_R36_11112026.7z.001"), _asset_darkosen("dArkOSen_R36_11112026.7z.003")]}
+    sans_somme = {
+        "tag_name": "b",
+        "assets": [_asset_darkosen("dArkOSen_R36_10312026.7z.001"), _asset_darkosen("dArkOSen_R36_10312026.7z.002", digest=None)],
+    }
+    complete = {"tag_name": "c", "assets": [_asset_darkosen("dArkOSen_R36_10152026.7z.001")]}
+    fichiers = resoudre_morceaux(_tel_darkosen(), opener=_opener_json([trou, sans_somme, complete]))
+    assert [f.nom for f in fichiers] == ["dArkOSen_R36_10152026.7z.001"]
+
+
+def test_brouillon_et_preversion_sont_ignores():
+    releases = [
+        {"tag_name": "a", "draft": True, "assets": [_asset_darkosen("dArkOSen_R36_12012026.7z.001")]},
+        {"tag_name": "b", "prerelease": True, "assets": [_asset_darkosen("dArkOSen_R36_11252026.7z.001")]},
+    ]
+    with pytest.raises(TelechargementErreur):
+        resoudre_morceaux(_tel_darkosen(), opener=_opener_json(releases))
+
+
+def test_morceaux_hors_github_ou_reseau_en_panne_refuses():
+    asset = _asset_darkosen("dArkOSen_R36_11112026.7z.001")
+    asset["browser_download_url"] = "https://exemple.invalid/dArkOSen_R36_11112026.7z.001"
+    with pytest.raises(TelechargementErreur):
+        resoudre_morceaux(_tel_darkosen(), opener=_opener_json([{"tag_name": "a", "assets": [asset]}]))
+    with pytest.raises(TelechargementErreur):
+        resoudre_morceaux(_tel_darkosen(), opener=_opener_en_panne)
+
+
+def test_nom_morceau_sur():
+    assert nom_morceau_sur("dArkOSen_R36_11112026.7z.001")
+    assert nom_morceau_sur("x.7z")
+    assert not nom_morceau_sur("../x.7z.001")
+    assert not nom_morceau_sur("x.7z.1")
+    assert not nom_morceau_sur(".x.7z")

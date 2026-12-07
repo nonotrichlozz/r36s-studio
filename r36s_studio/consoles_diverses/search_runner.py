@@ -15,7 +15,7 @@ from typing import Optional
 from PySide6.QtCore import QThread, Signal
 
 from .client import Opener, RechercheErreur, rechercher_console
-from .telechargement import Telechargement, TelechargementErreur, resoudre
+from .telechargement import Telechargement, TelechargementErreur, resoudre, resoudre_morceaux
 
 
 class ConsoleSearchRunner(QThread):
@@ -72,11 +72,13 @@ class FirmwareResolveRunner(QThread):
         self._opener = opener
 
     def run(self) -> None:
+        # Archive 7-Zip en morceaux (dArkOSen) : un tuple de fichiers.
+        fonction = resoudre_morceaux if self._telechargement.archive_morceaux else resoudre
         try:
             if self._opener is not None:
-                fichier = resoudre(self._telechargement, opener=self._opener)
+                fichier = fonction(self._telechargement, opener=self._opener)
             else:
-                fichier = resoudre(self._telechargement)
+                fichier = fonction(self._telechargement)
         except TelechargementErreur as exc:
             self.error.emit("FIRMWARE_NOT_FOUND", str(exc))
             return

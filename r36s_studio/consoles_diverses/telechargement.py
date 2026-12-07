@@ -62,11 +62,16 @@ from r36s_studio.partitions.post_flash_copy import PostFlashCopy, copies_depuis_
 from . import mega
 
 API_RELEASE_LATEST = "https://api.github.com/repos/{depot}/releases/latest"
+# Archives en morceaux (dArkOSen) : la dernière release peut ne contenir
+# aucune image (« debloat », un simple script) -- on parcourt les plus
+# récentes jusqu'à en trouver une qui a tous ses morceaux.
+API_RELEASES = "https://api.github.com/repos/{depot}/releases?per_page=10"
 REQUEST_TIMEOUT_SECONDS = 30
 MAX_API_RESPONSE_BYTES = 4 * 1024 * 1024
 
 _DEPOT_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _EXTENSIONS_FLASHABLES = (".img", ".img.gz", ".img.xz")
+_MORCEAU_7Z = re.compile(r"^(?P<base>[^/\\]+\.7z)(?:\.(?P<num>\d{3}))?$", re.IGNORECASE)
 _HOTE_AUTORISE = "github.com"
 # Plus grande image raisonnable pour une carte de console (muOS RG40XX-V :
 # 4,4 Go compressés, 8,2 Gio décompressés).
@@ -102,6 +107,10 @@ class Telechargement:
     # sans somme connue est refusé -- jamais d'image non vérifiée.
     sha256_connus: Tuple[Tuple[str, str], ...] = ()
     exiger_sha256: bool = False
+    # Image livrée en archive 7-Zip, entière ou en morceaux `.7z.001`...
+    # (dArkOSen) : `resoudre_morceaux`, puis décompression avant le flash
+    # (`imaging/archive_7z.py`).
+    archive_morceaux: bool = False
 
 
 @dataclass(frozen=True)
@@ -285,6 +294,89 @@ def _depuis_mega(tel: Telechargement, opener: Opener) -> FichierFirmware:
     raise TelechargementErreur(f"Aucun fichier correspondant à {tel.motif_fichier!r} dans le dossier MEGA.")
 
 
+def nom_morceau_sur(nom: str) -> bool:
+    """Archive 7-Zip (`x.7z`) ou un de ses morceaux (`x.7z.001`), sans
+    aucun séparateur de chemin."""
+    if not nom or "/" in nom or "\\" in nom or nom.startswith("."):
+        return False
+    return _MORCEAU_7Z.match(nom) is not None
+
+
+def _morceaux_de_release(tel: Telechargement, release: Any) -> Optional[Tuple[FichierFirmware, ...]]:
+    """Tous les morceaux d'une même archive dans `release`, dans l'ordre,
+    ou `None` s'il en manque un, s'il y a plusieurs archives, ou si une
+    somme SHA-256 manque alors qu'elle est exigée."""
+    if not isinstance(release, dict) or release.get("draft") or release.get("prerelease"):
+        return None
+    assets = release.get("assets")
+    if not isinstance(assets, list):
+        return None
+    motif = re.compile(tel.motif_fichier)
+    par_base: dict = {}
+    for asset in assets:
+        if not isinstance(asset, dict):
+            continue
+        nom = asset.get("name")
+        url = asset.get("browser_download_url")
+        if not (isinstance(nom, str) and isinstance(url, str)):
+            continue
+        if not motif.search(nom) or not nom_morceau_sur(nom) or not url_github_sure(url):
+            continue
+        taille = asset.get("size")
+        if not _taille_acceptable(taille):
+            continue
+        trouve = _MORCEAU_7Z.match(nom)
+        numero = int(trouve.group("num")) if trouve.group("num") else 0
+        fichier = FichierFirmware(
+            nom=nom,
+            url=url,
+            taille=taille if isinstance(taille, int) and taille > 0 else 0,
+            sha256=_sha256_depuis_digest(asset.get("digest")) or _sha256_connu(tel, nom),
+            depuis_derniere_release=True,
+        )
+        par_base.setdefault(trouve.group("base").lower(), {})[numero] = fichier
+    if len(par_base) != 1:
+        return None
+    morceaux = next(iter(par_base.values()))
+    numeros = sorted(morceaux)
+    # Archive entière (numéro 0) seule, ou morceaux 1..N sans trou.
+    if numeros != [0] and numeros != list(range(1, len(numeros) + 1)):
+        return None
+    fichiers = tuple(morceaux[n] for n in numeros)
+    if tel.exiger_sha256 and any(not f.sha256 for f in fichiers):
+        return None
+    if sum(f.taille for f in fichiers) > MAX_IMAGE_BYTES:
+        return None
+    return fichiers
+
+
+def resoudre_morceaux(tel: Telechargement, *, opener: Opener = _default_opener) -> Tuple[FichierFirmware, ...]:
+    """Morceaux de l'archive 7-Zip à télécharger pour `tel`
+    (`archive_morceaux`), pris dans la release la plus récente qui les a
+    tous -- jamais une archive incomplète, jamais un morceau sans SHA-256
+    quand elle est exigée. Lève `TelechargementErreur` sinon."""
+    try:
+        with opener(API_RELEASES.format(depot=tel.depot)) as response:
+            raw = response.read(MAX_API_RESPONSE_BYTES + 1)
+    except (OSError, ValueError) as exc:
+        raise TelechargementErreur(f"Liste des versions de {tel.depot} illisible : {exc}") from exc
+    if len(raw) > MAX_API_RESPONSE_BYTES:
+        raise TelechargementErreur(f"Réponse trop grande pour {tel.depot}.")
+    try:
+        releases = json.loads(raw)
+    except ValueError as exc:
+        raise TelechargementErreur(f"Réponse illisible pour {tel.depot} : {exc}") from exc
+    if not isinstance(releases, list):
+        raise TelechargementErreur(f"Réponse inattendue pour {tel.depot}.")
+    for release in releases:
+        fichiers = _morceaux_de_release(tel, release)
+        if fichiers:
+            return fichiers
+    raise TelechargementErreur(
+        f"Aucune archive complète correspondant à {tel.motif_fichier!r} (avec ses sommes SHA-256) dans {tel.depot}."
+    )
+
+
 def resoudre(tel: Telechargement, *, opener: Opener = _default_opener) -> FichierFirmware:
     """Fichier à télécharger pour `tel` : dernière release d'abord, puis
     `url_directe` (GitHub) ; fichier du dossier (MEGA). Lève
@@ -318,5 +410,7 @@ __all__ = [
     "telechargement_depuis_json",
     "url_github_sure",
     "nom_fichier_sur",
+    "nom_morceau_sur",
     "resoudre",
+    "resoudre_morceaux",
 ]

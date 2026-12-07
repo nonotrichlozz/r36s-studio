@@ -16,10 +16,11 @@ def test_clone_safe_entries():
 def test_automatic_download_entries():
     manual = [entry.id for entry in FIRMWARE_CATALOG if entry.releases_url is not None]
     automatic = [entry.id for entry in FIRMWARE_CATALOG if entry.releases_url is None]
-    assert automatic == ["rocknix", "knulli", "archr", "archr_clone"]
+    assert automatic == ["darkosen", "rocknix", "knulli", "archr", "archr_clone"]
     assert "rocknix" not in manual
     # Seul KNULLI passe par `auto_download` (ROCKNIX a son choix de variante).
     assert [entry.id for entry in FIRMWARE_CATALOG if entry.auto_download is not None] == [
+        "darkosen",
         "knulli",
         "archr",
         "archr_clone",
@@ -43,14 +44,29 @@ def test_darkosen_is_a_separate_maintained_entry_never_offered_for_clones():
     assert entry.status == "maintained"
     assert entry.is_clone_safe is False
     assert entry.is_android is False
-    assert entry.releases_url == "https://github.com/djparentx/dArkOSen-R36S/releases"
-    assert entry.releases_url != FIRMWARE_BY_ID["arkos"].releases_url
+    # Téléchargement automatique depuis le 2026-12-08 : archive 7-Zip en
+    # morceaux, décompressée par l'app ; vraie R36S seulement.
+    assert entry.releases_url is None
+    assert entry.r36s_only is True
+    download = entry.auto_download
+    assert download.depot == "djparentx/dArkOSen-R36S"
+    assert download.archive_morceaux is True
+
+
+def test_darkosen_pattern_matches_the_published_parts_only():
+    import re
+
+    motif = FIRMWARE_BY_ID["darkosen"].auto_download.motif_fichier
+    for name in ("dArkOSen_R36_11112026.7z.001", "dArkOSen_R36_11112026.7z.002", "dArkOSen_R36_11112026.7z"):
+        assert re.search(motif, name), name
+    for name in ("dArkOSen_cleanup.sh", "dArkOSen_R36_11112026.img", "dArkOSen_R36_11112026.7z.001.sha256"):
+        assert not re.search(motif, name), name
 
 
 def test_darkosen_description_warns_about_clones_extraction_and_model_choice():
     desc = tr("file_firmware_darkosen_desc")
     assert "clone" in desc
-    assert ".7z.001" in desc and ".img" in desc
+    assert ".7z.001" in desc and ".img" in desc and "Télécharger la dernière version" in desc
     assert "modèle" in desc
 
 

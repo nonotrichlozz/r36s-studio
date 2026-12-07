@@ -494,3 +494,32 @@ contrôler au premier essai.
   sur arch-r.io/overlay-generator (ou par leur Flasher). R36S Studio ne le
   pose pas : la consigne de premier démarrage renvoie vers le générateur si
   l'écran reste noir. Piste : le générer depuis le .dtb d'origine sauvegardé.
+
+**dArkOSen : téléchargement automatique et archives 7-Zip (2026-12-08).**
+dArkOSen publie son image en archive 7-Zip découpée sur ses releases
+GitHub (`dArkOSen_R36_11112026.7z.001` + `.002`, 2,7 Go, noms relevés sur
+les fichiers téléchargés par Arnaud). L'entrée `darkosen` passe de lien
+manuel à `auto_download` (`DARKOSEN_R36S_DOWNLOAD`, `archive_morceaux`) et
+`r36s_only` (son README exclut tout clone : même contrôle de la carte que
+KNULLI avant la Confirmation).
+- `telechargement.resoudre_morceaux` : `/releases?per_page=10`, la plus
+  récente release (ni brouillon ni préversion) qui a **tous** les morceaux
+  d'une seule archive (`.001` à `.00N` sans trou, ou un `.7z` entier), chacun
+  avec son `digest` SHA-256 -- la dernière release peut n'être qu'un
+  script (« debloat »). Sinon `FIRMWARE_NOT_FOUND`.
+- `MainWindow` télécharge les morceaux un par un (`RocknixDownloadRunner`,
+  `reuse_existing` : un morceau déjà dans `Firmwares/`, de la bonne taille
+  et à la bonne SHA-256, n'est pas repris), puis décompresse.
+- `imaging/archive_7z.py` : morceaux lus bout à bout (`_ConcatReader`),
+  py7zr sur un seul thread (objet fichier), CRC32 contrôlée par py7zr,
+  plus gros `.img` de l'archive écrit en `.part` puis renommé, place libre
+  vérifiée avant (taille + 256 Mo), annulation coopérative. Codes
+  `ARCHIVE_PART_MISSING`/`NO_IMAGE`/`NO_SPACE`/`CORRUPT`/`CANCELLED`.
+- **Parcourir** accepte aussi `*.7z` et `*.7z.001` (mode expert et
+  parcours « Ma console ne démarre plus ») : `_proceed_to_flash_confirmation`
+  décompresse d'abord toute archive 7-Zip (nom ou en-tête), puis reprend
+  avec le `.img`. Firmware reconnu par le nom de l'archive d'origine
+  (`_extracted_image`).
+- Jamais lancé de bout en bout depuis l'app : noms des morceaux supposés
+  stables, `digest` GitHub supposé présent, durée de décompression de
+  ~8 Go par py7zr non mesurée.

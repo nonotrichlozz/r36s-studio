@@ -567,7 +567,7 @@ STRINGS = {
     "journey_console_reference_continue": "Continuer avec cette référence",
     "journey_console_unknown": "Je ne sais pas",
     "journey_system_title": "Le système à mettre sur la carte",
-    "journey_system_origin": "C'est une console d'origine : le système conseillé est dArkOSen. Ouvre la page de téléchargement, prends la dernière version et ses deux fichiers .7z.001 et .7z.002, extrais-les avec 7-Zip pour obtenir le fichier .img, puis reviens ici et choisis-le. Après l'installation, si l'écran reste noir, ouvre « Choisir l'écran de la console ».",
+    "journey_system_origin": "C'est une console d'origine : le système conseillé est dArkOSen. Ouvre la page de téléchargement, prends la dernière version et ses deux fichiers .7z.001 et .7z.002 (dans le même dossier), puis reviens ici et choisis le .7z.001 : R36S Studio ouvre l'archive tout seul. Après l'installation, si l'écran reste noir, ouvre « Choisir l'écran de la console ».",
     "journey_system_clone": "C'est une console « clone » : le système conseillé est ArkOS-K36. Il n'est plus mis à jour depuis mars 2026, mais reste le seul prévu pour les clones. Ouvre la page de téléchargement et prends la version « K36 and Similar Clones » (fichier en .img.xz, sur Google Drive, Mediafire ou MEGA), puis reviens ici et choisis le fichier.",
     "journey_system_ambiguous": "Cette référence existe à la fois sur des consoles d'origine et sur des clones : elle ne suffit pas à trancher. Essaie d'abord dArkOSen : il a fait redémarrer une R36S avec cette référence. Prends la dernière version et ses deux fichiers .7z.001 et .7z.002, extrais-les avec 7-Zip pour obtenir le fichier .img, puis reviens ici et choisis-le. Si la console ne démarre pas, c'est sans doute un clone : prends alors ArkOS-K36 (bouton ci-dessous).",
     "journey_system_unknown": "Sans savoir quelle console c'est, le plus sûr est ArkOS-K36 : il contient plusieurs écrans de rechange, il a de bonnes chances de démarrer sur la plupart des consoles. Il n'est plus mis à jour depuis mars 2026. Ouvre la page de téléchargement et prends la version « K36 and Similar Clones » (fichier en .img.xz), puis reviens ici et choisis le fichier.",
@@ -611,9 +611,9 @@ STRINGS = {
         "Conseillé pour une R36S d'origine. Version enrichie de dArkOS, mise à jour environ toutes "
         "les deux semaines. Uniquement pour "
         "les R36 d'origine (R36S, R36S Plus, R36H, R36H ProMax) : ne fonctionne sur aucune console "
-        "clone. Le téléchargement se fait en deux fichiers .7z.001 et .7z.002 : extrais-les avec "
-        "7-Zip pour obtenir le fichier .img. Après l'installation, choisis le modèle de ta console "
-        "(outil fourni sur la carte)."
+        "clone. « Télécharger la dernière version » récupère ses deux fichiers .7z.001 et .7z.002 et "
+        "en sort tout seul le fichier .img (environ 10 Go de place libre nécessaires). Après "
+        "l'installation, choisis le modèle de ta console (outil fourni sur la carte)."
     ),
     "file_firmware_rocknix_title": "ROCKNIX",
     "file_firmware_rocknix_desc": "Un système plus récent, avec le transfert de jeux par USB intégré.",
@@ -697,9 +697,20 @@ STRINGS = {
         "console. Sans cette étape, dArkOSen peut mal fonctionner."
     ),
     "file_manual_download_hint": (
-        "Le fichier téléchargé peut être une archive (.7z, .zip…) : décompresse-la "
-        "d'abord si besoin, puis choisis ici le fichier .img qu'elle contient."
+        "Le fichier téléchargé peut être une archive : une archive .7z (même en "
+        "plusieurs morceaux .7z.001, .7z.002…) s'ouvre toute seule, choisis-la "
+        "directement ; une archive .zip est à décompresser d'abord."
     ),
+    "execute_title_extract_archive": "Ouverture de l'archive du système…",
+    "archive_extract_parts_log": "Archive en {count} morceau(x) : décompression de l'image du système (quelques minutes)…",
+    "archive_extract_success": "Image du système prête : {path}",
+    "archive_part_download_log": "Téléchargement du morceau {index} sur {count} : {name}",
+    "archive_part_reused_log": "Morceau {name} déjà téléchargé et vérifié : pas besoin de le reprendre.",
+    "error_archive_part_missing": "Il manque un morceau de l'archive (.7z.001, .7z.002…). Mets tous les morceaux dans le même dossier, puis recommence.",
+    "error_archive_no_image": "Cette archive ne contient pas d'image système (.img) utilisable.",
+    "error_archive_no_space": "Pas assez de place sur l'ordinateur pour décompresser le système. Libère de la place (environ 10 Go), puis recommence.",
+    "error_archive_corrupt": "L'archive est abîmée ou incomplète. Supprime ses morceaux et télécharge-la de nouveau.",
+    "error_archive_cancelled": "Décompression annulée. Rien n'a été écrit sur la carte.",
     "file_rocknix_download_button": "Télécharger la dernière version",
     # Fenêtre de choix entre plusieurs variantes ROCKNIX (§5, étape de
     # flash) -- une vraie release peut en publier plusieurs (ex. -a/-b),
@@ -1664,6 +1675,11 @@ _ERROR_MESSAGE_KEYS = {
     "MACOS_TCC_BLOCKED": "error_macos_tcc_blocked",
     "MACOS_TCC_PROTECTED_FOLDER": "error_macos_tcc_protected_folder",
     "SEVEN_ZIP_ARCHIVE": "error_seven_zip_archive",
+    "ARCHIVE_PART_MISSING": "error_archive_part_missing",
+    "ARCHIVE_NO_IMAGE": "error_archive_no_image",
+    "ARCHIVE_NO_SPACE": "error_archive_no_space",
+    "ARCHIVE_CORRUPT": "error_archive_corrupt",
+    "ARCHIVE_CANCELLED": "error_archive_cancelled",
     "UNSUPPORTED_IMAGE_FORMAT": "error_unsupported_image_format",
     "ROCKNIX_ASSET_NOT_FOUND": "error_rocknix_asset_not_found",
     "ROCKNIX_CHECKSUM_MISMATCH": "error_rocknix_checksum_mismatch",

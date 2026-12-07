@@ -2463,21 +2463,34 @@ def test_system_backup_worker_shares_the_same_macos_auth_session_as_flash(mock_l
 def test_choosing_a_seven_zip_file_for_flash_blocks_confirm_dialog(
     mock_list, mock_filter, mock_detect, mock_warning, qapp, tmp_path
 ):
+    """Depuis le 2026-12-08 : une archive 7-Zip (même renommée en .img,
+    détectée par ses octets d'en-tête) est d'abord décompressée sur
+    l'ordinateur -- jamais écrite telle quelle, jamais de fenêtre rouge
+    avant d'avoir l'image."""
     device = _make_device()
     mock_list.return_value = [device]
     mock_filter.return_value = [device]
     seven_zip_path = tmp_path / "ArkOS.img"  # renommé -- détecté par octets d'en-tête
     seven_zip_path.write_bytes(bytes.fromhex("377ABCAF271C") + b"\x00" * 20)
+    extract_class = _mock_rocknix_runner_class()
 
     window = MainWindow()
     window._home.flash_selected.emit()
     window._device_dialog._list.setCurrentRow(0)
     window._device_dialog._emit_chosen()
-    window._file_dialog.file_chosen.emit(str(seven_zip_path))
+    with patch("r36s_studio.gui.main_window.ArchiveExtractRunner", extract_class):
+        window._file_dialog.file_chosen.emit(str(seven_zip_path))
 
     assert window._confirm_dialog.isVisible() is False
-    mock_warning.assert_called_once()
-    assert "archive 7-Zip" in mock_warning.call_args[0][2]
+    assert extract_class.instances[0].init_args == (str(seven_zip_path),)
+    extract_class.instances[0].start.assert_called_once()
+    mock_warning.assert_not_called()
+
+    # Archive abîmée : message clair, toujours aucune fenêtre rouge.
+    window._on_worker_error("ARCHIVE_CORRUPT", "en-tête illisible")
+    window._on_archive_extracted(False, "", str(seven_zip_path))
+    assert window._confirm_dialog.isVisible() is False
+    assert "abîmée" in window._log_panel._log_view.toPlainText()
 
 
 @patch("r36s_studio.gui.main_window.QMessageBox.warning")

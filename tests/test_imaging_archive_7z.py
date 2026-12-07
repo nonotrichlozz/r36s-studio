@@ -144,14 +144,10 @@ def test_not_enough_space_is_refused_before_writing(tmp_path, monkeypatch):
 
 def test_cancel_removes_the_partial_image(tmp_path):
     parts = _split(_make_archive(tmp_path, _image_bytes()), 2)
-    calls = []
-
-    def should_cancel():
-        calls.append(1)
-        return len(calls) > 1
-
+    # Annulé dès le premier bloc décompressé (py7zr peut tout écrire d'un coup
+    # pour une petite image).
     with pytest.raises(ArchiveExtractCancelled):
-        extract_image(str(parts[0]), should_cancel=should_cancel)
+        extract_image(str(parts[0]), should_cancel=lambda: True)
     assert not (tmp_path / "dArkOSen_R36_11112026.img").exists()
     assert not list(tmp_path.glob("*.part"))
 

@@ -73,7 +73,7 @@ def test_split_archive_is_extracted_from_any_part(tmp_path):
     assert result == tmp_path / "dArkOSen_R36_11112026.img"
     assert result.read_bytes() == image
     assert progress[-1] == (len(image), len(image))
-    assert not list(tmp_path.glob("*.part"))
+    assert not list(tmp_path.glob("*.incomplet"))
 
 
 def test_whole_archive_and_nested_image_name(tmp_path):
@@ -117,7 +117,7 @@ def test_damaged_data_never_leaves_an_image(tmp_path):
         extract_image(str(parts[0]))
     assert err.value.code == "ARCHIVE_CORRUPT"
     assert not (tmp_path / "dArkOSen_R36_11112026.img").exists()
-    assert not list(tmp_path.glob("*.part"))
+    assert not list(tmp_path.glob("*.incomplet"))
 
 
 def test_archive_without_image_is_refused(tmp_path):
@@ -149,7 +149,7 @@ def test_cancel_removes_the_partial_image(tmp_path):
     with pytest.raises(ArchiveExtractCancelled):
         extract_image(str(parts[0]), should_cancel=lambda: True)
     assert not (tmp_path / "dArkOSen_R36_11112026.img").exists()
-    assert not list(tmp_path.glob("*.part"))
+    assert not list(tmp_path.glob("*.incomplet"))
 
 
 def test_existing_image_is_replaced_only_on_success(tmp_path):
@@ -161,37 +161,56 @@ def test_existing_image_is_replaced_only_on_success(tmp_path):
     assert os.path.getsize(old) == len(image)
 
 
-def test_rename_refused_by_windows_is_retried(tmp_path, monkeypatch):
-    """[WinError 5] Accès refusé sur `.part` -> `.img` (2026-12-08) :
-    réessayé, l'image finit bien en place."""
+
+def test_image_is_written_in_place_and_the_marker_removed(tmp_path):
+    """Plus de renommage `.part` -> `.img` (refusé par Windows pendant plus
+    d'une minute, 2026-12-08) : écriture directe, témoin `.incomplet`
+    retiré à la fin."""
+    image = _image_bytes(256 * 1024)
+    result = extract_image(str(_make_archive(tmp_path, image)))
+    assert result.read_bytes() == image
+    assert not list(tmp_path.glob("*.incomplet")) and not list(tmp_path.glob("*.part"))
+
+
+def test_complete_image_from_a_previous_try_is_reused(tmp_path, monkeypatch):
     image = _image_bytes(256 * 1024)
     archive = _make_archive(tmp_path, image)
-    real_replace = os.replace
-    refusals = []
+    first = extract_image(str(archive))
+    progress = []
 
-    def flaky_replace(src, dst):
-        if len(refusals) < 3:
-            refusals.append(1)
-            raise PermissionError(5, "Accès refusé")
-        real_replace(src, dst)
+    def must_not_extract(*args, **kwargs):
+        raise AssertionError("décompressée une deuxième fois")
 
-    sleeps = []
-    monkeypatch.setattr(archive_7z.os, "replace", flaky_replace)
-    monkeypatch.setattr(archive_7z, "_sleep", sleeps.append)
-    result = extract_image(str(archive))
-    assert result.read_bytes() == image
-    assert len(sleeps) == 3
+    monkeypatch.setattr(py7zr.SevenZipFile, "extract", must_not_extract)
+    again = extract_image(str(archive), on_progress=lambda done, total: progress.append((done, total)))
+    assert again == first and again.read_bytes() == image
+    assert progress[-1] == (len(image), len(image))  # relecture suivie
 
 
-def test_rename_still_refused_gives_a_clear_code(tmp_path, monkeypatch):
+def test_image_marked_incomplete_or_altered_is_redone(tmp_path):
+    image = _image_bytes(256 * 1024)
+    archive = _make_archive(tmp_path, image)
+    target = extract_image(str(archive))
+    marker = target.with_name(target.name + ".incomplet")
+    marker.write_bytes(b"")  # essai précédent interrompu
+    assert extract_image(str(archive)).read_bytes() == image
+    assert not marker.exists()
+    data = bytearray(target.read_bytes())
+    data[100] ^= 0xFF  # même taille, contenu différent
+    target.write_bytes(bytes(data))
+    assert extract_image(str(archive)).read_bytes() == image
+
+
+def test_image_opened_by_another_program_gives_a_clear_code(tmp_path, monkeypatch):
     archive = _make_archive(tmp_path, _image_bytes(256 * 1024))
+    real_open = open
 
-    def refuse(src, dst):
-        raise PermissionError(5, "Accès refusé")
+    def locked_open(path, mode="r", *args, **kwargs):
+        if str(path).endswith(".img") and "w" in mode:
+            raise PermissionError(5, "Accès refusé")
+        return real_open(path, mode, *args, **kwargs)
 
-    monkeypatch.setattr(archive_7z.os, "replace", refuse)
-    monkeypatch.setattr(archive_7z, "_sleep", lambda seconds: None)
+    monkeypatch.setattr(archive_7z, "open", locked_open, raising=False)
     with pytest.raises(ArchiveImageError) as err:
         extract_image(str(archive))
     assert err.value.code == "ARCHIVE_LOCKED"
-    assert not list(tmp_path.glob("*.part"))

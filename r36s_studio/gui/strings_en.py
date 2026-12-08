@@ -481,7 +481,7 @@ STRINGS_EN = {
     "error_archive_no_image": "This archive does not contain a usable system image (.img).",
     "error_archive_no_space": "Not enough space on the computer to extract the system. Free some space (about 10 GB), then try again.",
     "error_archive_corrupt": "The archive is damaged or incomplete. Delete its parts and download it again.",
-    "error_archive_locked": "The system is ready, but Windows is blocking its file (often the antivirus scanning it). Wait a minute, then try again: the parts already downloaded will not be fetched again.",
+    "error_archive_locked": "The system file is open in another program (often the antivirus scanning it). Wait a minute, then try again: the parts already downloaded will not be fetched again.",
     "error_archive_cancelled": "Extraction cancelled. Nothing was written to the card.",
     "file_rocknix_download_button": "Download the latest version",
     "rocknix_variant_consoles": "For: {consoles}",

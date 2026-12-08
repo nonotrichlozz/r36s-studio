@@ -159,3 +159,39 @@ def test_existing_image_is_replaced_only_on_success(tmp_path):
     old.write_bytes(b"ancienne")
     assert extract_image(str(archive)).read_bytes() == image
     assert os.path.getsize(old) == len(image)
+
+
+def test_rename_refused_by_windows_is_retried(tmp_path, monkeypatch):
+    """[WinError 5] Accès refusé sur `.part` -> `.img` (2026-12-08) :
+    réessayé, l'image finit bien en place."""
+    image = _image_bytes(256 * 1024)
+    archive = _make_archive(tmp_path, image)
+    real_replace = os.replace
+    refusals = []
+
+    def flaky_replace(src, dst):
+        if len(refusals) < 3:
+            refusals.append(1)
+            raise PermissionError(5, "Accès refusé")
+        real_replace(src, dst)
+
+    sleeps = []
+    monkeypatch.setattr(archive_7z.os, "replace", flaky_replace)
+    monkeypatch.setattr(archive_7z, "_sleep", sleeps.append)
+    result = extract_image(str(archive))
+    assert result.read_bytes() == image
+    assert len(sleeps) == 3
+
+
+def test_rename_still_refused_gives_a_clear_code(tmp_path, monkeypatch):
+    archive = _make_archive(tmp_path, _image_bytes(256 * 1024))
+
+    def refuse(src, dst):
+        raise PermissionError(5, "Accès refusé")
+
+    monkeypatch.setattr(archive_7z.os, "replace", refuse)
+    monkeypatch.setattr(archive_7z, "_sleep", lambda seconds: None)
+    with pytest.raises(ArchiveImageError) as err:
+        extract_image(str(archive))
+    assert err.value.code == "ARCHIVE_LOCKED"
+    assert not list(tmp_path.glob("*.part"))

@@ -30,6 +30,7 @@ import io
 import os
 import re
 import shutil
+import time
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
@@ -39,6 +40,13 @@ SEVEN_ZIP_SIGNATURE = b"7z\xbc\xaf\x27\x1c"
 # fichiers, fichier `.part`).
 FREE_SPACE_MARGIN_BYTES = 256 * 1024 * 1024
 MAX_PARTS = 99
+# Renommage `.part` -> `.img` refusé par Windows (`[WinError 5] Accès
+# refusé`, 2026-12-08, première vraie décompression de dArkOSen : l'image de
+# 8 Go venait d'être écrite, très probablement encore ouverte par
+# l'antivirus qui l'analyse). On réessaie pendant une minute avant d'abandonner.
+RENAME_ATTEMPTS = 60
+RENAME_DELAY_SECONDS = 1.0
+_sleep = time.sleep
 
 ProgressCallback = Callable[[int, int], None]
 CancelCheck = Callable[[], bool]
@@ -46,7 +54,9 @@ CancelCheck = Callable[[], bool]
 
 class ArchiveImageError(Exception):
     """Archive inutilisable. `code` : `ARCHIVE_PART_MISSING`,
-    `ARCHIVE_NO_IMAGE`, `ARCHIVE_NO_SPACE`, `ARCHIVE_CORRUPT`."""
+    `ARCHIVE_NO_IMAGE`, `ARCHIVE_NO_SPACE`, `ARCHIVE_CORRUPT`,
+    `ARCHIVE_LOCKED` (image prête mais fichier bloqué par un autre
+    programme)."""
 
     def __init__(self, code: str, msg: str, needed_bytes: int = 0) -> None:
         super().__init__(msg)
@@ -210,6 +220,25 @@ def _safe_output_name(entry_name: str) -> str:
     return name
 
 
+def _replace_when_free(partial: Path, final: Path) -> None:
+    """`os.replace`, réessayé tant que Windows le refuse (fichier encore
+    ouvert ailleurs : antivirus, indexation, une ancienne image ouverte)."""
+    last: Optional[OSError] = None
+    for attempt in range(RENAME_ATTEMPTS):
+        try:
+            os.replace(partial, final)
+            return
+        except PermissionError as exc:
+            last = exc
+            if attempt + 1 < RENAME_ATTEMPTS:
+                _sleep(RENAME_DELAY_SECONDS)
+    raise ArchiveImageError(
+        "ARCHIVE_LOCKED",
+        f"Renommage de {partial.name} en {final.name} refusé pendant "
+        f"{int(RENAME_ATTEMPTS * RENAME_DELAY_SECONDS)} s : {last}",
+    )
+
+
 def extract_image(
     path: str,
     destination_dir: Optional[Path] = None,
@@ -297,7 +326,7 @@ def extract_image(
                 raise ArchiveImageError("ARCHIVE_CORRUPT", f"Image incomplète : {done} octets sur {size}")
             if on_progress is not None:
                 on_progress(size, size)
-            os.replace(partial, final)
+            _replace_when_free(partial, final)
             return final
     except BaseException:
         try:

@@ -710,6 +710,7 @@ STRINGS = {
     "error_archive_no_image": "Cette archive ne contient pas d'image système (.img) utilisable.",
     "error_archive_no_space": "Pas assez de place sur l'ordinateur pour décompresser le système. Libère de la place (environ 10 Go), puis recommence.",
     "error_archive_corrupt": "L'archive est abîmée ou incomplète. Supprime ses morceaux et télécharge-la de nouveau.",
+    "error_archive_locked": "Le système est prêt, mais Windows bloque son fichier (souvent l'antivirus qui l'analyse). Attends une minute, puis recommence : les morceaux déjà téléchargés ne seront pas repris.",
     "error_archive_cancelled": "Décompression annulée. Rien n'a été écrit sur la carte.",
     "file_rocknix_download_button": "Télécharger la dernière version",
     # Fenêtre de choix entre plusieurs variantes ROCKNIX (§5, étape de
@@ -1680,6 +1681,7 @@ _ERROR_MESSAGE_KEYS = {
     "ARCHIVE_NO_SPACE": "error_archive_no_space",
     "ARCHIVE_CORRUPT": "error_archive_corrupt",
     "ARCHIVE_CANCELLED": "error_archive_cancelled",
+    "ARCHIVE_LOCKED": "error_archive_locked",
     "UNSUPPORTED_IMAGE_FORMAT": "error_unsupported_image_format",
     "ROCKNIX_ASSET_NOT_FOUND": "error_rocknix_asset_not_found",
     "ROCKNIX_CHECKSUM_MISMATCH": "error_rocknix_checksum_mismatch",

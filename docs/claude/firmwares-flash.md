@@ -520,6 +520,10 @@ KNULLI avant la Confirmation).
   décompresse d'abord toute archive 7-Zip (nom ou en-tête), puis reprend
   avec le `.img`. Firmware reconnu par le nom de l'archive d'origine
   (`_extracted_image`).
-- Jamais lancé de bout en bout depuis l'app : noms des morceaux supposés
-  stables, `digest` GitHub supposé présent, durée de décompression de
-  ~8 Go par py7zr non mesurée.
+- **Premier vrai essai (2026-12-08, Windows, 0.1.28)** : morceaux trouvés
+  et vérifiés (noms et `digest` confirmés), décompression en ~5 min 30, puis
+  `[WinError 5] Accès refusé` au renommage `.part` -> `.img` (fichier de 8 Go
+  tout juste écrit, très probablement encore ouvert par l'antivirus), pris à
+  tort pour une archive abîmée. 0.1.29 : renommage réessayé pendant 60 s
+  (`RENAME_ATTEMPTS`), sinon code `ARCHIVE_LOCKED` et message dédié. Flash
+  de l'image obtenue pas encore vu.

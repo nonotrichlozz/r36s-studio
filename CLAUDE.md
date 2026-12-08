@@ -296,9 +296,10 @@ Détail et bancs de test : `docs/claude/testing.md`.
   qui marchait (SHA-256 vérifiée) ; cause non trouvée
   (`consoles_diverses/CLAUDE.md`).
 - dArkOSen par « Télécharger la dernière version » (archive 7-Zip en
-  morceaux, téléchargée puis décompressée par l'app, 2026-12-08) : jamais
-  lancé de bout en bout ; noms des morceaux et `digest` GitHub supposés,
-  durée de décompression non mesurée (`firmwares-flash.md`).
+  morceaux, téléchargée puis décompressée par l'app, 2026-12-08) :
+  téléchargement et décompression vus sous Windows (~5 min 30) ; renommage
+  final refusé par Windows (antivirus ?), réessayé depuis la 0.1.29 ;
+  flash de l'image obtenue jamais vu (`firmwares-flash.md`).
 - KNULLI sur R36S : démarre avec l'image sur une R36S noire d'origine après
   greffe de l'écran d'usine (2026-10-20, fichier posé à la main, même résultat
   que `dtb_graft.graft_panel`) ; greffe automatique après le flash

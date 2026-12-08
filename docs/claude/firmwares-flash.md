@@ -524,6 +524,11 @@ KNULLI avant la Confirmation).
   et vérifiés (noms et `digest` confirmés), décompression en ~5 min 30, puis
   `[WinError 5] Accès refusé` au renommage `.part` -> `.img` (fichier de 8 Go
   tout juste écrit, très probablement encore ouvert par l'antivirus), pris à
-  tort pour une archive abîmée. 0.1.29 : renommage réessayé pendant 60 s
-  (`RENAME_ATTEMPTS`), sinon code `ARCHIVE_LOCKED` et message dédié. Flash
-  de l'image obtenue pas encore vu.
+  tort pour une archive abîmée. 0.1.29 : renommage réessayé pendant 60 s --
+  toujours refusé au bout de la minute (2e essai, 01:45). 0.1.30 : **plus de
+  renommage** : image écrite directement sous son nom final, témoin
+  `<image>.incomplet` présent pendant l'écriture et retiré seulement
+  après la CRC ; une image sans témoin, de la bonne taille et à la CRC32
+  annoncée par l'archive est réutilisée (relecture ~1 min au lieu de
+  5 min 30). Image ouverte ailleurs : `ARCHIVE_LOCKED`. Flash de l'image
+  obtenue pas encore vu.

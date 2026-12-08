@@ -18,9 +18,10 @@ fenêtre Confirmation, flash). Rien ici ne touche un périphérique.
   thread quand on lui passe un objet fichier : une exception levée par
   notre écrivain (annulation) remonte donc normalement. La somme CRC32
   de chaque fichier de l'archive est contrôlée par py7zr (`CrcError`).
-- Une seule image attendue dans l'archive (le plus gros `.img`) ;
-  écrite dans `<nom>.part` puis renommée seulement si tout s'est bien
-  passé -- jamais d'image tronquée qui ressemblerait à une vraie.
+- Une seule image attendue dans l'archive (le plus gros `.img`), écrite
+  directement sous son nom final avec un témoin `<nom>.incomplet` tant
+  qu'elle n'est pas entière -- jamais d'image tronquée prise pour une
+  vraie (voir `extract_image`).
 - Place libre vérifiée avant de commencer (taille décompressée annoncée
   par l'archive + marge)."""
 
@@ -30,7 +31,7 @@ import io
 import os
 import re
 import shutil
-import time
+import zlib
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
@@ -40,13 +41,10 @@ SEVEN_ZIP_SIGNATURE = b"7z\xbc\xaf\x27\x1c"
 # fichiers, fichier `.part`).
 FREE_SPACE_MARGIN_BYTES = 256 * 1024 * 1024
 MAX_PARTS = 99
-# Renommage `.part` -> `.img` refusé par Windows (`[WinError 5] Accès
-# refusé`, 2026-12-08, première vraie décompression de dArkOSen : l'image de
-# 8 Go venait d'être écrite, très probablement encore ouverte par
-# l'antivirus qui l'analyse). On réessaie pendant une minute avant d'abandonner.
-RENAME_ATTEMPTS = 60
-RENAME_DELAY_SECONDS = 1.0
-_sleep = time.sleep
+# Fichier témoin posé à côté de l'image pendant son écriture (voir
+# `extract_image` : plus de renommage final, refusé par Windows).
+INCOMPLETE_SUFFIX = ".incomplet"
+CHECK_BLOCK_BYTES = 4 * 1024 * 1024
 
 ProgressCallback = Callable[[int, int], None]
 CancelCheck = Callable[[], bool]
@@ -55,8 +53,7 @@ CancelCheck = Callable[[], bool]
 class ArchiveImageError(Exception):
     """Archive inutilisable. `code` : `ARCHIVE_PART_MISSING`,
     `ARCHIVE_NO_IMAGE`, `ARCHIVE_NO_SPACE`, `ARCHIVE_CORRUPT`,
-    `ARCHIVE_LOCKED` (image prête mais fichier bloqué par un autre
-    programme)."""
+    `ARCHIVE_LOCKED` (image ouverte par un autre programme)."""
 
     def __init__(self, code: str, msg: str, needed_bytes: int = 0) -> None:
         super().__init__(msg)
@@ -196,9 +193,9 @@ class _ConcatReader(io.RawIOBase):
         super().close()
 
 
-def _image_entry(archive) -> Tuple[str, int]:
-    """(nom dans l'archive, taille décompressée) du plus gros `.img`."""
-    best: Optional[Tuple[str, int]] = None
+def _image_entry(archive) -> Tuple[str, int, Optional[int]]:
+    """(nom dans l'archive, taille décompressée, CRC32) du plus gros `.img`."""
+    best: Optional[Tuple[str, int, Optional[int]]] = None
     for info in archive.list():
         if info.is_directory:
             continue
@@ -207,7 +204,7 @@ def _image_entry(archive) -> Tuple[str, int]:
         if not name.lower().endswith(".img"):
             continue
         if best is None or size > best[1]:
-            best = (name, size)
+            best = (name, size, info.crc32)
     if best is None:
         raise ArchiveImageError("ARCHIVE_NO_IMAGE", "Aucune image .img dans l'archive")
     return best
@@ -220,23 +217,43 @@ def _safe_output_name(entry_name: str) -> str:
     return name
 
 
-def _replace_when_free(partial: Path, final: Path) -> None:
-    """`os.replace`, réessayé tant que Windows le refuse (fichier encore
-    ouvert ailleurs : antivirus, indexation, une ancienne image ouverte)."""
-    last: Optional[OSError] = None
-    for attempt in range(RENAME_ATTEMPTS):
-        try:
-            os.replace(partial, final)
-            return
-        except PermissionError as exc:
-            last = exc
-            if attempt + 1 < RENAME_ATTEMPTS:
-                _sleep(RENAME_DELAY_SECONDS)
-    raise ArchiveImageError(
-        "ARCHIVE_LOCKED",
-        f"Renommage de {partial.name} en {final.name} refusé pendant "
-        f"{int(RENAME_ATTEMPTS * RENAME_DELAY_SECONDS)} s : {last}",
-    )
+def _crc32_of(path: Path, size: int, on_progress: Optional[ProgressCallback], should_cancel: Optional[CancelCheck]) -> int:
+    crc = 0
+    done = 0
+    with open(path, "rb") as handle:
+        while True:
+            if should_cancel is not None and should_cancel():
+                raise ArchiveExtractCancelled(f"Vérification annulée après {done} octets")
+            block = handle.read(CHECK_BLOCK_BYTES)
+            if not block:
+                break
+            crc = zlib.crc32(block, crc)
+            done += len(block)
+            if on_progress is not None:
+                on_progress(done, size)
+    return crc & 0xFFFFFFFF
+
+
+def _already_extracted(
+    final: Path,
+    marker: Path,
+    size: int,
+    crc32: Optional[int],
+    on_progress: Optional[ProgressCallback],
+    should_cancel: Optional[CancelCheck],
+) -> bool:
+    """Image déjà sortie de cette archive lors d'un essai précédent : jamais
+    marquée inachevée, bonne taille, et même CRC32 que celle annoncée par
+    l'archive (relire 8 Go prend environ une minute, décompresser plus de
+    cinq)."""
+    if crc32 is None or marker.exists() or not final.is_file():
+        return False
+    try:
+        if final.stat().st_size != size:
+            return False
+        return _crc32_of(final, size, on_progress, should_cancel) == crc32
+    except OSError:
+        return False
 
 
 def extract_image(
@@ -248,24 +265,39 @@ def extract_image(
 ) -> Path:
     """Décompresse l'image `.img` de l'archive 7-Zip dont `path` est un
     morceau (ou l'archive entière) dans `destination_dir` (par défaut : le
-    dossier des morceaux) et renvoie son chemin. Une image du même nom déjà
-    présente est toujours refaite : rien ne prouverait qu'elle est entière."""
+    dossier des morceaux) et renvoie son chemin.
+
+    L'image est écrite **directement sous son nom final** : Windows a refusé
+    pendant plus d'une minute de renommer un `.part` de 8 Go tout juste
+    écrit (`[WinError 5]`, 2026-12-08, deux essais, 0.1.28 et 0.1.29). À la
+    place, un fichier témoin `<image>.incomplet` existe pendant toute
+    l'écriture et n'est supprimé qu'une fois l'image entière et sa CRC
+    contrôlée : une image accompagnée de son témoin n'est jamais réutilisée.
+    Une image déjà entière (pas de témoin, bonne taille, bonne CRC32) n'est
+    pas refaite."""
     import py7zr  # import tardif : le worker élevé n'en a jamais besoin
     from py7zr.io import Py7zIO, WriterFactory
 
     parts = archive_parts(path)
     folder = Path(destination_dir) if destination_dir is not None else parts[0].parent
     reader = _ConcatReader(parts)
+    final: Optional[Path] = None
+    marker: Optional[Path] = None
     try:
         try:
             archive = py7zr.SevenZipFile(reader, mode="r")
         except Exception as exc:  # en-tête illisible : morceau manquant, tronqué ou abîmé
             raise ArchiveImageError("ARCHIVE_CORRUPT", f"Archive illisible : {exc}") from exc
         with archive:
-            entry_name, size = _image_entry(archive)
-            final = folder / _safe_output_name(entry_name)
+            entry_name, size, crc32 = _image_entry(archive)
             folder.mkdir(parents=True, exist_ok=True)
+            candidate = folder / _safe_output_name(entry_name)
+            candidate_marker = candidate.with_name(candidate.name + INCOMPLETE_SUFFIX)
+            if _already_extracted(candidate, candidate_marker, size, crc32, on_progress, should_cancel):
+                return candidate
             free = shutil.disk_usage(folder).free
+            if candidate.is_file():
+                free += candidate.stat().st_size  # elle sera remplacée
             needed = size + FREE_SPACE_MARGIN_BYTES
             if free < needed:
                 raise ArchiveImageError(
@@ -273,11 +305,18 @@ def extract_image(
                     f"Place libre insuffisante dans {folder} : {free} octets, {needed} nécessaires",
                     needed_bytes=needed,
                 )
-            partial = final.with_name(final.name + ".part")
+            try:
+                candidate_marker.write_bytes(b"")
+                handle = open(candidate, "wb")
+            except PermissionError as exc:
+                raise ArchiveImageError(
+                    "ARCHIVE_LOCKED", f"{candidate.name} est ouvert par un autre programme : {exc}"
+                ) from exc
+            final, marker = candidate, candidate_marker
 
             class _Writer(Py7zIO):
                 def __init__(self) -> None:
-                    self._handle = open(partial, "wb")
+                    self._handle = handle
                     self._done = 0
 
                 def write(self, data) -> int:
@@ -301,13 +340,12 @@ def extract_image(
                 def size(self) -> int:
                     return self._done
 
-                def close(self) -> None:
-                    self._handle.close()
-
             writers: List[_Writer] = []
 
             class _Factory(WriterFactory):
                 def create(self, filename: str) -> Py7zIO:
+                    if writers:  # une seule image attendue : jamais deux écritures dans le même fichier
+                        raise ArchiveImageError("ARCHIVE_NO_IMAGE", "Plusieurs fichiers pour une même image")
                     writer = _Writer()
                     writers.append(writer)
                     return writer
@@ -319,22 +357,28 @@ def extract_image(
             except Exception as exc:  # CRC faux, données tronquées : py7zr, lzma lèvent chacun les leurs
                 raise ArchiveImageError("ARCHIVE_CORRUPT", f"Décompression impossible : {exc}") from exc
             finally:
-                for writer in writers:
-                    writer.close()
+                handle.close()
             if not writers or writers[0].size() != size:
                 done = writers[0].size() if writers else 0
                 raise ArchiveImageError("ARCHIVE_CORRUPT", f"Image incomplète : {done} octets sur {size}")
             if on_progress is not None:
                 on_progress(size, size)
-            _replace_when_free(partial, final)
+            # Image entière et CRC contrôlée par py7zr : le témoin disparaît.
+            try:
+                marker.unlink()
+            except FileNotFoundError:
+                pass
             return final
     except BaseException:
-        try:
-            partial_path = locals().get("partial")
-            if partial_path is not None and Path(partial_path).exists():
-                Path(partial_path).unlink()
-        except OSError:
-            pass
+        # Échec ou annulation : image retirée si possible ; sinon le témoin
+        # reste, et elle ne sera jamais prise pour une image entière.
+        if final is not None:
+            try:
+                final.unlink()
+                if marker is not None and marker.exists():
+                    marker.unlink()
+            except OSError:
+                pass
         raise
     finally:
         reader.close()

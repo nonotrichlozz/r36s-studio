@@ -353,3 +353,70 @@ def test_convert_screen_explains_how_to_get_chdman_and_opens_the_download_page(q
         screen._chdman_recheck_button.click()
         assert "C:/tools/chdman.exe" in screen._chdman_label.text()
         assert screen._chdman_download_button.isHidden()
+
+
+def _chdman_file(folder, name="chdman.exe"):
+    folder.mkdir(parents=True, exist_ok=True)
+    tool = folder / name
+    tool.write_bytes(b"")
+    return tool
+
+
+def test_choosing_chdman_updates_the_screen_at_once(qapp, tmp_path, monkeypatch):
+    from r36s_studio.gui.tri_screen import ConvertScreen
+    from r36s_studio.tri import convert as convert_module
+
+    monkeypatch.setattr(convert_module, "_preferred_chdman", None)
+    with patch("r36s_studio.gui.tri_screen.find_chdman", return_value=None):
+        screen = ConvertScreen()
+    assert not screen._chdman_choose_button.isHidden() and screen._chdman_change_button.isHidden()
+    chosen = _chdman_file(tmp_path / "Téléchargements" / "mame")
+    remembered = []
+    screen.chdman_path_changed.connect(remembered.append)
+
+    with patch("r36s_studio.gui.tri_screen.QFileDialog.getOpenFileName", return_value=(str(chosen), "")):
+        screen._chdman_choose_button.click()
+
+    assert remembered == [str(chosen)]
+    assert str(chosen) in screen._chdman_label.text()
+    # Trouvé : seul le petit bouton « Changer… » reste, pour corriger plus tard.
+    assert screen._chdman_choose_button.isHidden() and not screen._chdman_change_button.isHidden()
+    assert screen._chdman_change_button.text() == "Changer…"
+    assert screen._chdman_download_button.isHidden()
+
+
+def test_a_file_that_is_not_chdman_is_refused_with_a_clear_message(qapp, tmp_path, monkeypatch):
+    from r36s_studio.gui.tri_screen import ConvertScreen
+    from r36s_studio.tri import convert as convert_module
+
+    monkeypatch.setattr(convert_module, "_preferred_chdman", None)
+    other = _chdman_file(tmp_path, "notepad.exe")
+    with patch("r36s_studio.gui.tri_screen.find_chdman", return_value=None):
+        screen = ConvertScreen()
+        remembered = []
+        screen.chdman_path_changed.connect(remembered.append)
+        with patch("r36s_studio.gui.tri_screen.QFileDialog.getOpenFileName", return_value=(str(other), "")):
+            screen._chdman_choose_button.click()
+
+    assert remembered == [] and convert_module._preferred_chdman is None
+    assert not screen._choose_error_frame.isHidden()
+    assert "notepad.exe" in screen._choose_error_label.text()
+    assert not screen._chdman_choose_button.isHidden()
+
+
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_the_chosen_chdman_is_saved_and_found_again_at_next_launch(mock_list, mock_filter, qapp, tmp_path, monkeypatch):
+    from r36s_studio import config as app_config
+    from r36s_studio.tri import convert as convert_module
+
+    monkeypatch.setattr(convert_module, "_preferred_chdman", None)
+    chosen = _chdman_file(tmp_path / "mame")
+    window = MainWindow()
+    window._convert_screen.chdman_path_changed.emit(str(chosen))
+    assert app_config.load_config().chdman_path == str(chosen)
+
+    convert_module.set_preferred_chdman(None)
+    MainWindow()  # lancement suivant
+
+    assert convert_module.find_chdman() == chosen

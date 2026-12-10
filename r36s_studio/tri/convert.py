@@ -87,6 +87,8 @@ __all__ = [
     "convert_7z_to_zip",
     "convert_disc_to_chd",
     "find_chdman",
+    "is_chdman_file_name",
+    "set_preferred_chdman",
     "apply_conversion",
     "undo_conversion",
 ]
@@ -338,13 +340,34 @@ def convert_7z_to_zip(source: Path, target: Path) -> None:
             shutil.rmtree(workdir, ignore_errors=True)
 
 
+# `chdman` choisi par l'utilisateur (« Choisir chdman.exe… »,
+# `config.json::chdman_path`), posé par l'interface. Lu à chaque appel de
+# `find_chdman`, donc aussi par le thread de conversion au moment où il tourne.
+_preferred_chdman: Optional[Path] = None
+
+
+def is_chdman_file_name(path) -> bool:
+    return Path(path).name.lower() in {"chdman", "chdman.exe"}
+
+
+def set_preferred_chdman(path: Optional[str]) -> None:
+    """Chemin choisi par l'utilisateur, essayé avant tout le reste ; vide : aucun."""
+    global _preferred_chdman
+    _preferred_chdman = Path(path) if path else None
+
+
 def find_chdman() -> Optional[Path]:
     """`chdman` (outil de MAME) déjà présent sur l'ordinateur, jamais
-    embarqué (licence GPL, poids). Cherché dans : la variable
-    `R36S_CHDMAN`, le `PATH`, le dossier de l'application (et son sous-dossier
-    `tools`), puis les emplacements habituels de MAME sous Windows."""
+    embarqué (licence GPL, poids). Cherché dans : le fichier choisi par
+    l'utilisateur (`set_preferred_chdman`, seulement s'il existe encore et
+    s'appelle bien chdman), la variable `R36S_CHDMAN`, le `PATH`, le
+    dossier de l'application (et son sous-dossier `tools`), puis les
+    emplacements habituels de MAME sous Windows."""
     exe = "chdman.exe" if os.name == "nt" else "chdman"
     candidates: List[Path] = []
+    preferred = _preferred_chdman
+    if preferred is not None and is_chdman_file_name(preferred):
+        candidates.append(preferred)
     configured = os.environ.get("R36S_CHDMAN")
     if configured:
         candidates.append(Path(configured))

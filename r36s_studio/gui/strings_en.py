@@ -1083,8 +1083,8 @@ STRINGS_EN = {
     ),
     "convert_error_no_chdman": (
         "The chdman tool (the one from MAME) could not be found on your computer: nothing was "
-        "converted. Install MAME, or copy chdman.exe next to R36S Studio (or into a “tools” "
-        "subfolder), then try again."
+        "converted. Go back to choosing the folder, click “Choose chdman.exe…” to show where it "
+        "is, then try again."
     ),
     "tri_reason_seven_zip_read": "your console's system already reads .7z files in this folder",
     "tri_reason_zip_not_read": "your console's system doesn't read .zip files in this folder either",
@@ -1094,9 +1094,16 @@ STRINGS_EN = {
     ),
     "convert_chdman_missing": (
         "To convert PlayStation games to .chd you need chdman, a small free tool that comes with "
-        "MAME and was not found on this computer. 1) Click “Download MAME” and install (or unzip) "
-        "it. 2) Copy the chdman.exe file next to R36S Studio (or into a “tools” subfolder). "
-        "3) Click “Check again”."
+        "MAME and was not found on this computer. The easiest way: click “Choose chdman.exe…” and "
+        "pick the chdman.exe file in the MAME folder (for example in Downloads); R36S Studio will "
+        "remember it. No MAME yet? Click “Download MAME”, install (or unzip) it, then pick "
+        "chdman.exe the same way. Another option: copy chdman.exe next to R36S Studio, then click "
+        "“Check again”."
+    ),
+    "convert_chdman_choose_button": "Choose chdman.exe…",
+    "convert_chdman_change_button": "Change…",
+    "convert_chdman_wrong_file": (
+        "“{name}” is not the chdman tool. Pick the chdman.exe file, which is in the MAME folder."
     ),
     "convert_chdman_download_button": "Download MAME (includes chdman)",
     "convert_chdman_recheck_button": "Check again",

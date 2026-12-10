@@ -515,15 +515,34 @@ le paquet : `module_collection_mode` des trois `.spec`).
     avec plusieurs disques (à décompresser d'abord) ; `.chd` du même nom
     déjà présent (jamais écrasé).
   - **Outil** : `chdman` (celui de MAME, GPL), **déjà installé** sur
-    l'ordinateur, jamais embarqué (`find_chdman` : variable `R36S_CHDMAN`,
-    `PATH`, dossier de l'application et son sous-dossier `tools`,
+    l'ordinateur, jamais embarqué (`find_chdman`, dans l'ordre : fichier
+    **choisi par l'utilisateur**, puis variable `R36S_CHDMAN`, `PATH`,
+    dossier de l'application et son sous-dossier `tools`,
     `Program Files\MAME`, `C:\mame`). Absent : `ChdmanMissing` levé **avant
     de toucher à quoi que ce soit** (message `convert_error_no_chdman`).
     Sur l'écran de choix (`ConvertScreen`), un encart dit si `chdman` est
-    trouvé (avec son chemin) ou, sinon, explique en trois étapes quoi
-    faire, avec un bouton « Télécharger MAME » (ouvre
-    `CHDMAN_DOWNLOAD_URL`, la page officielle de MAME) et « Vérifier à
-    nouveau » ; revérifié à chaque affichage de l'écran.
+    trouvé (avec son chemin) ou, sinon, explique quoi faire, avec les
+    boutons « Choisir chdman.exe… » (solution proposée en premier),
+    « Télécharger MAME » (ouvre `CHDMAN_DOWNLOAD_URL`, la page officielle
+    de MAME) et « Vérifier à nouveau » ; revérifié à chaque affichage de
+    l'écran.
+  - **chdman choisi par l'utilisateur** (ajouté après un cas réel : app
+    installée dans `AppData\Local\Programs`, MAME dans Téléchargements,
+    rien de trouvé ; un `chdman.exe` copié à côté de l'app disparaissait
+    à la réinstallation). « Choisir chdman.exe… » ouvre un sélecteur
+    (filtre `chdman.exe` sous Windows, tous fichiers ailleurs) ; un
+    fichier qui ne s'appelle pas `chdman`/`chdman.exe` est refusé
+    (`convert_chdman_wrong_file`, encadré d'erreur de l'écran). Accepté :
+    `set_preferred_chdman` (variable du module, relue à **chaque** appel
+    de `find_chdman`, donc aussi par le `QThread` de conversion au moment
+    où il tourne), signal `chdman_path_changed` → `MainWindow` l'écrit
+    dans `config.json::chdman_path` (seul propriétaire de la config : un
+    écran qui l'écrirait lui-même serait écrasé à la sauvegarde suivante)
+    et le repose au lancement. Utilisé seulement s'il existe encore **et**
+    s'appelle bien chdman (un `config.json` modifié à la main ne fait
+    jamais lancer un autre programme) ; sinon recherche habituelle, le
+    chemin reste mémorisé (disque débranché). Une fois trouvé, seul un
+    petit bouton « Changer… » reste, pour corriger le choix.
   - **Conversion** : archive extraite dans un dossier caché
     `.r36s_conversion_*` à côté d'elle (place vérifiée : deux fois la
     taille décompressée) ; `chdman createcd -i <cue|iso> -o <dossier

@@ -1469,8 +1469,8 @@ STRINGS = {
     ),
     "convert_error_no_chdman": (
         "L'outil chdman (celui de MAME) est introuvable sur ton ordinateur : rien n'a été converti. "
-        "Installe MAME, ou copie chdman.exe à côté de R36S Studio (ou dans un sous-dossier « tools »), "
-        "puis recommence."
+        "Reviens au choix du dossier, clique sur « Choisir chdman.exe… » pour indiquer où il se "
+        "trouve, puis recommence."
     ),
     "tri_reason_seven_zip_read": "le système de ta console lit déjà les .7z dans ce dossier",
     "tri_reason_zip_not_read": "le système de ta console ne lit pas non plus les .zip dans ce dossier",
@@ -1481,9 +1481,17 @@ STRINGS = {
     ),
     "convert_chdman_missing": (
         "Pour convertir les jeux PlayStation en .chd, il faut chdman, un petit outil gratuit fourni "
-        "avec MAME, qui n'est pas trouvé sur cet ordinateur. 1) Clique sur « Télécharger MAME » et "
-        "installe-le (ou décompresse-le). 2) Copie le fichier chdman.exe à côté de R36S Studio (ou "
-        "dans un sous-dossier « tools »). 3) Clique sur « Vérifier à nouveau »."
+        "avec MAME, qui n'est pas trouvé sur cet ordinateur. Le plus simple : clique sur « Choisir "
+        "chdman.exe… » et choisis le fichier chdman.exe dans le dossier de MAME (par exemple dans "
+        "Téléchargements) ; R36S Studio s'en souviendra. Pas encore MAME ? Clique sur « Télécharger "
+        "MAME », installe-le (ou décompresse-le), puis choisis chdman.exe de la même façon. Autre "
+        "possibilité : copie chdman.exe à côté de R36S Studio, puis clique sur « Vérifier à nouveau »."
+    ),
+    "convert_chdman_choose_button": "Choisir chdman.exe…",
+    "convert_chdman_change_button": "Changer…",
+    "convert_chdman_wrong_file": (
+        "« {name} » n'est pas l'outil chdman. Choisis le fichier chdman.exe, qui se trouve dans le "
+        "dossier de MAME."
     ),
     "convert_chdman_download_button": "Télécharger MAME (contient chdman)",
     "convert_chdman_recheck_button": "Vérifier à nouveau",

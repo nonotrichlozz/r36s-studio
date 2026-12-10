@@ -13,6 +13,7 @@ confirmation simple suffit, jamais sautée."""
 
 from __future__ import annotations
 
+import sys
 import webbrowser
 from functools import partial
 from pathlib import Path
@@ -39,7 +40,14 @@ from PySide6.QtWidgets import (
 from r36s_studio.config import DEFAULT_DOUBLONS_IGNORED_FOLDERS
 from r36s_studio.identify.firmware_catalog import FIRMWARE_BY_ID
 from r36s_studio.tri.apply import ApplyResult, apply_plan, has_journal, undo_sort
-from r36s_studio.tri.convert import apply_conversion, build_convert_plan, find_chdman, undo_conversion
+from r36s_studio.tri.convert import (
+    apply_conversion,
+    build_convert_plan,
+    find_chdman,
+    is_chdman_file_name,
+    set_preferred_chdman,
+    undo_conversion,
+)
 from r36s_studio.tri.filter import build_filter_plan
 from r36s_studio.tri.plan import (
     CONVERT_JOURNAL_FILENAME,
@@ -668,6 +676,10 @@ class ConvertScreen(TriScreen):
     APPLY = staticmethod(apply_conversion)
     UNDO = staticmethod(undo_conversion)
 
+    # chdman.exe choisi par l'utilisateur : mémorisé par MainWindow
+    # (config.json::chdman_path), seul propriétaire de la configuration.
+    chdman_path_changed = Signal(str)
+
     def _build_choose_options(self, root: QVBoxLayout) -> None:
         self._add_firmware_row(root)
         # Disques PlayStation → .chd : l'outil chdman (MAME) doit être sur
@@ -676,6 +688,14 @@ class ConvertScreen(TriScreen):
         self._chdman_label = _secondary()
         root.addWidget(self._chdman_label)
         chdman_row = QHBoxLayout()
+        self._chdman_choose_button = QPushButton(self._t("chdman_choose_button"))
+        self._chdman_choose_button.clicked.connect(self._on_chdman_choose_clicked)
+        chdman_row.addWidget(self._chdman_choose_button)
+        # chdman trouvé : petit bouton pour corriger le choix plus tard.
+        self._chdman_change_button = QPushButton(self._t("chdman_change_button"))
+        self._chdman_change_button.setProperty("role", "flat")
+        self._chdman_change_button.clicked.connect(self._on_chdman_choose_clicked)
+        chdman_row.addWidget(self._chdman_change_button)
         self._chdman_download_button = QPushButton(self._t("chdman_download_button"))
         self._chdman_download_button.clicked.connect(self._on_chdman_download_clicked)
         chdman_row.addWidget(self._chdman_download_button)
@@ -693,8 +713,24 @@ class ConvertScreen(TriScreen):
             self._chdman_label.setText(self._t("chdman_found", path=str(found)))
         else:
             self._chdman_label.setText(self._t("chdman_missing"))
+        self._chdman_choose_button.setVisible(found is None)
+        self._chdman_change_button.setVisible(found is not None)
         self._chdman_download_button.setVisible(found is None)
         self._chdman_recheck_button.setVisible(found is None)
+
+    def _on_chdman_choose_clicked(self) -> None:
+        name_filter = "chdman.exe (chdman.exe)" if sys.platform == "win32" else ""
+        path, _ = QFileDialog.getOpenFileName(self, self._t("chdman_choose_button"), "", name_filter)
+        if not path:
+            return
+        if not is_chdman_file_name(path):
+            self._choose_error_label.setText(self._t("chdman_wrong_file", name=Path(path).name))
+            self._choose_error_frame.setVisible(True)
+            return
+        self._choose_error_frame.setVisible(False)
+        set_preferred_chdman(path)
+        self.chdman_path_changed.emit(path)
+        self._update_chdman_status()
 
     def _on_chdman_download_clicked(self) -> None:
         webbrowser.open(CHDMAN_DOWNLOAD_URL)

@@ -226,3 +226,73 @@ def test_find_chdman_honours_the_environment_variable(tmp_path, monkeypatch):
     monkeypatch.setenv("R36S_CHDMAN", str(tool))
 
     assert convert_module.find_chdman() == tool
+
+
+# --- chdman choisi par l'utilisateur (« Choisir chdman.exe… ») -------------
+
+
+@pytest.fixture
+def prefer(monkeypatch):
+    """`set_preferred_chdman`, remis à son état d'origine après le test."""
+    monkeypatch.setattr(convert_module, "_preferred_chdman", None)
+    return convert_module.set_preferred_chdman
+
+
+def _tool(folder: Path, name: str = "chdman.exe") -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    tool = folder / name
+    tool.write_bytes(b"")
+    return tool
+
+
+def test_the_chdman_chosen_by_the_user_comes_before_everything_else(tmp_path, monkeypatch, prefer):
+    monkeypatch.setenv("R36S_CHDMAN", str(_tool(tmp_path / "variable")))
+    chosen = _tool(tmp_path / "Téléchargements" / "mame")
+    prefer(str(chosen))
+
+    assert convert_module.find_chdman() == chosen
+
+
+def test_a_chosen_chdman_that_no_longer_exists_is_ignored(tmp_path, monkeypatch, prefer):
+    fallback = _tool(tmp_path / "variable")
+    monkeypatch.setenv("R36S_CHDMAN", str(fallback))
+    prefer(str(tmp_path / "supprime" / "chdman.exe"))
+
+    assert convert_module.find_chdman() == fallback
+
+
+def test_a_chosen_file_that_is_not_chdman_is_never_run(tmp_path, monkeypatch, prefer):
+    fallback = _tool(tmp_path / "variable")
+    monkeypatch.setenv("R36S_CHDMAN", str(fallback))
+    prefer(str(_tool(tmp_path, "cmd.exe")))  # config.json modifié à la main
+
+    assert convert_module.find_chdman() == fallback
+    assert convert_module.is_chdman_file_name("D:/MAME/CHDMAN.EXE")
+    assert convert_module.is_chdman_file_name("/usr/bin/chdman")
+    assert not convert_module.is_chdman_file_name("D:/MAME/chdman.exe.txt")
+
+
+def test_the_conversion_thread_uses_the_chdman_chosen_just_before_it_starts(tmp_path, monkeypatch, prefer):
+    import threading
+
+    monkeypatch.delenv("R36S_CHDMAN", raising=False)
+    root = tmp_path / "carte"
+    _disc(root / "psx", "Alundra")
+    plan = build_convert_plan(str(root), "rocknix")
+    used = []
+
+    def run(chdman, args, log, should_cancel):
+        used.append(chdman)
+        if args[0] == "createcd":
+            Path(args[args.index("-o") + 1]).write_bytes(b"MComprHD")
+
+    monkeypatch.setattr(convert_module, "_run_chdman", run)
+    chosen = _tool(tmp_path / "mame")
+    prefer(str(chosen))  # choisi après l'analyse, avant la conversion
+    results = []
+    worker = threading.Thread(target=lambda: results.append(apply_conversion(plan)))
+    worker.start()
+    worker.join(10)
+
+    assert results[0].moved_files == 1
+    assert used == [chosen, chosen]  # createcd puis verify

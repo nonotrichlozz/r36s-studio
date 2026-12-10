@@ -353,3 +353,23 @@ def test_data_dirs_follow_xdg_config_home_outside_windows(tmp_path, monkeypatch)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     assert logs.log_dir() == tmp_path / "r36s-studio" / "logs"
     assert config_module.config_dir() == tmp_path / "r36s-studio"
+
+
+def test_chdman_path_is_remembered_and_a_bad_value_never_breaks_loading(tmp_path):
+    path = tmp_path / "config.json"
+    with patch("r36s_studio.config.config_path", return_value=path):
+        assert config.load_config().chdman_path == ""
+        config.save_config(config.AppConfig(chdman_path="D:/MAME/chdman.exe"))
+        assert config.load_config().chdman_path == "D:/MAME/chdman.exe"
+        for bad in ("42", '["chdman.exe"]', "null", "{}", "true"):
+            path.write_text('{"ui_mode": "expert", "chdman_path": %s}' % bad, encoding="utf-8")
+            loaded = config.load_config()
+            assert loaded.chdman_path == "" and loaded.ui_mode == "expert"
+
+
+@pytest.mark.parametrize("content", ["[]", '"chdman.exe"', "42", "null"])
+def test_a_config_file_that_is_not_a_json_object_falls_back_to_defaults(tmp_path, content):
+    path = tmp_path / "config.json"
+    path.write_text(content, encoding="utf-8")
+    with patch("r36s_studio.config.config_path", return_value=path):
+        assert config.load_config() == config.AppConfig()

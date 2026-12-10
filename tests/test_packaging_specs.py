@@ -18,6 +18,15 @@ SPECS = ["r36s_studio.spec", "r36s_studio_windows.spec", "r36s_studio_linux.spec
 
 # Fichiers présents dans le paquet mais jamais lus à l'exécution.
 _NOT_RUNTIME_DATA = {"CLAUDE.md"}
+# Dossiers embarqués en entier par un glob dans les specs : leurs fichiers
+# n'y sont pas nommés un par un (une image de port ajoutée n'y figure pas).
+_GLOBBED_DIRS = {"port_images"}
+
+
+def _declared(path: Path, spec_text: str) -> bool:
+    if f'"{path.name}"' in spec_text:
+        return True
+    return path.parent.name in _GLOBBED_DIRS and f'"{path.parent.name}"' in spec_text
 
 
 def _runtime_data_files() -> list[Path]:
@@ -39,7 +48,5 @@ def test_package_has_runtime_data_files():
 @pytest.mark.parametrize("spec_name", SPECS)
 def test_every_runtime_data_file_is_declared_in_spec(spec_name):
     spec_text = (PROJECT_ROOT / "packaging" / spec_name).read_text(encoding="utf-8")
-    missing = [
-        str(p.relative_to(PROJECT_ROOT)) for p in _runtime_data_files() if f'"{p.name}"' not in spec_text
-    ]
+    missing = [str(p.relative_to(PROJECT_ROOT)) for p in _runtime_data_files() if not _declared(p, spec_text)]
     assert not missing, f"{spec_name} n'embarque pas : {missing}"

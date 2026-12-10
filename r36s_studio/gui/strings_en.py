@@ -1029,25 +1029,28 @@ STRINGS_EN = {
     "rom_store_done_log": "R36S ROM STORE installer copied to \"ports\". On the console: connect to Wi-Fi, open Ports and run INSTALAR_R36S_ROM_STORE.",
     "home_tile_convert_games": "Convert games",
     "home_tile_convert_games_desc": (
-        "Finds games in a format your console can't read (.7z) and converts them to .zip."
+        "Finds games in a format your console can't read: .7z files become .zip, "
+        "PlayStation discs (.cue/.bin, .zip) become .chd."
     ),
     "convert_title": "Convert games",
     "convert_hint": (
         "A game in a format your console can't read shows up but doesn't start, or gives a black "
         "screen. Choose a games folder: the .7z archives your console's system can't read will be "
-        "converted to .zip. The originals are kept aside, nothing is deleted, and you'll see "
-        "everything before confirming."
+        "converted to .zip. In a “psx” folder, PlayStation discs (a .cue with its .bin files, an "
+        ".iso, or a .zip/.7z archive) will be converted to .chd with the chdman tool (the one from "
+        "MAME), which must be installed on your computer. The originals are kept aside, nothing is "
+        "deleted, and you'll see everything before confirming."
     ),
     "convert_choose_folder_button": "Choose the folder to convert…",
     "convert_preview_summary": (
-        "{count} .7z game(s) to convert to .zip; {left} left as they are. "
+        "{count} game(s) to convert; {left} left as they are. "
         "The originals will be kept in “{folder}”."
     ),
-    "convert_preview_nothing": "Nothing to convert in this folder ({left} .7z archive(s) left as they are).",
+    "convert_preview_nothing": "Nothing to convert in this folder ({left} game(s) left as they are).",
     "convert_sort_button": "Convert",
     "convert_confirm_title": "Confirm the conversion",
     "convert_confirm_message": (
-        "{count} game(s) will be converted to .zip in “{root}”. Each original is kept in "
+        "{count} game(s) will be converted (.zip or .chd) in “{root}”. Each original is kept in "
         "“{folder}”, nothing is deleted, and you can put everything back with "
         "“Undo the conversion”."
     ),
@@ -1055,30 +1058,56 @@ STRINGS_EN = {
     "convert_move_count": "{done} / {total} game(s)",
     "convert_result_title": "Conversion finished",
     "convert_result_cancelled_title": "Conversion interrupted",
-    "convert_result_moved": "{count} game(s) converted to .zip.",
+    "convert_result_moved": "{count} game(s) converted.",
     "convert_result_failures": (
-        "{count} game(s) could not be converted (damaged or password-protected archive, "
-        "see the list below): they were left as they are."
+        "{count} game(s) could not be converted (damaged or protected archive, incomplete disc "
+        "or rejected by chdman, see the list below): they were left as they are."
     ),
     "convert_result_aborted": (
         "The conversion stopped after several failures in a row. The card or disk may "
         "have been removed."
     ),
-    "convert_result_skipped_existing": "{count} game(s) left as they are: a .zip with the same name already exists.",
+    "convert_result_skipped_existing": (
+        "{count} game(s) left as they are: a file with the same name (.zip or .chd) already exists."
+    ),
     "convert_undo_button": "Undo the conversion",
     "convert_undo_previous_button": "Undo the previous conversion of this folder",
     "convert_undo_done": "{count} game(s) put back as before.",
     "convert_undo_conflicts": (
         "{count} game(s) could not be put back (a file already takes their place, "
-        "or the .zip was changed since)."
+        "or the converted file was changed since)."
     ),
     "convert_error_no_space": (
         "Not enough space on the disk to continue the conversion. Games already converted "
         "stay converted; free some space or undo the conversion."
     ),
+    "convert_error_no_chdman": (
+        "The chdman tool (the one from MAME) could not be found on your computer: nothing was "
+        "converted. Install MAME, or copy chdman.exe next to R36S Studio (or into a “tools” "
+        "subfolder), then try again."
+    ),
     "tri_reason_seven_zip_read": "your console's system already reads .7z files in this folder",
     "tri_reason_zip_not_read": "your console's system doesn't read .zip files in this folder either",
     "tri_reason_zip_exists": "a .zip with the same name already exists",
+    "convert_chdman_found": (
+        "chdman tool found ({path}): PlayStation discs (.cue/.bin, .zip) can be converted to .chd."
+    ),
+    "convert_chdman_missing": (
+        "To convert PlayStation games to .chd you need chdman, a small free tool that comes with "
+        "MAME and was not found on this computer. 1) Click “Download MAME” and install (or unzip) "
+        "it. 2) Copy the chdman.exe file next to R36S Studio (or into a “tools” subfolder). "
+        "3) Click “Check again”."
+    ),
+    "convert_chdman_download_button": "Download MAME (includes chdman)",
+    "convert_chdman_recheck_button": "Check again",
+    "tri_reason_chd_exists": "a .chd with the same name already exists",
+    "tri_reason_referenced_by_m3u": (
+        "an .m3u playlist (multi-disc game) lists this disc: left as it is so the playlist keeps working"
+    ),
+    "tri_reason_cue_empty": ".cue file without any track",
+    "tri_reason_bin_without_cue": ".bin file without a .cue: cannot be converted",
+    "tri_reason_archive_multi_disc": "archive containing several discs: unzip it first",
+    "tri_reason_archive_no_disc": "archive without a .cue or .iso file: nothing to convert",
     "home_tile_filter_games": "Filter by region and language",
     "home_tile_filter_games_desc": "Sets aside games from other regions or languages, in any folder.",
     "tri_scan_title": "Scanning your games",

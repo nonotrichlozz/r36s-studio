@@ -307,14 +307,14 @@ def test_convert_screen_end_to_end_then_undo(qapp, tmp_path):
     _wait(screen._plan_runner)
 
     assert screen.current_page() == ConvertScreen.PAGE_PREVIEW
-    assert "1 jeu(x) en .7z à convertir en .zip" in screen._preview_summary_label.text()
+    assert "1 jeu(x) à convertir" in screen._preview_summary_label.text()
     assert screen._sort_button.text() == "Convertir"
     screen._sort_button.click()
     assert screen.current_page() == ConvertScreen.PAGE_CONFIRM
     screen._confirm_button.click()
     _wait(screen._apply_runner)
 
-    assert "1 jeu(x) converti(s) en .zip." in screen._result_label.text()
+    assert "1 jeu(x) converti(s)." in screen._result_label.text()
     assert (folder / "Sonic.zip").exists() and (tmp_path / "_originaux/md/Sonic.7z").exists()
     assert screen._undo_button.text() == "Annuler la conversion"
     screen._undo_button.click()
@@ -334,3 +334,22 @@ def test_convert_row_of_expert_home_opens_its_screen_with_the_flash_firmware(moc
     assert window._convert_screen.selected_firmware() == "treefrogui"
     window._convert_screen.back_requested.emit()
     assert window._root_stack.currentWidget() is not window._convert_screen
+
+
+def test_convert_screen_explains_how_to_get_chdman_and_opens_the_download_page(qapp):
+    from r36s_studio.gui import tri_screen
+    from r36s_studio.gui.tri_screen import ConvertScreen
+
+    with patch("r36s_studio.gui.tri_screen.find_chdman", return_value=None):
+        screen = ConvertScreen()
+        screen._update_chdman_status()
+        assert "chdman.exe" in screen._chdman_label.text()
+        assert not screen._chdman_download_button.isHidden()
+        with patch("r36s_studio.gui.tri_screen.webbrowser.open") as opened:
+            screen._chdman_download_button.click()
+        opened.assert_called_once_with(tri_screen.CHDMAN_DOWNLOAD_URL)
+
+    with patch("r36s_studio.gui.tri_screen.find_chdman", return_value="C:/tools/chdman.exe"):
+        screen._chdman_recheck_button.click()
+        assert "C:/tools/chdman.exe" in screen._chdman_label.text()
+        assert screen._chdman_download_button.isHidden()

@@ -16,7 +16,8 @@ assisté, allégé pour le néophyte) :
   dossier `SNES` refusé alors qu'on voulait justement le filtrer).
 - **Convertir des jeux** (§ « Convertir des jeux ») : signale les jeux
   dans un format que le firmware choisi ne lit pas et les convertit.
-  Phase 1 : `.7z` → `.zip` seulement.
+  `.7z` → `.zip`, et disques PlayStation (`.cue`+`.bin`, `.iso`, archive)
+  → `.chd`.
 
 Principes communs : aperçu avant action, déplacement vers un dossier à
 part (jamais de suppression), annulation -- avec **un journal par
@@ -490,6 +491,54 @@ le paquet : `module_collection_mode` des trois `.spec`).
 - Échec sur une archive (abîmée, protégée) : consigné, la suite continue,
   arrêt après 20 échecs de suite. Plus de place : arrêt immédiat, les
   archives déjà converties restent annulables.
+- **Disques PlayStation → `.chd`** (`PlannedMove.reason == "convert_chd"`).
+  Ajouté après un cas réel : sur une R36S sous ROCKNIX, des jeux PS1 en
+  `.zip` (ex. Alundra) ou en `.cue`+`.bin` (un `.zip` décompressé) ne se
+  lançaient pas ; la conversion ne voyait ni les `.cue`/`.bin` ni les
+  `.zip` (elle ne cherchait que les `.7z`).
+  - **Où** : fichiers dont **un dossier du chemin** (racine choisie
+    comprise) s'appelle `psx` ou `ps1` (`PS1_FOLDER_NAMES`) -- choisir
+    `psx` lui-même, ou un dossier de jeu dedans, fonctionne. Les tables
+    de firmware (`firmware_folders.json`) n'ont pas encore de système
+    PlayStation : seul le nom de dossier décide (`psx` relevé sur une vraie
+    carte, `ps1` par prudence), pas une table relevée dans la configuration
+    officielle. Le `.chd` est proposé quel que soit le firmware choisi.
+  - **Quoi** : un `.cue` + toutes les pistes qu'il cite (un seul jeu,
+    `members` = `.cue` puis `.bin`) ; un `.iso` seul ; une archive
+    `.zip`/`.7z` contenant **un seul** `.cue` (ou, sans `.cue`, un seul
+    `.iso`). Un `.7z` d'un dossier PlayStation va vers `.chd`, jamais vers
+    `.zip`.
+  - **Laissés tels quels, avec la raison** : `.cue` dont une piste
+    manque ou sans piste ; `.cue` cité par un `.m3u` (jeu multi-disques --
+    le mettre de côté casserait la liste ; le `.m3u` n'est pas réécrit) ;
+    `.bin` sans `.cue` ; archive illisible/protégée, sans `.cue`/`.iso`, ou
+    avec plusieurs disques (à décompresser d'abord) ; `.chd` du même nom
+    déjà présent (jamais écrasé).
+  - **Outil** : `chdman` (celui de MAME, GPL), **déjà installé** sur
+    l'ordinateur, jamais embarqué (`find_chdman` : variable `R36S_CHDMAN`,
+    `PATH`, dossier de l'application et son sous-dossier `tools`,
+    `Program Files\MAME`, `C:\mame`). Absent : `ChdmanMissing` levé **avant
+    de toucher à quoi que ce soit** (message `convert_error_no_chdman`).
+    Sur l'écran de choix (`ConvertScreen`), un encart dit si `chdman` est
+    trouvé (avec son chemin) ou, sinon, explique en trois étapes quoi
+    faire, avec un bouton « Télécharger MAME » (ouvre
+    `CHDMAN_DOWNLOAD_URL`, la page officielle de MAME) et « Vérifier à
+    nouveau » ; revérifié à chaque affichage de l'écran.
+  - **Conversion** : archive extraite dans un dossier caché
+    `.r36s_conversion_*` à côté d'elle (place vérifiée : deux fois la
+    taille décompressée) ; `chdman createcd -i <cue|iso> -o <dossier
+    caché>/<nom>.chd`, puis **`chdman verify`** ; seulement ensuite le `.chd`
+    est renommé à côté de l'original (nom = celui du `.cue`/`.iso`, ou de
+    l'archive). `chdman` tourne sans fenêtre et est **arrêté** si
+    l'utilisateur annule en cours de route (rien n'est laissé). Tous les
+    fichiers du jeu partent dans `_originaux` ; si l'un échoue, ceux déjà
+    déplacés reviennent et le `.chd` est retiré (tout ou rien).
+  - **Journal** : une entrée par jeu ; les pistes en plus du premier
+    fichier sont dans `extras` (`source`/`destination`). Annulation :
+    **tous** les fichiers reviennent ou aucun (un seul en conflit : rien
+    n'est touché, l'entrée reste).
+  - Vérifié avec un `chdman` simulé (tests) et un faux `chdman` en script ;
+    **pas encore avec le vrai `chdman` sur un vrai jeu PS1**.
 - **Suite prévue** : RVZ → ISO (DolphinTool) puis `.chd` (chdman), avec
   l'outil **déjà installé** sur l'ordinateur, jamais embarqué (licence GPL
   de Dolphin et de MAME, poids) ; absent : message clair et lien vers où

@@ -13,6 +13,7 @@ confirmation simple suffit, jamais sautée."""
 
 from __future__ import annotations
 
+import webbrowser
 from functools import partial
 from pathlib import Path
 from typing import List, Optional
@@ -38,7 +39,7 @@ from PySide6.QtWidgets import (
 from r36s_studio.config import DEFAULT_DOUBLONS_IGNORED_FOLDERS
 from r36s_studio.identify.firmware_catalog import FIRMWARE_BY_ID
 from r36s_studio.tri.apply import ApplyResult, apply_plan, has_journal, undo_sort
-from r36s_studio.tri.convert import apply_conversion, build_convert_plan, undo_conversion
+from r36s_studio.tri.convert import apply_conversion, build_convert_plan, find_chdman, undo_conversion
 from r36s_studio.tri.filter import build_filter_plan
 from r36s_studio.tri.plan import (
     CONVERT_JOURNAL_FILENAME,
@@ -60,6 +61,9 @@ from .tri_runner import SortApplyRunner, SortPlanRunner, SortUndoRunner
 __all__ = ["TriScreen", "FilterScreen", "ConvertScreen", "firmware_display_name"]
 
 DEFAULT_SORT_FIRMWARE = "rocknix"
+# Page de téléchargement officielle de MAME, qui contient `chdman` (l'outil
+# qui fabrique les `.chd`) -- jamais embarqué dans R36S Studio (GPL).
+CHDMAN_DOWNLOAD_URL = "https://www.mamedev.org/release.html"
 
 
 def firmware_display_name(firmware_id: str) -> str:
@@ -653,10 +657,11 @@ class FilterScreen(TriScreen):
 
 
 class ConvertScreen(TriScreen):
-    """« Convertir des jeux » (`tri/convert.py`, phase 1 : `.7z` → `.zip`) :
-    signale les `.7z` que le firmware choisi ne lit pas et les convertit,
-    originaux mis de côté dans `_originaux`. Mêmes pages que le tri
-    (aperçu, confirmation, progression, annulation), journal distinct."""
+    """« Convertir des jeux » (`tri/convert.py`) : signale les `.7z` que le
+    firmware choisi ne lit pas (→ `.zip`) et les disques PlayStation
+    (→ `.chd`, avec chdman) et les convertit, originaux mis de côté dans
+    `_originaux`. Mêmes pages que le tri (aperçu, confirmation,
+    progression, annulation), journal distinct."""
 
     TEXT_PREFIX = "convert_"
     JOURNAL_NAME = CONVERT_JOURNAL_FILENAME
@@ -665,6 +670,39 @@ class ConvertScreen(TriScreen):
 
     def _build_choose_options(self, root: QVBoxLayout) -> None:
         self._add_firmware_row(root)
+        # Disques PlayStation → .chd : l'outil chdman (MAME) doit être sur
+        # l'ordinateur. Dit clairement s'il y est, sinon explique quoi faire
+        # et ouvre la page de téléchargement.
+        self._chdman_label = _secondary()
+        root.addWidget(self._chdman_label)
+        chdman_row = QHBoxLayout()
+        self._chdman_download_button = QPushButton(self._t("chdman_download_button"))
+        self._chdman_download_button.clicked.connect(self._on_chdman_download_clicked)
+        chdman_row.addWidget(self._chdman_download_button)
+        self._chdman_recheck_button = QPushButton(self._t("chdman_recheck_button"))
+        self._chdman_recheck_button.setProperty("role", "flat")
+        self._chdman_recheck_button.clicked.connect(self._update_chdman_status)
+        chdman_row.addWidget(self._chdman_recheck_button)
+        chdman_row.addStretch()
+        root.addLayout(chdman_row)
+        self._update_chdman_status()
+
+    def _update_chdman_status(self) -> None:
+        found = find_chdman()
+        if found is not None:
+            self._chdman_label.setText(self._t("chdman_found", path=str(found)))
+        else:
+            self._chdman_label.setText(self._t("chdman_missing"))
+        self._chdman_download_button.setVisible(found is None)
+        self._chdman_recheck_button.setVisible(found is None)
+
+    def _on_chdman_download_clicked(self) -> None:
+        webbrowser.open(CHDMAN_DOWNLOAD_URL)
+
+    def showEvent(self, event) -> None:  # noqa: N802 (Qt)
+        super().showEvent(event)
+        # De retour d'un téléchargement : prendre en compte un chdman installé entre-temps.
+        self._update_chdman_status()
 
     def _plan_builder(self, path: str):
         return partial(build_convert_plan, path, self.selected_firmware(), DEFAULT_DOUBLONS_IGNORED_FOLDERS)

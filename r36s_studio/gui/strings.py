@@ -1415,25 +1415,28 @@ STRINGS = {
     "rom_store_done_log": "Installateur de R36S ROM STORE copié dans « ports ». Sur la console : connecte le Wi-Fi, ouvre Ports et lance INSTALAR_R36S_ROM_STORE.",
     "home_tile_convert_games": "Convertir des jeux",
     "home_tile_convert_games_desc": (
-        "Repère les jeux dans un format que ta console ne lit pas (.7z) et les convertit en .zip."
+        "Repère les jeux dans un format que ta console ne lit pas : les .7z deviennent des .zip, "
+        "les disques PlayStation (.cue/.bin, .zip) deviennent des .chd."
     ),
     "convert_title": "Convertir des jeux",
     "convert_hint": (
         "Un jeu dans un format que ta console ne lit pas s'affiche, mais ne démarre pas ou donne "
         "un écran noir. Choisis un dossier de jeux : les archives .7z que le système de ta console "
-        "ne lit pas seront converties en .zip. Les originaux sont gardés à part, rien n'est supprimé, "
-        "et tu verras tout avant de confirmer."
+        "ne lit pas seront converties en .zip. Dans un dossier « psx », les disques PlayStation "
+        "(.cue avec ses .bin, .iso, ou archive .zip/.7z) seront convertis en .chd, avec l'outil "
+        "chdman (celui de MAME) qui doit être installé sur ton ordinateur. Les originaux sont "
+        "gardés à part, rien n'est supprimé, et tu verras tout avant de confirmer."
     ),
     "convert_choose_folder_button": "Choisir le dossier à convertir…",
     "convert_preview_summary": (
-        "{count} jeu(x) en .7z à convertir en .zip ; {left} laissé(s) tel(s) quel(s). "
+        "{count} jeu(x) à convertir ; {left} laissé(s) tel(s) quel(s). "
         "Les originaux seront gardés dans « {folder} »."
     ),
-    "convert_preview_nothing": "Rien à convertir dans ce dossier ({left} archive(s) .7z laissée(s) telle(s) quelle(s)).",
+    "convert_preview_nothing": "Rien à convertir dans ce dossier ({left} jeu(x) laissé(s) tel(s) quel(s)).",
     "convert_sort_button": "Convertir",
     "convert_confirm_title": "Confirmer la conversion",
     "convert_confirm_message": (
-        "{count} jeu(x) vont être convertis en .zip dans « {root} ». Chaque original est gardé dans "
+        "{count} jeu(x) vont être convertis (.zip ou .chd) dans « {root} ». Chaque original est gardé dans "
         "« {folder} », rien n'est supprimé, et tu pourras tout remettre comme avant avec "
         "« Annuler la conversion »."
     ),
@@ -1441,30 +1444,57 @@ STRINGS = {
     "convert_move_count": "{done} / {total} jeu(x)",
     "convert_result_title": "Conversion terminée",
     "convert_result_cancelled_title": "Conversion interrompue",
-    "convert_result_moved": "{count} jeu(x) converti(s) en .zip.",
+    "convert_result_moved": "{count} jeu(x) converti(s).",
     "convert_result_failures": (
-        "{count} jeu(x) n'ont pas pu être convertis (archive abîmée ou protégée par un mot de passe, "
-        "voir la liste ci-dessous) : ils sont restés tels quels."
+        "{count} jeu(x) n'ont pas pu être convertis (archive abîmée ou protégée, disque incomplet "
+        "ou refusé par chdman, voir la liste ci-dessous) : ils sont restés tels quels."
     ),
     "convert_result_aborted": (
         "La conversion s'est arrêtée après plusieurs échecs de suite. La carte ou le disque "
         "a peut-être été retiré."
     ),
-    "convert_result_skipped_existing": "{count} jeu(x) laissé(s) tel(s) quel(s) : un .zip du même nom existe déjà.",
+    "convert_result_skipped_existing": (
+        "{count} jeu(x) laissé(s) tel(s) quel(s) : un fichier du même nom (.zip ou .chd) existe déjà."
+    ),
     "convert_undo_button": "Annuler la conversion",
     "convert_undo_previous_button": "Annuler la conversion précédente de ce dossier",
     "convert_undo_done": "{count} jeu(x) remis comme avant.",
     "convert_undo_conflicts": (
         "{count} jeu(x) n'ont pas pu être remis comme avant (un fichier occupe déjà leur place, "
-        "ou le .zip a été modifié depuis)."
+        "ou le fichier converti a été modifié depuis)."
     ),
     "convert_error_no_space": (
         "Pas assez de place sur le disque pour continuer la conversion. Les jeux déjà convertis "
         "le restent ; libère de la place ou annule la conversion."
     ),
+    "convert_error_no_chdman": (
+        "L'outil chdman (celui de MAME) est introuvable sur ton ordinateur : rien n'a été converti. "
+        "Installe MAME, ou copie chdman.exe à côté de R36S Studio (ou dans un sous-dossier « tools »), "
+        "puis recommence."
+    ),
     "tri_reason_seven_zip_read": "le système de ta console lit déjà les .7z dans ce dossier",
     "tri_reason_zip_not_read": "le système de ta console ne lit pas non plus les .zip dans ce dossier",
     "tri_reason_zip_exists": "un .zip du même nom existe déjà",
+    "convert_chdman_found": (
+        "Outil chdman trouvé ({path}) : les disques PlayStation (.cue/.bin, .zip) pourront être "
+        "convertis en .chd."
+    ),
+    "convert_chdman_missing": (
+        "Pour convertir les jeux PlayStation en .chd, il faut chdman, un petit outil gratuit fourni "
+        "avec MAME, qui n'est pas trouvé sur cet ordinateur. 1) Clique sur « Télécharger MAME » et "
+        "installe-le (ou décompresse-le). 2) Copie le fichier chdman.exe à côté de R36S Studio (ou "
+        "dans un sous-dossier « tools »). 3) Clique sur « Vérifier à nouveau »."
+    ),
+    "convert_chdman_download_button": "Télécharger MAME (contient chdman)",
+    "convert_chdman_recheck_button": "Vérifier à nouveau",
+    "tri_reason_chd_exists": "un .chd du même nom existe déjà",
+    "tri_reason_referenced_by_m3u": (
+        "une liste .m3u (jeu en plusieurs disques) cite ce disque : laissé tel quel pour ne pas la casser"
+    ),
+    "tri_reason_cue_empty": "fichier .cue sans aucune piste",
+    "tri_reason_bin_without_cue": "fichier .bin sans .cue : impossible à convertir",
+    "tri_reason_archive_multi_disc": "archive contenant plusieurs disques : décompresse-la d'abord",
+    "tri_reason_archive_no_disc": "archive sans fichier .cue ni .iso : rien à convertir",
     "home_tile_filter_games": "Filtrer par région et par langue",
     "home_tile_filter_games_desc": (
         "Écarte les jeux d'autres régions ou langues, dans n'importe quel dossier."

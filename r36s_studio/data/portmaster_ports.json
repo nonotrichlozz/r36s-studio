@@ -1,4 +1,4 @@
-﻿{
+{
   "ports": [
     {
       "id": "bioshock",
@@ -8,6 +8,15 @@
       "lien_telechargement": "",
       "prerequis": "Fichiers de données du jeu PC original",
       "notes": "Portage compatible R36S / ArkOS / ROCKNIX"
+    },
+    {
+      "id": "r36s-rom-store",
+      "nom": "R36S ROM STORE",
+      "categorie": "Boutique / outils",
+      "image": "data/port_images/r36s-rom-store.png",
+      "lien_telechargement": "https://raw.githubusercontent.com/JammesPark/R36S-ROM-STORE/main/INSTALAR_R36S_ROM_STORE.sh",
+      "prerequis": "Wi-Fi sur la console, runtime LÖVE 11.5 (dArkOS, ArkOS, Arch R)",
+      "notes": "Appli gratuite (GPL-3.0, BETA) : installe jeux, BIOS et thèmes sur SD1/SD2 depuis la console. Tuto : docs/tutos/r36s-rom-store.md"
     }
   ]
 }

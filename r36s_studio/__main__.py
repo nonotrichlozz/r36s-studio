@@ -1742,7 +1742,7 @@ def build_parser() -> argparse.ArgumentParser:
         "clone-sf3000",
         help=(
             "Carte SF3000 : un seul espace exFAT sur toute la carte, puis copie des fichiers "
-            "de l'image un par un (Windows), avec confirmation et vérification SHA-256"
+            "de l'image un par un (Windows, macOS), avec confirmation et vérification SHA-256"
         ),
     )
     clone_sf3000_parser.add_argument("--image", required=True, help="Image .img d'une carte SF3000")

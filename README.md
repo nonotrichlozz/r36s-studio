@@ -5,9 +5,11 @@ carte SD de console R36S — **sans jamais ouvrir de ligne de commande**.
 
 ## Obtenir R36S Studio
 
-L'installeur Windows est téléchargeable gratuitement sur
-[la dernière Release](https://github.com/nonotrichlozz/r36s-studio/releases/latest) (`R36S-Studio-Setup.exe`).
-Mac et Linux : pas encore d'installeur.
+Téléchargeable gratuitement sur
+[la dernière Release](https://github.com/nonotrichlozz/r36s-studio/releases/latest) :
+`R36S-Studio-Setup.exe` pour Windows, `R36S-Studio-macOS-AppleSilicon.dmg`
+(Mac à puce Apple) ou `R36S-Studio-macOS-Intel.dmg` (Mac Intel), macOS 12 ou
+plus récent. Linux : pas encore d'installeur.
 
 **Version Android** (téléphone, carte SD branchée par un adaptateur USB) :
 [télécharger l'APK](https://github.com/nonotrichlozz/r36s-studio/raw/android-apk/R36S-Studio-Android.apk).
@@ -71,11 +73,11 @@ seulement pour la construire soi-même depuis les sources (voir
 cette voie). Pour tout le monde d'autre : télécharge le binaire de ton
 système sur la page [Releases](../../releases).
 
-| Système | Archive | Premier lancement |
+| Système | Fichier | Premier lancement |
 |---|---|---|
-| Windows | `R36S-Studio-windows.zip` | Décompresse l'archive entière (pas seulement l'exe), puis double-clique sur `R36S Studio.exe`. **Windows SmartScreen affichera un avertissement** (« Windows a protégé votre ordinateur ») — c'est normal, le binaire n'est pas signé par un certificat payant. Clique **Informations complémentaires**, puis **Exécuter quand même**. |
-| macOS | `R36S-Studio-macos.zip` | Décompresse, puis **clic droit sur l'app → Ouvrir** (jamais un simple double-clic la première fois) — l'app n'est pas notariée par Apple, Gatekeeper la bloquerait sinon. Ensuite, l'app te guidera elle-même vers Réglages Système → Confidentialité et sécurité pour lui accorder l'**Accès complet au disque**, nécessaire pour lire/écrire une carte SD sur macOS. |
-| Linux | `R36S-Studio-linux.tar.gz` | Décompresse (`tar xzf R36S-Studio-linux.tar.gz`), puis lance `./R36S\ Studio/R36S\ Studio`. |
+| Windows | `R36S-Studio-Setup.exe` | Double-clique sur l'installeur. **Windows SmartScreen affichera un avertissement** (« Windows a protégé votre ordinateur ») — c'est normal, le binaire n'est pas signé par un certificat payant. Clique **Informations complémentaires**, puis **Exécuter quand même**. |
+| macOS | `R36S-Studio-macOS-AppleSilicon.dmg` ou `R36S-Studio-macOS-Intel.dmg` | Ouvre l'image, glisse R36S Studio sur **Applications**. L'app n'est pas notariée par Apple : au premier lancement, macOS 15 et plus récents la refusent une fois — **Réglages Système → Confidentialité et sécurité → Ouvrir quand même** ; sur macOS 12 à 14, **clic droit sur l'app → Ouvrir**. Ensuite, l'app te guidera elle-même pour lui accorder l'**Accès complet au disque**, nécessaire pour lire/écrire une carte SD sur macOS. |
+| Linux | `R36S-Studio-Linux.tar.gz` (construit par la CI, pas encore joint aux Releases) | Décompresse (`tar xzf R36S-Studio-Linux.tar.gz`), puis lance `./R36S\ Studio/R36S\ Studio`. |
 
 Ces avertissements de premier lancement existent uniquement parce
 qu'aucun des trois binaires n'est signé avec un certificat payant
@@ -157,12 +159,13 @@ la bibliothèque Qt reste un fichier séparé et remplaçable par
 l'utilisateur final plutôt que fusionnée dans un binaire opaque. Détail
 complet de cette contrainte : [`packaging/README.md`](packaging/README.md).
 
-`packaging/build_macos.sh dist` construit puis produit en plus
-`dist/R36S-Studio-macos.zip`, prêt à distribuer : l'app accompagnée de
-`packaging/LISEZ-MOI.txt` (marche à suivre pour un utilisateur final —
-autoriser l'app malgré Gatekeeper, puis lui accorder l'Accès complet au
-disque). C'est cette même commande qu'utilise la CI (ci-dessous) pour
-produire l'artefact macOS de chaque Release.
+`packaging/build_macos.sh dmg` construit, signe sans certificat (ad hoc)
+et contrôle l'app, puis produit `dist/R36S-Studio-macOS-AppleSilicon.dmg`
+ou `dist/R36S-Studio-macOS-Intel.dmg` selon la puce du Mac qui construit :
+l'app, un raccourci Applications et `packaging/LISEZ-MOI.txt` (marche à
+suivre pour un utilisateur final — autoriser l'app malgré Gatekeeper, puis
+lui accorder l'Accès complet au disque). C'est cette même commande
+qu'utilise la CI (ci-dessous) pour produire les images de chaque Release.
 
 Chaque script crée son propre `.venv/` s'il n'existe pas déjà, installe les
 dépendances, puis appelle le `.spec` PyInstaller correspondant
@@ -174,15 +177,17 @@ procédure de vérification sur du vrai matériel : voir
 ### Intégration continue et publication d'une Release
 
 - `.github/workflows/build.yml` — à chaque push sur `main` et chaque pull
-  request : tests puis construction sur Windows, macOS et Linux.
+  request : tests puis construction sur Windows, macOS (Apple Silicon, plus
+  une construction Intel) et Linux.
 - `.github/workflows/release.yml` — sur un tag `v*` ou un push sur `main`
   qui change `APP_VERSION` : vérifie que le tag
   vaut `v` + `APP_VERSION` (`r36s_studio/__init__.py`), construit
   l'installeur Windows (Inno Setup, testé par une installation silencieuse
-  puis `--version`), le `.dmg` macOS et le `.tar.gz` Linux (non bloquant),
-  puis **publie** directement la Release avec l'installeur Windows et
-  `packaging/RELEASE_NOTES.md` (jamais de brouillon : la vérification des
-  mises à jour de l'app ne les voit pas).
+  puis `--version`), un `.dmg` macOS par puce (contrôlé par
+  `build_macos.sh dmg`) et le `.tar.gz` Linux (non bloquant), puis
+  **publie** directement la Release avec l'installeur Windows, les deux
+  `.dmg` et `packaging/RELEASE_NOTES.md` (jamais de brouillon : la
+  vérification des mises à jour de l'app ne les voit pas).
 
 Publier une nouvelle version : mettre à jour `APP_VERSION`, committer, puis
 

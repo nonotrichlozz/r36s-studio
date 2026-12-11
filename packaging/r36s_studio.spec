@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""Spec PyInstaller pour la construction locale macOS (§6/§7, phase 7).
+"""Spec PyInstaller pour la construction macOS (locale ou CI).
 
 Produit une vraie `.app` avec un `Info.plist` correct (identifiant de
 bundle stable, nom, version) : c'est cette identité de bundle qui permet à
@@ -11,11 +11,8 @@ sécurité -> Accès complet au disque, contrairement à un interpréteur
     packaging/build_macos.sh
 
 Voir `packaging/README.md` pour la procédure complète, y compris comment
-vérifier si ce blocage disparaît une fois l'app autorisée.
-
-CI GitHub Actions volontairement absente pour l'instant : ce point doit
-être vérifié sur du vrai matériel avant d'automatiser quoi que ce soit
-(§7, feuille de route)."""
+vérifier si ce blocage disparaît une fois l'app autorisée. CI : build.yml
+(chaque push) et release.yml (un .dmg par puce, joint à la Release)."""
 
 import sys
 from datetime import datetime
@@ -35,10 +32,10 @@ from r36s_studio import __version__ as APP_VERSION  # noqa: E402
 APP_NAME = "R36S Studio"
 
 # Identifiant de bundle stable : c'est lui, pas le nom affiché, que macOS
-# retient pour l'autorisation Accès complet au disque. Le changer plus
-# tard oblige à réautoriser l'app -- à personnaliser avant une vraie
-# diffusion (§6), mais garder une valeur fixe d'ici là.
-BUNDLE_IDENTIFIER = "com.r36sstudio.desktop"
+# retient pour l'autorisation Accès complet au disque. Fixé avant la
+# première diffusion publique (2026-12-11, domaine GitHub Pages du dépôt) :
+# ne plus jamais le changer, chaque utilisateur devrait réautoriser l'app.
+BUNDLE_IDENTIFIER = "io.github.nonotrichlozz.r36sstudio"
 BUNDLE_VERSION = APP_VERSION
 
 # Horodatage de construction (§5, gui/build_info.py) : sans repère visible
@@ -167,7 +164,7 @@ coll = COLLECT(
 app = BUNDLE(
     coll,
     name=f"{APP_NAME}.app",
-    icon=None,  # pas d'icône pour l'instant (§6 : à ajouter avant diffusion)
+    icon=str(PACKAGING_DIR / "r36s_studio.icns"),  # même image que r36s_studio.ico
     bundle_identifier=BUNDLE_IDENTIFIER,
     info_plist={
         "CFBundleName": APP_NAME,
@@ -176,7 +173,8 @@ app = BUNDLE(
         "CFBundleVersion": BUNDLE_VERSION,
         "CFBundleShortVersionString": BUNDLE_VERSION,
         "CFBundlePackageType": "APPL",
-        "LSMinimumSystemVersion": "11.0",
+        # Qt 6.9 (packaging/macos-constraints.txt) : macOS 12 au minimum.
+        "LSMinimumSystemVersion": "12.0",
         "NSHighResolutionCapable": True,
         "NSRequiresAquaSystemAppearance": False,
         # Accès disque amovible : l'app lit/écrit des cartes SD explicitement

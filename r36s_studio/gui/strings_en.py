@@ -1242,6 +1242,11 @@ STRINGS_EN = {
     "update_log_failed": "Could not check for updates (no internet connection?).",
     "update_dialog_install": "Install now",
     "update_dialog_ready": "The new version is already downloaded and verified. R36S Studio will close, install it and restart on its own.",
+    "update_dialog_ready_mac": (
+        "The new version is already downloaded and verified. R36S Studio will close and open its "
+        "install window: drag R36S Studio onto the Applications folder, choose “Replace”, then open "
+        "it again. It will guide you to give it Full Disk Access again."
+    ),
     "language_restart_title": "Langue / Language",
     "language_restart_message": "The new language will apply the next time you start R36S Studio.",
     "unit_bytes": "B",

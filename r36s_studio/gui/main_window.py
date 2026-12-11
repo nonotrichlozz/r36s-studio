@@ -3697,8 +3697,9 @@ class MainWindow(QMainWindow):
         )
 
     def _on_release_available(self, release) -> None:
-        """Mise à jour automatique (Windows empaqueté) : télécharge et
-        vérifie l'installeur en arrière-plan, sans rien demander. Ailleurs,
+        """Mise à jour automatique (Windows ou macOS empaqueté) : télécharge
+        et vérifie l'installeur (.dmg sous macOS) en arrière-plan, sans rien
+        demander. Ailleurs,
         ou sans SHA-256 publiée, le bouton ouvre la page comme avant."""
         if not update_check.auto_install_supported() or not release.can_auto_install:
             return

@@ -1646,6 +1646,11 @@ STRINGS = {
     "update_log_failed": "Impossible de vérifier les mises à jour (pas de connexion internet ?).",
     "update_dialog_install": "Installer maintenant",
     "update_dialog_ready": "La nouvelle version est déjà téléchargée et vérifiée. R36S Studio va se fermer, s'installer et se relancer tout seul.",
+    "update_dialog_ready_mac": (
+        "La nouvelle version est déjà téléchargée et vérifiée. R36S Studio va se fermer et ouvrir "
+        "sa fenêtre d'installation : glisse R36S Studio sur le dossier Applications, choisis "
+        "« Remplacer », puis rouvre-le. Il te guidera pour lui redonner l'Accès complet au disque."
+    ),
     "language_restart_title": "Langue / Language",
     "language_restart_message": "La nouvelle langue s'appliquera au prochain démarrage de R36S Studio.",
     # Unités de taille, base 1024 partout (CLAUDE.md §5) -- seules les

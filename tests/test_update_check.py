@@ -1,7 +1,16 @@
 import io
 import json
 
+import pytest
+
 from r36s_studio import update_check
+
+
+@pytest.fixture(autouse=True)
+def _windows_unless_said_otherwise(monkeypatch):
+    """Fichier attendu et lancement de l'installeur dépendent de l'OS :
+    Windows par défaut, quel que soit l'OS qui lance les tests."""
+    monkeypatch.setattr(update_check.sys, "platform", "win32")
 
 
 def test_is_newer_compares_numerically():
@@ -152,11 +161,55 @@ def test_launch_installer_runs_it_silently(tmp_path):
     assert calls == [[str(tmp_path / "setup.exe"), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELANCER=1"]]
 
 
-def test_auto_install_only_for_the_packaged_windows_app(monkeypatch):
+def test_auto_install_only_for_the_packaged_windows_and_macos_app(monkeypatch):
     monkeypatch.setattr(update_check.sys, "platform", "linux")
     monkeypatch.setattr(update_check.sys, "frozen", True, raising=False)
     assert not update_check.auto_install_supported()
+    monkeypatch.setattr(update_check.sys, "platform", "darwin")
+    assert update_check.auto_install_supported()
     monkeypatch.setattr(update_check.sys, "platform", "win32")
     assert update_check.auto_install_supported()
     monkeypatch.delattr(update_check.sys, "frozen")
     assert not update_check.auto_install_supported()
+
+
+# --- macOS : .dmg de la même puce, ouvert dans le Finder ---------------------
+
+_DMG = b"koly" * 300
+_DMG_SHA = hashlib.sha256(_DMG).hexdigest()
+_DMG_BASE = "https://github.com/nonotrichlozz/r36s-studio/releases/download/v9.0.0/"
+
+
+def _release_with_every_asset():
+    assets = [
+        {"name": "R36S-Studio-Setup.exe", "browser_download_url": _URL, "size": len(_INSTALLER), "digest": f"sha256:{_SHA}"},
+    ] + [
+        {"name": name, "browser_download_url": _DMG_BASE + name, "size": len(_DMG), "digest": f"sha256:{_DMG_SHA}"}
+        for name in ("R36S-Studio-macOS-AppleSilicon.dmg", "R36S-Studio-macOS-Intel.dmg")
+    ]
+    return json.dumps({"tag_name": "v9.0.0", "body": "Notes", "assets": assets}).encode()
+
+
+@pytest.mark.parametrize(
+    "machine, expected",
+    [("arm64", "R36S-Studio-macOS-AppleSilicon.dmg"), ("x86_64", "R36S-Studio-macOS-Intel.dmg"), ("ppc", None)],
+)
+def test_macos_picks_the_dmg_of_its_own_chip(monkeypatch, machine, expected):
+    monkeypatch.setattr(update_check.sys, "platform", "darwin")
+    monkeypatch.setattr(update_check.platform, "machine", lambda: machine)
+    release = update_check.fetch_latest_release(opener=lambda req, timeout: io.BytesIO(_release_with_every_asset()))
+    if expected is None:
+        assert not release.can_auto_install
+    else:
+        assert release.installer_url == _DMG_BASE + expected and release.installer_sha256 == _DMG_SHA
+
+
+def test_macos_downloads_the_dmg_and_opens_it_in_the_finder(tmp_path, monkeypatch):
+    monkeypatch.setattr(update_check.sys, "platform", "darwin")
+    release = update_check.LatestRelease("v9.0.0", "Notes", _DMG_BASE + "R36S-Studio-macOS-Intel.dmg", len(_DMG), _DMG_SHA)
+    path = update_check.download_installer(release, tmp_path, opener=lambda req, timeout: io.BytesIO(_DMG))
+    assert path.name == "R36S-Studio-macOS-Intel-v9.0.0.dmg"
+
+    calls = []
+    update_check.launch_installer(path, popen=lambda args, **kwargs: calls.append(args))
+    assert calls == [["open", str(path)]]

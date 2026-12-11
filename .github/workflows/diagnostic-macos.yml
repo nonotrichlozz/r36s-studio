@@ -1,7 +1,9 @@
 name: Diagnostic macOS (temporaire)
 
-# Temporaire, branche macos-parite seulement : relève les sorties réelles
-# de diskutil/newfs_exfat sur un vrai Mac. Retiré avant la fusion.
+# Temporaire, branche macos-parite seulement : essais de bout en bout sur
+# de vrais Mac de la CI, sur des cartes VIRTUELLES (images disque jetables
+# montées par hdiutil sur la machine de GitHub), et captures de chaque
+# écran. Retiré avant la fusion.
 on:
   push:
     branches: [macos-parite]
@@ -11,30 +13,119 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel]
+        include:
+          - os: macos-latest
+            chip: AppleSilicon
+          - os: macos-15-intel
+            chip: Intel
     runs-on: ${{ matrix.os }}
     steps:
-      - name: Système
-        run: |
-          sw_vers; uname -m
-      - name: diskutil
-        run: |
-          echo "=== list -plist physical"; diskutil list -plist physical
-          echo "=== list -plist"; diskutil list -plist
-          echo "=== info -plist /"; diskutil info -plist /
-          echo "=== info -plist disk0"; diskutil info -plist disk0 || true
-          echo "=== list"; diskutil list
-      - name: newfs_exfat
-        run: |
-          ls -l /sbin/newfs_exfat /sbin/newfs_msdos || true
-          man newfs_exfat 2>/dev/null | col -b | head -120 || true
-          /sbin/newfs_exfat 2>&1 | head -30 || true
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Python et roues disponibles
+          cache: "pip"
+      - name: Dépendances (versions embarquées)
         run: |
-          python -c "import sys, platform, sysconfig; print(sys.version, platform.machine(), sysconfig.get_platform())"
-          file "$(python -c 'import sys; print(sys.executable)')"
-          python -m pip download --only-binary=:all: -d /tmp/w "PySide6>=6.9,<6.10" "cryptography>=44,<49" "py7zr>=1.1,<2" 2>&1 | tail -5
-          ls /tmp/w
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt -c packaging/macos-constraints.txt
+          python -c "import PySide6, cryptography; print('PySide6', PySide6.__version__, 'cryptography', cryptography.__version__)"
+
+      - name: Clés de diskutil info pour une partition
+        run: diskutil info -plist disk0s2 | grep -A1 -E "PartitionMapPartitionOffset|<key>TotalSize|FilesystemType" || true
+
+      - name: Liste des cartes (aucune carte réelle sur ce Mac)
+        run: python -m r36s_studio list
+
+      - name: Sauvegarde puis flash, sur cartes virtuelles
+        run: |
+          set -eux
+          RUN="sudo -E env PATH=$PATH python -m r36s_studio"
+          mkfile -n 96m source.img
+          SRC=$(hdiutil attach -imagekey diskimage-class=CRawDiskImage -nomount source.img | awk 'NR==1{print $1}')
+          sudo diskutil partitionDisk "$SRC" MBR "MS-DOS FAT32" BOOT 100%
+          echo "fichier de test" | sudo tee /Volumes/BOOT/test.txt
+          $RUN list --allow-disk-image
+          $RUN backup --device "$SRC" --output "$PWD/sauvegarde.img" --allow-disk-image
+          ls -l sauvegarde.img*
+          hdiutil detach "$SRC"
+          mkfile -n 3g carte.img
+          DST=$(hdiutil attach -imagekey diskimage-class=CRawDiskImage -nomount carte.img | awk 'NR==1{print $1}')
+          echo OUI | $RUN flash --image "$PWD/sauvegarde.img" --device "$DST" --allow-disk-image
+          sleep 3
+          diskutil list "$DST"
+          hdiutil detach "$DST" -force
+
+      - name: Utiliser toute la carte (SF3000), sur carte virtuelle
+        run: |
+          set -eux
+          RUN="sudo -E env PATH=$PATH python -m r36s_studio"
+          python - <<'EOF'
+          import os, sys
+          sys.path.insert(0, "tests")
+          from test_imaging_sf3000_clone import build_image
+          build_image("sf3000.img", [
+              ("dir", "cubegm", [("file", "rkgame", b"R" * 5000, {}),
+                                 ("dir", "ROMS", [("file", "jeu.zip", os.urandom(3 * 1024 * 1024), {})])]),
+              ("file", "boot.ini", b"x", {}),
+          ], label="SF3000")
+          EOF
+          mkfile -n 3g carte-sf.img
+          DEV=$(hdiutil attach -imagekey diskimage-class=CRawDiskImage -nomount carte-sf.img | awk 'NR==1{print $1}')
+          echo OUI | $RUN clone-sf3000 --image "$PWD/sf3000.img" --device "$DEV" --allow-disk-image
+          diskutil list "$DEV"
+          diskutil info -plist "${DEV}s1" | grep -A1 -E "FilesystemType|PartitionMapPartitionOffset|<key>TotalSize|MountPoint|VolumeName"
+          MP=$(diskutil info -plist "${DEV}s1" | plutil -extract MountPoint raw -)
+          find "$MP" -maxdepth 3 | head -30
+          sudo diskutil unmountDisk "$DEV"
+          sudo fsck_exfat -n "/dev/r${DEV#/dev/}s1" || true
+          hdiutil detach "$DEV" -force
+
+      - name: Captures de chaque écran
+        run: |
+          cat > captures.py <<'EOF'
+          import sys, traceback
+          from pathlib import Path
+          from PySide6.QtWidgets import QApplication, QDialog, QStackedWidget
+          from r36s_studio.devices import Device
+          from r36s_studio.gui import theme
+          from r36s_studio.gui.main_window import MainWindow
+          from r36s_studio.gui.screens import UpdateDialog
+
+          out = Path("captures"); out.mkdir(exist_ok=True)
+          app = QApplication(sys.argv); app.setStyleSheet(theme.STYLESHEET)
+          w = MainWindow(); w.resize(1180, 820); w.show(); app.processEvents()
+
+          def snap(widget, name):
+              app.processEvents(); app.processEvents()
+              widget.grab().save(str(out / f"{name}.png"))
+
+          root = w._root_stack
+          for i in range(root.count()):
+              page = root.widget(i); root.setCurrentIndex(i)
+              snap(w, f"ecran-{i:02d}-{type(page).__name__}")
+              for j, inner in enumerate(page.findChildren(QStackedWidget)):
+                  for k in range(inner.count()):
+                      inner.setCurrentIndex(k)
+                      snap(w, f"ecran-{i:02d}-{type(page).__name__}-{j}-{k}-{type(inner.widget(k)).__name__}")
+                  inner.setCurrentIndex(0)
+          card = Device("/dev/disk9903", "SD Card Reader", 63_864_569_856, True, "SECURE DIGITAL", False, ["/Volumes/EASYROMS"])
+          for name in ("_device_dialog", "_identify_device_dialog", "_boot_sets_device_dialog"):
+              getattr(w, name).set_devices([card])
+          for name in sorted(vars(w)):
+              obj = getattr(w, name)
+              if isinstance(obj, QDialog):
+                  try:
+                      obj.show(); snap(obj, f"fenetre-{name.strip('_')}"); obj.hide()
+                  except Exception:
+                      traceback.print_exc()
+          d = UpdateDialog("v9.9.9", "Notes de version", installable=True, parent=w); d.show(); snap(d, "fenetre-mise-a-jour")
+          print(len(list(out.iterdir())), "captures")
+          EOF
+          python captures.py || QT_QPA_PLATFORM=offscreen python captures.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-${{ matrix.chip }}
+          path: captures/
+          retention-days: 1

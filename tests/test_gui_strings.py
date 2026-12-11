@@ -121,10 +121,10 @@ def test_macos_variants_replace_the_text_only_on_macos(monkeypatch):
     Windows, seulement sous macOS, dans chaque langue."""
     from r36s_studio.gui import strings as strings_module
 
-    monkeypatch.setattr(strings_module.sys, "platform", "darwin")
+    monkeypatch.setattr(strings_module, "MAC_TEXTS", True)
     assert "Ignorer" in tr("flash_format_prompt_warning_generic")
     assert "Ignore" in strings_module.tr_in("en", "flash_format_prompt_warning_generic")
-    monkeypatch.setattr(strings_module.sys, "platform", "win32")
+    monkeypatch.setattr(strings_module, "MAC_TEXTS", False)
     assert "Windows" in tr("flash_format_prompt_warning_generic")
 
 

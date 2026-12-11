@@ -155,7 +155,10 @@ def test_download_installer_refuses_a_release_without_checksum(tmp_path):
         update_check.download_installer(update_check.LatestRelease("v9.0.0", "Notes", _URL, 10, ""), tmp_path)
 
 
-def test_launch_installer_runs_it_silently(tmp_path):
+def test_launch_installer_runs_it_silently(tmp_path, monkeypatch):
+    # Constantes de Windows seulement : absentes quand la suite tourne ailleurs.
+    monkeypatch.setattr(update_check.subprocess, "DETACHED_PROCESS", 8, raising=False)
+    monkeypatch.setattr(update_check.subprocess, "CREATE_NEW_PROCESS_GROUP", 512, raising=False)
     calls = []
     update_check.launch_installer(tmp_path / "setup.exe", popen=lambda args, **kwargs: calls.append(args))
     assert calls == [[str(tmp_path / "setup.exe"), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELANCER=1"]]

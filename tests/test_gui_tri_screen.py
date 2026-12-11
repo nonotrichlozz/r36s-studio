@@ -343,12 +343,12 @@ def test_convert_row_of_expert_home_opens_its_screen_with_the_flash_firmware(moc
 )
 def test_convert_screen_explains_how_to_get_chdman_and_opens_the_download_page(qapp, system, expected_text, url_name):
     """Sous macOS : ni chdman.exe ni MAME pour Mac, la formule Homebrew."""
-    from r36s_studio.gui import tri_screen
+    from r36s_studio.gui import strings, tri_screen
     from r36s_studio.gui.tri_screen import ConvertScreen
 
     with patch("r36s_studio.gui.tri_screen.find_chdman", return_value=None), patch.object(
         tri_screen.sys, "platform", system
-    ):
+    ), patch.object(strings, "MAC_TEXTS", system == "darwin"):
         screen = ConvertScreen()
         screen._update_chdman_status()
         assert expected_text in screen._chdman_label.text()

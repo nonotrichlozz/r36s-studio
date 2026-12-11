@@ -21,6 +21,11 @@ from r36s_studio import i18n
 
 from .strings_en import STRINGS_EN
 
+# Variantes `<clé>_mac` (fenêtre, bouton ou outil de Windows cité dans le
+# texte d'origine) : choisies sous macOS. Les tests le fixent à False
+# (texte de référence) quel que soit l'OS qui les lance (`conftest.py`).
+MAC_TEXTS = sys.platform == "darwin"
+
 STRINGS = {
     "app_title": "R36S Studio",
     "splash_starting": "Démarrage… recherche de ta carte SD",
@@ -1737,9 +1742,7 @@ def tr_in(language: str, key: str, **kwargs) -> str:
     français, jamais sur une chaîne vide ; une clé absente du français
     lève `KeyError` (faute de frappe dans le code, pas un trou de
     traduction)."""
-    # Variante macOS (`<clé>_mac`) quand il en existe une : fenêtre, bouton
-    # ou outil propre à Windows cité dans le texte d'origine.
-    if sys.platform == "darwin" and key + "_mac" in STRINGS:
+    if MAC_TEXTS and key + "_mac" in STRINGS:
         key += "_mac"
     template = _TRANSLATIONS.get(language, STRINGS).get(key)
     if template is None:

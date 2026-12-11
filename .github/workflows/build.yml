@@ -76,6 +76,15 @@ jobs:
       - name: Construire et controler l'image disque
         run: packaging/build_macos.sh dmg
 
+      # .dmg à télécharger depuis l'onglet Actions pour le tester sur un vrai
+      # Mac avant la Release (non signé : voir LISEZ-MOI.txt pour Gatekeeper).
+      - name: Joindre le .dmg aux artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: R36S-Studio-macOS-AppleSilicon
+          path: dist/R36S-Studio-macOS-AppleSilicon.dmg
+          retention-days: 14
+
   # macOS Intel : construction et contrôle seulement (même code que ci-dessus).
   # macos-15-intel : dernière image Intel de GitHub (annoncée jusqu'en 2027).
   macos-intel:
@@ -91,6 +100,15 @@ jobs:
 
       - name: Construire et controler l'image disque
         run: packaging/build_macos.sh dmg
+
+      # .dmg à télécharger depuis l'onglet Actions pour le tester sur un vrai
+      # Mac avant la Release (non signé : voir LISEZ-MOI.txt pour Gatekeeper).
+      - name: Joindre le .dmg aux artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: R36S-Studio-macOS-Intel
+          path: dist/R36S-Studio-macOS-Intel.dmg
+          retention-days: 14
 
 
   linux:

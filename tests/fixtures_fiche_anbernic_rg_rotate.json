@@ -106,7 +106,7 @@
         "usb_vid_pid": [
           "1782:4d00"
         ],
-        "description": "Mode « Download » Unisoc/Spreadtrum : port COM « SPRD U2S Diag », pilote sprdvcom. 1782:4d00 vu le 27/10/2026 sur le PC d'Arnaud (console exacte à confirmer) ; VID:PID sous Android inconnu.",
+        "description": "Mode « Download » Unisoc/Spreadtrum : port COM « SPRD U2S Diag », pilote sprdvcom. 1782:4d00 vu le 27/10/2026 sur le PC d'Arétro (console exacte à confirmer) ; VID:PID sous Android inconnu.",
         "a_verifier": true
       },
       "prerequis": [
@@ -304,7 +304,7 @@
         "usb_vid_pid": [
           "1782:4d00"
         ],
-        "description": "Mode « Download » Unisoc/Spreadtrum : port COM « SPRD U2S Diag », pilote sprdvcom. 1782:4d00 vu le 27/10/2026 sur le PC d'Arnaud (console exacte à confirmer) ; VID:PID sous Android inconnu.",
+        "description": "Mode « Download » Unisoc/Spreadtrum : port COM « SPRD U2S Diag », pilote sprdvcom. 1782:4d00 vu le 27/10/2026 sur le PC d'Arétro (console exacte à confirmer) ; VID:PID sous Android inconnu.",
         "a_verifier": true
       },
       "prerequis": [
@@ -412,7 +412,7 @@
         "usb_vid_pid": [
           "1782:4d00"
         ],
-        "description": "Mode « Download » Unisoc/Spreadtrum : port COM « SPRD U2S Diag », pilote sprdvcom. 1782:4d00 vu le 27/10/2026 sur le PC d'Arnaud (console exacte à confirmer) ; VID:PID sous Android inconnu.",
+        "description": "Mode « Download » Unisoc/Spreadtrum : port COM « SPRD U2S Diag », pilote sprdvcom. 1782:4d00 vu le 27/10/2026 sur le PC d'Arétro (console exacte à confirmer) ; VID:PID sous Android inconnu.",
         "a_verifier": true
       },
       "telechargements": [

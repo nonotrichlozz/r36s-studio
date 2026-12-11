@@ -620,24 +620,24 @@ STRINGS_EN = {
         "4. Click \"+\", choose R36S Studio in the list, then turn on the switch next to its name.\n"
         "5. Come back to R36S Studio and start the operation again.\n\n"
         "This permission is only needed once per version of the application. If access is blocked "
-        "again after an update, just come back to this screen and start over: rebuilding the "
-        "application changes its signature, which cancels the previous permission."
+        "again after an update, first remove the old R36S Studio line from the list (\"−\" "
+        "button), then start again from step 4: each version has a different signature, which "
+        "cancels the previous permission."
     ),
     "help_back": "Back",
     "help_open_settings": "Open settings",
     "fda_welcome_title": "Welcome to R36S Studio",
     "fda_welcome_body": (
-        "Before you start, your Mac blocks two things by default: opening an application that does "
-        "not come from a developer recognized by Apple, and letting that application access an SD "
-        "card directly.\n\n"
-        "1. If you haven't done it yet: close this window, right-click R36S Studio in the Finder, "
-        "choose \"Open\", then confirm — only once.\n"
-        "2. Open System Settings → Privacy & Security → Full Disk Access (use the button below to "
+        "Before you start, your Mac must allow R36S Studio to access an SD card directly (Full "
+        "Disk Access), even after your administrator password.\n\n"
+        "1. Open System Settings → Privacy & Security → Full Disk Access (use the button below to "
         "go there directly).\n"
-        "3. Click \"+\", choose R36S Studio in the list, then turn on the switch next to its name.\n"
-        "4. Come back here and click \"I'm done\".\n\n"
-        "This permission is only needed once per version of the application: if it is blocked again "
-        "after an update, you will need to repeat these steps."
+        "2. Click \"+\", choose R36S Studio in Applications, then turn on the switch next to its "
+        "name.\n"
+        "3. Come back here and click \"I'm done\".\n\n"
+        "After an update, the permission must be given again: first remove the old R36S Studio "
+        "line from the list (\"−\" button), then repeat these steps. Unchecking and checking it "
+        "again is not enough."
     ),
     "fda_welcome_open_settings": "Open settings",
     "fda_welcome_done": "I'm done",

@@ -883,9 +883,9 @@ STRINGS = {
         "5. Reviens dans R36S Studio et relance l'opération.\n\n"
         "Cette autorisation ne se fait qu'une fois par version de "
         "l'application. Si l'accès est de nouveau bloqué après une mise à "
-        "jour, reviens simplement sur cet écran et recommence : reconstruire "
-        "l'application change sa signature, ce qui invalide l'autorisation "
-        "précédente."
+        "jour, retire d'abord l'ancienne ligne R36S Studio de la liste "
+        "(bouton « − »), puis recommence à l'étape 4 : chaque version a une "
+        "signature différente, ce qui invalide l'autorisation précédente."
     ),
     "help_back": "Retour",
     "help_open_settings": "Ouvrir les réglages",
@@ -894,22 +894,18 @@ STRINGS = {
     # (`elevate.has_full_disk_access`), à la place de l'accueil habituel.
     "fda_welcome_title": "Bienvenue dans R36S Studio",
     "fda_welcome_body": (
-        "Avant de commencer, ton Mac bloque deux choses par défaut : "
-        "ouvrir une application qui ne vient pas d'un développeur reconnu "
-        "par Apple, et laisser cette application accéder directement à une "
-        "carte SD.\n\n"
-        "1. Si ce n'est pas déjà fait : ferme cette fenêtre, fais un clic "
-        "droit sur R36S Studio dans le Finder, choisis « Ouvrir », puis "
-        "confirme — une seule fois.\n"
-        "2. Ouvre Réglages Système → Confidentialité et sécurité → Accès "
+        "Avant de commencer, ton Mac doit autoriser R36S Studio à accéder "
+        "directement à une carte SD (l'Accès complet au disque), même "
+        "après ton mot de passe administrateur.\n\n"
+        "1. Ouvre Réglages Système → Confidentialité et sécurité → Accès "
         "complet au disque (utilise le bouton ci-dessous pour y aller "
         "directement).\n"
-        "3. Clique sur « + », choisis R36S Studio dans la liste, puis "
+        "2. Clique sur « + », choisis R36S Studio dans Applications, puis "
         "active le bouton à côté de son nom.\n"
-        "4. Reviens ici et clique sur « J'ai terminé ».\n\n"
-        "Cette autorisation ne se fait qu'une fois par version de "
-        "l'application : si elle est de nouveau bloquée après une mise à "
-        "jour, il faudra recommencer ces étapes."
+        "3. Reviens ici et clique sur « J'ai terminé ».\n\n"
+        "Après une mise à jour, l'autorisation est à refaire : retire "
+        "d'abord l'ancienne ligne R36S Studio de la liste (bouton « − »), "
+        "puis recommence ces étapes. Décocher puis recocher ne suffit pas."
     ),
     "fda_welcome_open_settings": "Ouvrir les réglages",
     "fda_welcome_done": "J'ai terminé",

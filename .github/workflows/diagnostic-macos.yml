@@ -1,0 +1,40 @@
+name: Diagnostic macOS (temporaire)
+
+# Temporaire, branche macos-parite seulement : relève les sorties réelles
+# de diskutil/newfs_exfat sur un vrai Mac. Retiré avant la fusion.
+on:
+  push:
+    branches: [macos-parite]
+
+jobs:
+  diag:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Système
+        run: |
+          sw_vers; uname -m
+      - name: diskutil
+        run: |
+          echo "=== list -plist physical"; diskutil list -plist physical
+          echo "=== list -plist"; diskutil list -plist
+          echo "=== info -plist /"; diskutil info -plist /
+          echo "=== info -plist disk0"; diskutil info -plist disk0 || true
+          echo "=== list"; diskutil list
+      - name: newfs_exfat
+        run: |
+          ls -l /sbin/newfs_exfat /sbin/newfs_msdos || true
+          man newfs_exfat 2>/dev/null | col -b | head -120 || true
+          /sbin/newfs_exfat 2>&1 | head -30 || true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Python et roues disponibles
+        run: |
+          python -c "import sys, platform, sysconfig; print(sys.version, platform.machine(), sysconfig.get_platform())"
+          file "$(python -c 'import sys; print(sys.executable)')"
+          python -m pip download --only-binary=:all: -d /tmp/w "PySide6>=6.9,<6.10" "cryptography>=44,<49" "py7zr>=1.1,<2" 2>&1 | tail -5
+          ls /tmp/w

@@ -66,7 +66,7 @@ jobs:
           from test_imaging_sf3000_clone import build_image
           build_image("sf3000.img", [
               ("dir", "cubegm", [("file", "rkgame", b"R" * 5000, {}),
-                                 ("dir", "ROMS", [("file", "jeu.zip", os.urandom(3 * 1024 * 1024), {})])]),
+                                 ("dir", "ROMS", [("file", "jeu.zip", os.urandom(200 * 1024), {})])]),
               ("file", "boot.ini", b"x", {}),
           ], label="SF3000")
           EOF

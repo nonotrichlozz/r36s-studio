@@ -121,6 +121,11 @@ STRINGS_EN = {
         "to make changes to your device?\" window). It was refused or closed. Nothing is wrong with "
         "your card: start the identification again and answer \"Yes\"."
     ),
+    "identify_failed_elevation_refused_mac": (
+        "To read your console's model, macOS needs your permission (your Mac's password). It was "
+        "refused or closed. Nothing is wrong with your card: start the identification again and "
+        "enter your password."
+    ),
     "doublons_back_button": "Back",
     "doublons_folder_title": "Choose a folder",
     "doublons_folder_hint": "Choose the folder to scan -- on your computer, an SD card or an external drive.",
@@ -362,9 +367,11 @@ STRINGS_EN = {
     "boot_sets_restored_log": "Original screen put back on the card.",
     "boot_sets_ejected": "Card ejected, you can remove it.",
     "boot_sets_eject_failed": "The card could not be ejected. Use Windows' “Safely Remove Hardware” before removing it.",
+    "boot_sets_eject_failed_mac": "The card could not be ejected. Eject it from the Finder (⏏ button next to its name) before removing it.",
     "boot_sets_error_no_boot": "The card can't be read. Check that it is plugged in and that the console has already started once with this system.",
     "boot_sets_error_access_denied": "Your computer refuses to read this card without permission.",
     "boot_sets_error_elevation_refused": "You need to accept Windows' permission request to read this card.",
+    "boot_sets_error_elevation_refused_mac": "You need to enter your Mac's password when asked to read this card.",
     "boot_sets_error_unknown_set": "This screen is no longer on the card. The list has been reread.",
     "boot_sets_error_originals_missing": "The copy of the original screen is incomplete: nothing was changed.",
     "boot_sets_error_io": "The card could not be read or changed. Plug it back in and try again.",
@@ -454,7 +461,17 @@ STRINGS_EN = {
         "sometimes several times in a row — click Cancel every time, this is normal: Windows simply "
         "cannot read the Android system you just installed, it is not a problem with your card."
     ),
+    "flash_android_format_prompt_warning_mac": (
+        "macOS will probably show \"The disk you attached was not readable by this computer\", "
+        "sometimes several times in a row — click Ignore every time, never Initialize, this is "
+        "normal: macOS simply cannot read the Android system you just installed, it is not a "
+        "problem with your card."
+    ),
     "flash_format_prompt_warning_generic": "Windows may offer to format the card — click Cancel, this is normal.",
+    "flash_format_prompt_warning_generic_mac": (
+        "macOS may show \"The disk you attached was not readable by this computer\" — click "
+        "Ignore, never Initialize, this is normal."
+    ),
     "flash_android_panel_mismatch_warning": (
         "If the screen stays black or frozen at startup, open the card's BOOT drive (Windows "
         "shows it as a separate drive named BOOT): a \"Panels\" folder contains one subfolder per "
@@ -462,10 +479,22 @@ STRINGS_EN = {
         "screen. It sometimes takes several tries — and there is no "
         "guarantee that one of these screens matches your console."
     ),
+    "flash_android_panel_mismatch_warning_mac": (
+        "If the screen stays black or frozen at startup, open the card's BOOT disk in the Finder: "
+        "a \"Panels\" folder contains one subfolder per screen type, each with .dtb files to copy "
+        "to the root of the BOOT disk to change the screen. It sometimes takes several tries — and "
+        "there is no guarantee that one of these screens matches your console."
+    ),
     "flash_darkosen_model_selection_note": (
         "Before starting the console: plug the card back into a Windows PC, open the card's drive "
         "that contains \"SELECT MODEL.bat\" and run it to choose your console's model. "
         "Without this step, dArkOSen may not work properly."
+    ),
+    "flash_darkosen_model_selection_note_mac": (
+        "Before starting the console, choose your console's model. \"SELECT MODEL.bat\", the tool "
+        "provided by dArkOSen, only works on Windows: on this Mac, use \"Choose the console's "
+        "screen\" in R36S Studio, or run that file from a Windows PC. Without this step, dArkOSen "
+        "may not work properly."
     ),
     "file_manual_download_hint": (
         "The downloaded file may be an archive: a .7z archive (even in several parts "
@@ -672,6 +701,7 @@ STRINGS_EN = {
         "Could not eject the card. Close the files open on it, then try again, or remove it manually."
     ),
     "error_elevation_refused": "The Windows permission was refused. Try again and accept the prompt.",
+    "error_elevation_refused_mac": "The permission was refused. Try again and enter your Mac's password.",
     "error_reset_card_failed": (
         "Could not reset this card. Unplug it, plug it back in, close the windows showing it, then try again."
     ),

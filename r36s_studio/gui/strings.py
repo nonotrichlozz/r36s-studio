@@ -14,6 +14,7 @@ périphérique bloc"."""
 
 from __future__ import annotations
 
+import sys
 from typing import Optional
 
 from r36s_studio import i18n
@@ -196,6 +197,11 @@ STRINGS = {
         "Pour lire le modèle de ta console, Windows a besoin de ton autorisation (fenêtre "
         "« Voulez-vous autoriser cette application à apporter des modifications ? »). Elle a été "
         "refusée ou fermée. Ta carte n'a rien d'anormal : relance l'identification et réponds « Oui »."
+    ),
+    "identify_failed_elevation_refused_mac": (
+        "Pour lire le modèle de ta console, macOS a besoin de ton autorisation (le mot de passe de "
+        "ton Mac). Elle a été refusée ou fermée. Ta carte n'a rien d'anormal : relance "
+        "l'identification et saisis ton mot de passe."
     ),
     # Outil « Doublons de jeux » (docs/doublons.md, remplace l'ancien flux
     # carte-SD-uniquement) -- déplacement vers un dossier _doublons/,
@@ -541,9 +547,11 @@ STRINGS = {
     "boot_sets_restored_log": "Écran d'origine remis sur la carte.",
     "boot_sets_ejected": "Carte éjectée, tu peux la retirer.",
     "boot_sets_eject_failed": "La carte n'a pas pu être éjectée. Utilise « Retirer le périphérique » de Windows avant de la retirer.",
+    "boot_sets_eject_failed_mac": "La carte n'a pas pu être éjectée. Éjecte-la depuis le Finder (bouton ⏏ à côté de son nom) avant de la retirer.",
     "boot_sets_error_no_boot": "Impossible de lire la carte. Vérifie qu'elle est bien branchée et que la console l'a déjà démarrée au moins une fois avec ce système.",
     "boot_sets_error_access_denied": "Ton ordinateur refuse de lire cette carte sans autorisation.",
     "boot_sets_error_elevation_refused": "Il faut accepter la demande d'autorisation de Windows pour lire cette carte.",
+    "boot_sets_error_elevation_refused_mac": "Il faut saisir le mot de passe de ton Mac quand il est demandé pour lire cette carte.",
     "boot_sets_error_unknown_set": "Cet écran n'est plus sur la carte. La liste a été relue.",
     "boot_sets_error_originals_missing": "La copie de l'écran d'origine est incomplète : rien n'a été modifié.",
     "boot_sets_error_io": "La carte n'a pas pu être lue ou modifiée. Rebranche-la et réessaie.",
@@ -666,6 +674,14 @@ STRINGS = {
         "Windows ne sait simplement pas lire le système Android que tu viens d'installer, "
         "ce n'est pas un problème avec ta carte."
     ),
+    # macOS : sa fenêtre « disque illisible » propose Initialiser (qui efface)
+    # avant Ignorer -- nommée elle aussi, mot pour mot.
+    "flash_android_format_prompt_warning_mac": (
+        "macOS va sans doute afficher « Le disque que vous avez inséré n'est pas lisible par cet "
+        "ordinateur », parfois plusieurs fois de suite — clique sur Ignorer à chaque fois, jamais sur "
+        "Initialiser, c'est normal : macOS ne sait simplement pas lire le système Android que tu "
+        "viens d'installer, ce n'est pas un problème avec ta carte."
+    ),
     # Constaté en usage réel : le même genre de boîte apparaît aussi après
     # un flash non-Android (ArkOS/ROCKNIX/EmuELEC/AmberELEC/MinUI, une
     # seule partition ext4 illisible plutôt que plusieurs) -- message
@@ -673,6 +689,10 @@ STRINGS = {
     # à Android uniquement.
     "flash_format_prompt_warning_generic": (
         "Windows va peut-être proposer de formater la carte — clique sur Annuler, c'est normal."
+    ),
+    "flash_format_prompt_warning_generic_mac": (
+        "macOS va peut-être afficher « Le disque que vous avez inséré n'est pas lisible par cet "
+        "ordinateur » — clique sur Ignorer, jamais sur Initialiser, c'est normal."
     ),
     # Constaté en usage réel : une image Android démarre parfois sur un
     # écran figé si l'écran choisi ne correspond pas à celui de la console
@@ -687,6 +707,13 @@ STRINGS = {
         "sont parfois nécessaires — et rien ne garantit qu'un de ces écrans corresponde à "
         "ta console."
     ),
+    "flash_android_panel_mismatch_warning_mac": (
+        "Si l'écran reste noir ou figé au démarrage, ouvre le disque BOOT de la carte dans le "
+        "Finder : un dossier « Panels » contient un sous-dossier par type d'écran, chacun avec des "
+        "fichiers .dtb à copier à la racine du disque BOOT pour changer d'écran. Plusieurs essais "
+        "sont parfois nécessaires — et rien ne garantit qu'un de ces écrans corresponde à "
+        "ta console."
+    ),
     # dArkOSen (identify/firmware_catalog.py::post_flash_log_key) -- son
     # README : « use SELECT MODEL.bat to select your model », outil placé
     # sur la partition de démarrage. Nomme le vrai fichier, comme
@@ -695,6 +722,14 @@ STRINGS = {
         "Avant de démarrer la console : rebranche la carte sur un PC Windows, ouvre le lecteur "
         "de la carte qui contient « SELECT MODEL.bat » et lance-le pour choisir le modèle de ta "
         "console. Sans cette étape, dArkOSen peut mal fonctionner."
+    ),
+    # « SELECT MODEL.bat » ne s'ouvre pas sur Mac ; « Choisir l'écran » lit
+    # le même sélecteur (`partitions/boot_sets.py`, dossier `dtb/` de dArkOSRE).
+    "flash_darkosen_model_selection_note_mac": (
+        "Avant de démarrer la console, choisis le modèle de ta console. « SELECT MODEL.bat », "
+        "l'outil prévu par dArkOSen, ne fonctionne que sous Windows : sur ce Mac, utilise « Choisir "
+        "l'écran de la console » dans R36S Studio, ou lance ce fichier depuis un PC Windows. Sans "
+        "cette étape, dArkOSen peut mal fonctionner."
     ),
     "file_manual_download_hint": (
         "Le fichier téléchargé peut être une archive : une archive .7z (même en "
@@ -963,6 +998,7 @@ STRINGS = {
     # UAC refusée ou fermée n'a rien à voir avec des fichiers ouverts sur
     # la carte, message dédié plutôt que le générique ci-dessus.
     "error_elevation_refused": "L'autorisation Windows a été refusée. Réessaie et accepte l'invite.",
+    "error_elevation_refused_mac": "L'autorisation a été refusée. Réessaie et saisis le mot de passe de ton Mac.",
     "error_reset_card_failed": (
         "Impossible de remettre cette carte à zéro. Débranche-la puis rebranche-la, "
         "ferme les fenêtres qui l'affichent, puis réessaie."
@@ -1700,6 +1736,10 @@ def tr_in(language: str, key: str, **kwargs) -> str:
     français, jamais sur une chaîne vide ; une clé absente du français
     lève `KeyError` (faute de frappe dans le code, pas un trou de
     traduction)."""
+    # Variante macOS (`<clé>_mac`) quand il en existe une : fenêtre, bouton
+    # ou outil propre à Windows cité dans le texte d'origine.
+    if sys.platform == "darwin" and key + "_mac" in STRINGS:
+        key += "_mac"
     template = _TRANSLATIONS.get(language, STRINGS).get(key)
     if template is None:
         template = STRINGS[key]

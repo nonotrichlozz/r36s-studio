@@ -114,3 +114,28 @@ def test_every_cli_emitted_error_code_is_mapped_to_a_friendly_message():
     assert codes, "aucun code trouvé -- le motif de recherche a-t-il changé ?"
     for code in codes:
         assert friendly_error_message(code) != tr("error_generic"), f"{code!r} n'est pas mappé"
+
+
+def test_macos_variants_replace_the_text_only_on_macos(monkeypatch):
+    """`<clé>_mac` remplace le texte qui nomme une fenêtre ou un outil de
+    Windows, seulement sous macOS, dans chaque langue."""
+    from r36s_studio.gui import strings as strings_module
+
+    monkeypatch.setattr(strings_module.sys, "platform", "darwin")
+    assert "Ignorer" in tr("flash_format_prompt_warning_generic")
+    assert "Ignore" in strings_module.tr_in("en", "flash_format_prompt_warning_generic")
+    monkeypatch.setattr(strings_module.sys, "platform", "win32")
+    assert "Windows" in tr("flash_format_prompt_warning_generic")
+
+
+def test_every_macos_variant_has_its_base_text_and_the_same_placeholders():
+    from r36s_studio.gui.strings_en import STRINGS_EN
+
+    variants = [key for key in STRINGS if key.endswith("_mac")]
+    assert variants
+    for key in variants:
+        base = key[: -len("_mac")]
+        assert base in STRINGS, key
+        assert key in STRINGS_EN, key
+        for table in (STRINGS, STRINGS_EN):
+            assert set(re.findall(r"{(\w+)}", table[key])) == set(re.findall(r"{(\w+)}", table[base])), key

@@ -141,11 +141,7 @@ class TriScreen(Screen):
         """Texte propre à cet écran (`<TEXT_PREFIX><key>`) s'il existe,
         sinon celui du tri (`tri_<key>`), commun aux deux."""
         specific = self.TEXT_PREFIX + key
-        name = specific if specific in STRINGS else "tri_" + key
-        # Variante macOS d'un texte (`…_mac`), s'il en existe une.
-        if sys.platform == "darwin" and name + "_mac" in STRINGS:
-            name += "_mac"
-        return tr(name, **kwargs)
+        return tr(specific if specific in STRINGS else "tri_" + key, **kwargs)
 
     def __init__(self, parent=None):
         super().__init__(parent)

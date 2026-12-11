@@ -61,10 +61,10 @@ jobs:
           set -eux
           RUN="sudo -E env PATH=$PATH python -m r36s_studio"
           python - <<'EOF'
-          import os, sys
+          import os, sys, pathlib
           sys.path.insert(0, "tests")
           from test_imaging_sf3000_clone import build_image
-          build_image("sf3000.img", [
+          build_image(pathlib.Path("sf3000.img"), [
               ("dir", "cubegm", [("file", "rkgame", b"R" * 5000, {}),
                                  ("dir", "ROMS", [("file", "jeu.zip", os.urandom(200 * 1024), {})])]),
               ("file", "boot.ini", b"x", {}),

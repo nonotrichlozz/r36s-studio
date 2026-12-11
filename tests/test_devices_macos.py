@@ -230,3 +230,106 @@ def test_allow_disk_image_widens_enumeration_so_hdiutil_image_appears(mock_run):
     list_cmd = mock_run.call_args_list[0].args[0]
     assert list_cmd == ["diskutil", "list", "-plist"]
     assert "physical" not in list_cmd
+
+
+# --- points de montage des partitions et disque de démarrage externe ------
+#
+# Structure de `diskutil list -plist` (sans filtre) relevée sur de vrais Mac
+# (CI GitHub, macOS 15 Intel et 26 Apple Silicon, 2026-12-11) : le disque
+# physique ne porte que ses partitions ; les volumes APFS, dont l'instantané
+# système monté sur `/`, sont rattachés au conteneur synthétisé, qui nomme
+# son « Physical Store » (disk0s2).
+
+def _info(name, size, internal, removable, bus):
+    return {
+        "MediaName": name,
+        "TotalSize": size,
+        "Internal": internal,
+        "RemovableMediaOrExternalDevice": removable,
+        "VirtualOrPhysical": "Physical",
+        "BusProtocol": bus,
+        "MountPoint": "",
+    }
+
+
+LAYOUT_INFO = {
+    "fake-disk-test-0": _info("APPLE SSD", 500_000_000_000, True, False, "Apple Fabric"),
+    # Mac démarré sur un SSD externe USB (moins de 1 To) : ni interne, ni
+    # monté sur `/` d'après `diskutil info` du disque entier.
+    "fake-disk-test-6": _info("Samsung T7", 500_000_000_000, False, True, "USB"),
+    "fake-disk-test-7": _info("SD Card Reader", 63_864_569_856, True, True, "Secure Digital"),
+    # SSD externe de données, avec R36S Studio dedans.
+    "fake-disk-test-8": _info("SanDisk Extreme", 500_000_000_000, False, True, "USB"),
+}
+LAYOUT_LIST = {
+    "WholeDisks": ["fake-disk-test-0", "fake-disk-test-6", "fake-disk-test-7", "fake-disk-test-8", "fake-disk-test-9"],
+    "AllDisksAndPartitions": [
+        {"DeviceIdentifier": "fake-disk-test-0", "Partitions": [{"DeviceIdentifier": "fake-disk-test-0s1"}, {"DeviceIdentifier": "fake-disk-test-0s2"}]},
+        {"DeviceIdentifier": "fake-disk-test-6", "Partitions": [{"DeviceIdentifier": "fake-disk-test-6s2", "Content": "Apple_APFS"}]},
+        {
+            "DeviceIdentifier": "fake-disk-test-9",
+            "Content": "Apple_APFS_Container",
+            "APFSPhysicalStores": [{"DeviceIdentifier": "fake-disk-test-6s2"}],
+            "APFSVolumes": [
+                {"DeviceIdentifier": "fake-disk-test-9s1", "MountedSnapshots": [{"SnapshotMountPoint": "/"}]},
+                {"DeviceIdentifier": "fake-disk-test-9s1s1", "MountPoint": "/"},
+                {"DeviceIdentifier": "fake-disk-test-9s5", "MountPoint": "/System/Volumes/Data"},
+            ],
+        },
+        {
+            "DeviceIdentifier": "fake-disk-test-7",
+            "Content": "FDisk_partition_scheme",
+            "Partitions": [
+                {"DeviceIdentifier": "fake-disk-test-7s1", "MountPoint": "/Volumes/BOOT", "VolumeName": "BOOT"},
+                {"DeviceIdentifier": "fake-disk-test-7s2"},
+                {"DeviceIdentifier": "fake-disk-test-7s3", "MountPoint": "/Volumes/EASYROMS", "VolumeName": "EASYROMS"},
+            ],
+        },
+        {"DeviceIdentifier": "fake-disk-test-8", "Partitions": [{"DeviceIdentifier": "fake-disk-test-8s2", "Content": "Apple_APFS"}]},
+        {
+            "DeviceIdentifier": "fake-disk-test-10",
+            "Content": "Apple_APFS_Container",
+            "APFSPhysicalStores": [{"DeviceIdentifier": "fake-disk-test-8s2"}],
+            "APFSVolumes": [{"DeviceIdentifier": "fake-disk-test-10s1", "MountPoint": "/Volumes/SanDisk"}],
+        },
+    ],
+}
+
+
+def _fake_run_layout(cmd, **kwargs):
+    if cmd == ["diskutil", "list", "-plist", "physical"]:
+        payload = {"WholeDisks": list(LAYOUT_INFO)}
+    elif cmd == ["diskutil", "list", "-plist"]:
+        payload = LAYOUT_LIST
+    elif cmd[:2] == ["diskutil", "info"]:
+        payload = LAYOUT_INFO[cmd[-1]]
+    else:
+        raise AssertionError(f"commande inattendue : {cmd}")
+    return subprocess.CompletedProcess(cmd, 0, stdout=plistlib.dumps(payload), stderr=b"")
+
+
+@patch("r36s_studio.devices.macos.subprocess.run", side_effect=_fake_run_layout)
+def test_partition_mountpoints_of_the_card_are_known(mock_run):
+    """`diskutil info` du disque entier n'en donne aucun : sans eux, ni
+    raccourci vers la carte (doublons), ni nom de carte (tri), ni copie
+    SF3000 interrompue reconnue."""
+    devices = {d.path: d for d in MacDeviceProvider().list_devices()}
+    assert devices["/dev/fake-disk-test-7"].mountpoints == ["/Volumes/BOOT", "/Volumes/EASYROMS"]
+
+
+@patch("r36s_studio.devices.macos.subprocess.run", side_effect=_fake_run_layout)
+def test_mac_started_from_an_external_disk_never_lists_that_disk(mock_run):
+    devices = {d.path: d for d in MacDeviceProvider().list_devices()}
+    boot = devices["/dev/fake-disk-test-6"]
+    assert boot.is_system is True
+    assert "/" in boot.mountpoints and "/System/Volumes/Data" in boot.mountpoints
+
+    safe = {d.path for d in filter_devices(list(devices.values()), SafetyConfig(app_path="/nonexistent-app-path"))}
+    assert safe == {"/dev/fake-disk-test-7", "/dev/fake-disk-test-8"}
+
+
+@patch("r36s_studio.devices.macos.subprocess.run", side_effect=_fake_run_layout)
+def test_external_ssd_holding_the_app_is_refused(mock_run):
+    devices = MacDeviceProvider().list_devices()
+    config = SafetyConfig(app_path="/Volumes/SanDisk/Applications/R36S Studio.app/Contents/MacOS")
+    assert {d.path for d in filter_devices(devices, config)} == {"/dev/fake-disk-test-7"}

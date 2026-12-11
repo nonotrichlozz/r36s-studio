@@ -1107,6 +1107,20 @@ STRINGS_EN = {
     ),
     "convert_chdman_download_button": "Download MAME (includes chdman)",
     "convert_chdman_recheck_button": "Check again",
+    "convert_chdman_missing_mac": (
+        "To convert PlayStation games to .chd you need chdman, a small free tool from MAME, which "
+        "was not found on this Mac. On a Mac it is installed with Homebrew (rom-tools formula): "
+        "R36S Studio then finds it by itself, click “Check again” afterwards. If you already have "
+        "chdman somewhere else, click “Choose chdman…”; R36S Studio will remember it."
+    ),
+    "convert_chdman_choose_button_mac": "Choose chdman…",
+    "convert_chdman_wrong_file_mac": "“{name}” is not the chdman tool. Pick the file named chdman.",
+    "convert_chdman_download_button_mac": "How to get chdman",
+    "convert_error_no_chdman_mac": (
+        "The chdman tool (the one from MAME) could not be found on this Mac: nothing was "
+        "converted. Go back to choosing the folder, click “Choose chdman…” to show where it "
+        "is, then try again."
+    ),
     "tri_reason_chd_exists": "a .chd with the same name already exists",
     "tri_reason_referenced_by_m3u": (
         "an .m3u playlist (multi-disc game) lists this disc: left as it is so the playlist keeps working"

@@ -362,7 +362,8 @@ def find_chdman() -> Optional[Path]:
     l'utilisateur (`set_preferred_chdman`, seulement s'il existe encore et
     s'appelle bien chdman), la variable `R36S_CHDMAN`, le `PATH`, le
     dossier de l'application (et son sous-dossier `tools`), puis les
-    emplacements habituels de MAME sous Windows."""
+    emplacements habituels de MAME sous Windows, ou de Homebrew sous macOS
+    (une app ouverte depuis le Finder n'a pas Homebrew dans son `PATH`)."""
     exe = "chdman.exe" if os.name == "nt" else "chdman"
     candidates: List[Path] = []
     preferred = _preferred_chdman
@@ -382,6 +383,9 @@ def find_chdman() -> Optional[Path]:
             if program_files:
                 candidates.append(Path(program_files) / "MAME" / exe)
         candidates += [Path("C:/mame") / exe, Path("C:/MAME") / exe]
+    if sys.platform == "darwin":
+        # Formule Homebrew `rom-tools` : Apple Silicon, puis Intel.
+        candidates += [Path("/opt/homebrew/bin") / exe, Path("/usr/local/bin") / exe]
     for candidate in candidates:
         try:
             if candidate.is_file():

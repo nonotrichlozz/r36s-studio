@@ -72,6 +72,9 @@ DEFAULT_SORT_FIRMWARE = "rocknix"
 # Page de téléchargement officielle de MAME, qui contient `chdman` (l'outil
 # qui fabrique les `.chd`) -- jamais embarqué dans R36S Studio (GPL).
 CHDMAN_DOWNLOAD_URL = "https://www.mamedev.org/release.html"
+# macOS : MAME n'y publie pas d'outils pour Mac ; chdman vient de la
+# formule Homebrew `rom-tools`, trouvée seule par `find_chdman`.
+CHDMAN_DOWNLOAD_URL_MAC = "https://formulae.brew.sh/formula/rom-tools"
 
 
 def firmware_display_name(firmware_id: str) -> str:
@@ -138,7 +141,11 @@ class TriScreen(Screen):
         """Texte propre à cet écran (`<TEXT_PREFIX><key>`) s'il existe,
         sinon celui du tri (`tri_<key>`), commun aux deux."""
         specific = self.TEXT_PREFIX + key
-        return tr(specific if specific in STRINGS else "tri_" + key, **kwargs)
+        name = specific if specific in STRINGS else "tri_" + key
+        # Variante macOS d'un texte (`…_mac`), s'il en existe une.
+        if sys.platform == "darwin" and name + "_mac" in STRINGS:
+            name += "_mac"
+        return tr(name, **kwargs)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -733,7 +740,7 @@ class ConvertScreen(TriScreen):
         self._update_chdman_status()
 
     def _on_chdman_download_clicked(self) -> None:
-        webbrowser.open(CHDMAN_DOWNLOAD_URL)
+        webbrowser.open(CHDMAN_DOWNLOAD_URL_MAC if sys.platform == "darwin" else CHDMAN_DOWNLOAD_URL)
 
     def showEvent(self, event) -> None:  # noqa: N802 (Qt)
         super().showEvent(event)

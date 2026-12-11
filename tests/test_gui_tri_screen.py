@@ -4,6 +4,7 @@ annulation du rangement."""
 
 from __future__ import annotations
 
+import pytest
 from unittest.mock import patch
 
 from PySide6.QtCore import QCoreApplication
@@ -336,18 +337,26 @@ def test_convert_row_of_expert_home_opens_its_screen_with_the_flash_firmware(moc
     assert window._root_stack.currentWidget() is not window._convert_screen
 
 
-def test_convert_screen_explains_how_to_get_chdman_and_opens_the_download_page(qapp):
+@pytest.mark.parametrize(
+    "system, expected_text, url_name",
+    [("win32", "chdman.exe", "CHDMAN_DOWNLOAD_URL"), ("darwin", "Homebrew", "CHDMAN_DOWNLOAD_URL_MAC")],
+)
+def test_convert_screen_explains_how_to_get_chdman_and_opens_the_download_page(qapp, system, expected_text, url_name):
+    """Sous macOS : ni chdman.exe ni MAME pour Mac, la formule Homebrew."""
     from r36s_studio.gui import tri_screen
     from r36s_studio.gui.tri_screen import ConvertScreen
 
-    with patch("r36s_studio.gui.tri_screen.find_chdman", return_value=None):
+    with patch("r36s_studio.gui.tri_screen.find_chdman", return_value=None), patch.object(
+        tri_screen.sys, "platform", system
+    ):
         screen = ConvertScreen()
         screen._update_chdman_status()
-        assert "chdman.exe" in screen._chdman_label.text()
+        assert expected_text in screen._chdman_label.text()
+        assert (".exe" in screen._chdman_choose_button.text()) == (system == "win32")
         assert not screen._chdman_download_button.isHidden()
         with patch("r36s_studio.gui.tri_screen.webbrowser.open") as opened:
             screen._chdman_download_button.click()
-        opened.assert_called_once_with(tri_screen.CHDMAN_DOWNLOAD_URL)
+        opened.assert_called_once_with(getattr(tri_screen, url_name))
 
     with patch("r36s_studio.gui.tri_screen.find_chdman", return_value="C:/tools/chdman.exe"):
         screen._chdman_recheck_button.click()

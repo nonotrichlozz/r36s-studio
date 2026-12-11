@@ -1495,6 +1495,21 @@ STRINGS = {
     ),
     "convert_chdman_download_button": "Télécharger MAME (contient chdman)",
     "convert_chdman_recheck_button": "Vérifier à nouveau",
+    # Variantes macOS (`TriScreen._t`) : pas de chdman.exe ni de MAME pour Mac.
+    "convert_chdman_missing_mac": (
+        "Pour convertir les jeux PlayStation en .chd, il faut chdman, un petit outil gratuit de MAME, "
+        "qui n'est pas trouvé sur ce Mac. Sur Mac, il s'installe avec Homebrew (formule rom-tools) : "
+        "R36S Studio le trouve alors tout seul, clique ensuite sur « Vérifier à nouveau ». Si tu as "
+        "déjà chdman ailleurs, clique sur « Choisir chdman… » ; R36S Studio s'en souviendra."
+    ),
+    "convert_chdman_choose_button_mac": "Choisir chdman…",
+    "convert_chdman_wrong_file_mac": "« {name} » n'est pas l'outil chdman. Choisis le fichier nommé chdman.",
+    "convert_chdman_download_button_mac": "Comment obtenir chdman",
+    "convert_error_no_chdman_mac": (
+        "L'outil chdman (celui de MAME) est introuvable sur ce Mac : rien n'a été converti. "
+        "Reviens au choix du dossier, clique sur « Choisir chdman… » pour indiquer où il se "
+        "trouve, puis recommence."
+    ),
     "tri_reason_chd_exists": "un .chd du même nom existe déjà",
     "tri_reason_referenced_by_m3u": (
         "une liste .m3u (jeu en plusieurs disques) cite ce disque : laissé tel quel pour ne pas la casser"

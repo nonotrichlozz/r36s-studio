@@ -96,8 +96,8 @@ la première diffusion publique**, avec une carte SD de test réelle.
 
 ### 4. Icône, SmartScreen
 
-Aucune icône n'est encore configurée (`icon=None` dans le spec) — comme pour
-macOS (§5 ci-dessous), à ajouter avant une vraie diffusion. Sans certificat
+Icône : `packaging/r36s_studio.ico` (même image que `r36s_studio.icns`
+côté macOS, §5 ci-dessous). Sans certificat
 de signature de code, Windows SmartScreen affichera un avertissement
 (« Windows a protégé votre ordinateur ») au premier lancement — voir le
 README public pour le contournement à documenter côté utilisateur (§6 de

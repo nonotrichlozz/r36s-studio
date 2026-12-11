@@ -176,7 +176,9 @@ l'écran de la console » (`boot-sets`).
   ligne supplémentaire du journal, jamais dans le message principal.
   Chaînes dans `gui/strings.py` (français, référence) et
   `gui/strings_en.py`, mêmes clés et mêmes `{…}` ; langue fixée au
-  démarrage (`i18n.py`, `config.json::language`). Une langue n'est
+  démarrage (`i18n.py`, `config.json::language`). Variante macOS : clé
+  `<clé>_mac`, choisie par `tr()` sous macOS, pour un texte qui nomme une
+  fenêtre, un bouton ou un outil de Windows. Une langue n'est
   ajoutée que si quelqu'un peut la relire (§2 n°6).
 - **Tailles affichées en base 1024 partout** (`_capacity_go`/`_format_size`,
   dupliqué dans `__main__.py` pour que le CLI ne dépende pas de PySide6).
@@ -254,9 +256,18 @@ Détail et bancs de test : `docs/claude/testing.md`.
   CI Linux ; `release.yml` (installeur Inno Setup, test de fumée `_internal`
   + `--version`) : Release Windows seule depuis le 2026-10-07, jamais
   encore publiée (`packaging.md`).
-- « Utiliser toute la carte » (`clone-sf3000`, carte SF3000, Windows) :
-  jamais lancé depuis l'app sur une vraie carte ; durées estimées à
-  recaler au premier essai (`imaging.md`).
+- « Utiliser toute la carte » (`clone-sf3000`, carte SF3000, Windows et
+  macOS) : jamais lancé depuis l'app sur une vraie carte ; durées estimées à
+  recaler au premier essai. macOS (`newfs_exfat`) vu de bout en bout
+  seulement sur une carte virtuelle d'un Mac de la CI (`imaging.md`).
+- **macOS (2026-12-11)** : `.dmg` Apple Silicon et Intel construits et
+  contrôlés en CI (signature ad hoc, `--version` depuis l'image montée),
+  jamais ouverts sur un Mac d'utilisateur : Gatekeeper (« Ouvrir quand
+  même » sur macOS 15+), Accès complet au disque, flash d'une vraie carte,
+  mise à jour par `.dmg` et textes `_mac` sont à vérifier sur un vrai Mac
+  (`packaging.md`). Mac démarré sur un disque externe : refus de ce disque
+  vérifié sur données réelles de `diskutil`, pas sur une vraie machine
+  (`devices-safety.md`).
 - Chien de garde du sondage : ne détecte qu'un ralentissement, jamais un arrêt
   complet du minuteur (`assisted-wizard.md`).
 - Double lecture de la source : jamais lancée sur la carte noname (0xFE) de

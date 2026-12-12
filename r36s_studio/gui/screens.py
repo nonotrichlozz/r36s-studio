@@ -1170,16 +1170,19 @@ class UpdateDialog(Dialog):
 
     download_requested = Signal()
 
-    def __init__(self, tag: str, notes: str, installable: bool = False, parent=None):
+    def __init__(self, tag: str, notes: str, installable: bool = False, ready: Optional[bool] = None, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr("update_dialog_title", version=tag))
         layout = QVBoxLayout(self)
         title = QLabel(tr("update_dialog_title", version=tag))
         title.setProperty("role", "title")
         layout.addWidget(title)
-        # Mise à jour automatique (Windows) : installeur déjà téléchargé et
-        # vérifié -- un clic, l'app se ferme, s'installe et se relance.
-        if installable:
+        # Mise à jour automatique (Windows) : un clic, l'app se ferme,
+        # s'installe et se relance. `ready` : installeur déjà téléchargé et
+        # vérifié ; sinon le clic attend la fin du téléchargement.
+        if ready is None:
+            ready = installable
+        if installable and ready:
             ready = QLabel(tr("update_dialog_ready"))
             ready.setWordWrap(True)
             layout.addWidget(ready)
@@ -1199,6 +1202,10 @@ class UpdateDialog(Dialog):
         buttons.addWidget(download)
         layout.addLayout(buttons)
         self.resize(520, 440)
+
+    def show_downloading(self) -> None:
+        self.download_button.setEnabled(False)
+        self.download_button.setText(tr("update_dialog_downloading"))
 
 
 class HomeScreen(Screen):

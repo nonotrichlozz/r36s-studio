@@ -7302,3 +7302,52 @@ def test_failed_extraction_shows_a_clear_message_and_no_confirmation(mock_list, 
     window._on_archive_extracted(False, "", str(archive))
     assert window._confirm_dialog.isVisible() is False
     assert "Pas assez de place" in window._log_panel._log_view.toPlainText()
+
+
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=AppConfig(ui_mode="assisted"))
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_click_before_the_download_ends_installs_instead_of_opening_github(mock_list, mock_filter, mock_load, qapp, tmp_path):
+    """2026-12-12 : un clic sur la mise à jour avant la fin du téléchargement
+    en arrière-plan ouvrait la page GitHub. Il attend maintenant
+    l'installeur vérifié, puis installe."""
+    from r36s_studio import update_check
+    from r36s_studio.gui.screens import UpdateDialog
+
+    release = update_check.LatestRelease("v9.0.0", "Notes", "https://github.com/x", 10, "a" * 64)
+    window = MainWindow()
+    with patch("r36s_studio.gui.main_window.update_check.auto_install_supported", return_value=True), patch(
+        "r36s_studio.gui.main_window.UpdateDownloadRunner"
+    ) as runner:
+        runner.return_value.isRunning.return_value = True
+        window._on_release_available(release)
+        window._on_update_available("v9.0.0", "Notes")
+        window._open_update_dialog()
+        dialog = window.findChild(UpdateDialog)
+        assert dialog.download_button.text() == "Installer maintenant"
+        with patch("r36s_studio.gui.main_window.webbrowser.open") as mock_open:
+            dialog.download_requested.emit()
+        mock_open.assert_not_called()
+        assert not dialog.download_button.isEnabled()
+
+    installer = tmp_path / "R36S-Studio-Setup-v9.0.0.exe"
+    installer.write_bytes(b"MZ")
+    with patch("r36s_studio.gui.main_window.update_check.launch_installer") as launch, patch(
+        "r36s_studio.gui.main_window.QApplication.instance"
+    ) as instance:
+        window._on_update_installer_ready(str(installer))
+    launch.assert_called_once_with(installer)
+    instance.return_value.quit.assert_called_once()
+
+
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=AppConfig(ui_mode="assisted"))
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_failed_download_after_a_click_falls_back_to_the_release_page(mock_list, mock_filter, mock_load, qapp):
+    from r36s_studio import update_check
+
+    window = MainWindow()
+    window._install_when_ready = True
+    with patch("r36s_studio.gui.main_window.webbrowser.open") as mock_open:
+        window._on_update_download_failed("réseau coupé")
+    mock_open.assert_called_once_with(update_check.STORE_URL)

@@ -160,3 +160,30 @@ def test_auto_install_only_for_the_packaged_windows_app(monkeypatch):
     assert update_check.auto_install_supported()
     monkeypatch.delattr(update_check.sys, "frozen")
     assert not update_check.auto_install_supported()
+
+
+def test_download_installer_never_renames_the_installer(tmp_path, monkeypatch):
+    """2026-12-12 : l'antivirus de Windows refuse parfois de renommer un .exe
+    tout juste écrit -- l'installeur est écrit directement sous son nom."""
+
+    def refuse(*args, **kwargs):
+        raise PermissionError("[WinError 5] Accès refusé")
+
+    monkeypatch.setattr("pathlib.Path.rename", refuse)
+    monkeypatch.setattr("pathlib.Path.replace", refuse)
+    path = update_check.download_installer(_release(), tmp_path, opener=lambda req, timeout: io.BytesIO(_INSTALLER))
+    assert path.read_bytes() == _INSTALLER
+
+
+def test_download_runner_reports_an_unexpected_error(qapp, monkeypatch):
+    from r36s_studio.gui.partition_runner import UpdateDownloadRunner
+
+    def boom(release):
+        raise PermissionError("[WinError 5] Accès refusé")
+
+    monkeypatch.setattr(update_check, "download_installer", boom)
+    runner = UpdateDownloadRunner(_release())
+    failures = []
+    runner.failed.connect(failures.append)
+    runner.run()
+    assert failures and "WinError 5" in failures[0]

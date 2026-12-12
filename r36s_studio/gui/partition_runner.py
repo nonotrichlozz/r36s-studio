@@ -234,6 +234,9 @@ class UpdateDownloadRunner(QThread):
         except update_check.InstallerDownloadError as exc:
             self.failed.emit(str(exc))
             return
+        except Exception as exc:  # noqa: BLE001 -- jamais un échec muet (thread)
+            self.failed.emit(f"erreur inattendue : {exc}")
+            return
         self.downloaded.emit(str(path))
 
 

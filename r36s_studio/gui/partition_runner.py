@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Exécute les jobs d'extraction/injection (`partitions/jobs.py`) sur un

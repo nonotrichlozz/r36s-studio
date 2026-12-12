@@ -336,8 +336,13 @@ redimensionnable, voir SF3000 ci-dessous).
 `clone-sf3000` (`__main__.py::cmd_clone_sf3000`, `imaging/sf3000_clone.py`,
 lecteur `imaging/exfat_reader.py`) : au lieu d'écrire l'image brute, une
 seule partition exFAT sur toute la carte, puis copie des fichiers de
-l'image un par un. **Windows uniquement** (formatage `Format-Volume`) ;
-image `.img` non compressée seulement (sinon : copie brute, comme avant).
+l'image un par un. **Windows** (formatage `Format-Volume`) **et macOS**
+(2026-12-11 : `newfs_exfat -b 65536`, seulement quand `diskutil info`
+montre `diskNs1` relue au secteur 32 et à la bonne taille, sinon
+`OSError` sans rien formater ; montage `diskutil mount`, vérification après
+`unmountDisk` + remontage, le point de montage pouvant changer) ; Linux :
+copie brute. Image `.img` non compressée seulement (sinon : copie brute,
+comme avant).
 Étapes :
 1. Avant toute écriture : image exFAT avec `cubegm/rkgame`
    (`NOT_SF3000_IMAGE`), inventaire complet, noms impossibles sous

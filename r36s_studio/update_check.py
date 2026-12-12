@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Vérification des mises à jour (docs/claude/packaging.md) : interroge la
@@ -11,9 +11,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import platform
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -47,6 +50,9 @@ def is_newer(tag: str, current: Optional[str] = None) -> bool:
 # clic. Sans `digest` publié, jamais d'installation automatique : repli
 # sur le bouton qui ouvre la page de la Release.
 INSTALLER_ASSET_NAME = "R36S-Studio-Setup.exe"
+# macOS : une image disque par type de puce (release.yml), même puce que
+# l'app qui se met à jour.
+MACOS_DMG_ASSET_NAMES = {"arm64": "R36S-Studio-macOS-AppleSilicon.dmg", "x86_64": "R36S-Studio-macOS-Intel.dmg"}
 _DOWNLOAD_PREFIX = f"https://github.com/{_REPO}/releases/download/"
 MAX_INSTALLER_BYTES = 512 * 1024 * 1024
 
@@ -64,14 +70,24 @@ class LatestRelease:
         return bool(self.installer_url and self.installer_size and self.installer_sha256)
 
 
+def installer_asset_name() -> str:
+    """Fichier de la Release qui met à jour cette app : l'installeur
+    Windows, ou sous macOS le .dmg de la même puce ("" si puce inconnue)."""
+    if sys.platform == "darwin":
+        return MACOS_DMG_ASSET_NAMES.get(platform.machine(), "")
+    return INSTALLER_ASSET_NAME
+
+
 def _installer_from_assets(assets) -> Tuple[str, int, str]:
-    """`(url, taille, sha256)` de l'installeur Windows, ou des valeurs vides
-    si l'asset manque ou n'est pas digne de confiance (adresse hors de la
-    Release du dépôt, taille absurde, pas de SHA-256 publiée)."""
-    if not isinstance(assets, list):
+    """`(url, taille, sha256)` de l'installeur (`installer_asset_name`), ou
+    des valeurs vides si l'asset manque ou n'est pas digne de confiance
+    (adresse hors de la Release du dépôt, taille absurde, pas de SHA-256
+    publiée)."""
+    name = installer_asset_name()
+    if not isinstance(assets, list) or not name:
         return "", 0, ""
     for asset in assets:
-        if not isinstance(asset, dict) or asset.get("name") != INSTALLER_ASSET_NAME:
+        if not isinstance(asset, dict) or asset.get("name") != name:
             continue
         url = str(asset.get("browser_download_url") or "")
         size = asset.get("size")
@@ -103,10 +119,10 @@ def fetch_latest_release(opener=urllib.request.urlopen, timeout: float = 5) -> L
 
 
 def auto_install_supported() -> bool:
-    """Seulement l'app Windows installée par l'installeur (PyInstaller,
-    `sys.frozen`) : sous macOS/Linux ou en développement, le bouton
-    ouvre la page de la Release comme avant."""
-    return sys.platform == "win32" and bool(getattr(sys, "frozen", False))
+    """Seulement l'app empaquetée (PyInstaller, `sys.frozen`) Windows ou
+    macOS : sous Linux ou en développement, le bouton ouvre la page de la
+    Release comme avant."""
+    return sys.platform in ("win32", "darwin") and bool(getattr(sys, "frozen", False))
 
 
 def default_update_dir() -> Path:
@@ -139,7 +155,9 @@ def download_installer(
     folder = destination_dir or default_update_dir()
     folder.mkdir(parents=True, exist_ok=True)
     safe_tag = "".join(c for c in release.tag if c.isalnum() or c in ".-_") or "derniere"
-    final = folder / f"R36S-Studio-Setup-{safe_tag}.exe"
+    # R36S-Studio-Setup-v0.1.33.exe, R36S-Studio-macOS-Intel-v0.1.33.dmg...
+    stem, suffix = os.path.splitext(Path(urllib.parse.urlparse(release.installer_url).path).name)
+    final = folder / f"{stem}-{safe_tag}{suffix}"
     if final.is_file() and final.stat().st_size == release.installer_size and _sha256_file(final) == release.installer_sha256:
         return final
     digest = hashlib.sha256()
@@ -196,7 +214,12 @@ INSTALLER_ARGS = ("/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATI
 def launch_installer(path: Path, popen=None) -> None:
     """Lance l'installeur détaché : il doit survivre à la fermeture de
     R36S Studio, qui quitte juste après (`MainWindow`). Pas d'UAC :
-    `PrivilegesRequired=lowest`."""
+    `PrivilegesRequired=lowest`. macOS : ouvre le .dmg vérifié, le Finder
+    montre l'app à glisser sur Applications (« Remplacer ») -- remplacer
+    soi-même le bundle en cours d'exécution n'a jamais été essayé sur un Mac."""
+    if sys.platform == "darwin":
+        (popen or subprocess.Popen)(["open", str(path)], close_fds=True)
+        return
     flags = 0
     if sys.platform == "win32":
         flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP

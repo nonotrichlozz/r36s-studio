@@ -12,15 +12,21 @@ brouillon est invisible pour `/releases/latest` : 0.1.21, 0.1.24, 0.1.25
 oubliées ainsi), avec `R36S-Studio-Setup.exe` (Inno Setup,
 `packaging/windows_installer.iss` : sans UAC, `{localappdata}\Programs`,
 `AppId` fixe — ne jamais le changer, sinon une mise à jour s'installe à
-côté de l'ancienne). **Windows uniquement pour l'instant** (2026-10-07) :
-le job `publish` n'attend que le job Windows et ne joint que son
-installeur -- il attendait aussi macOS, qui échoue, si bien que rien
-n'était jamais publié. `R36S-Studio-macOS.dmg` (`build_macos.sh dmg`) et
-`R36S-Studio-Linux.tar.gz` (pas encore d'AppImage) sont toujours
-construits pour le retour de CI, sans bloquer ni être joints ; les
-rajouter à `publish` (`needs` + `download-artifact`) et remettre leurs
-instructions (commentées dans `packaging/RELEASE_NOTES.md`) quand ils
-passeront. Test de fumée Windows : installation `/VERYSILENT`, présence
+côté de l'ancienne), **et depuis le 2026-12-11 deux images macOS**,
+`R36S-Studio-macOS-AppleSilicon.dmg` (`macos-latest`) et
+`R36S-Studio-macOS-Intel.dmg` (`macos-15-intel`, dernière image Intel de
+GitHub, annoncée jusqu'en 2027) : une par puce, pas d'universal2
+(`cryptography` ≥ 49, `cffi`, `psutil`, `backports.zstd` sans roue
+universal2). `publish` attend Windows et les deux Mac (un job Mac en
+échec : le relancer, ne pas publier sans). `build_macos.sh dmg` contrôle
+lui-même l'image : signature ad hoc vérifiée, puce (`lipo`), `--version`
+depuis l'image montée. Versions embarquées : `packaging/
+macos-constraints.txt` (PySide6 < 6.10 : macOS 12 et plus ;
+`cryptography` < 49), aussi utilisé par les tests macOS de `build.yml`.
+`R36S-Studio-Linux.tar.gz` (pas encore d'AppImage) reste construit sans
+bloquer ni être joint (instructions commentées dans
+`packaging/RELEASE_NOTES.md`). Signature Developer ID et notarisation : non
+faites (99 $/an), marche à suivre dans `packaging/README.md`. Test de fumée Windows : installation `/VERYSILENT`, présence
 de `_internal` et de `python3XX.dll` (un exe sans son dossier donne
 « Failed to load Python DLL », signalé par un testeur), puis
 `R36S Studio.exe --version`. Artefacts Actions : passage entre jobs uniquement, rétention
@@ -59,9 +65,11 @@ redirige aussi). Badge
 masqué tant qu'une opération est en cours, réévalué à chaque
 `_on_worker_finished`.
 
-**Mise à jour automatique (2026-11-08, Windows empaqueté seulement,
-`update_check.auto_install_supported`)** : `fetch_latest_release` lit
-l'asset `R36S-Studio-Setup.exe` de la dernière Release -- adresse sous
+**Mise à jour automatique (2026-11-08 Windows, 2026-12-11 macOS ; app
+empaquetée seulement, `update_check.auto_install_supported`)** :
+`fetch_latest_release` lit l'asset `installer_asset_name()` de la dernière
+Release (`R36S-Studio-Setup.exe`, ou sous macOS le `.dmg` de la puce de
+`platform.machine()`) -- adresse sous
 `github.com/nonotrichlozz/r36s-studio/releases/download/`, taille
 ≤ 512 Mio et SHA-256 du champ `digest` exigées, sinon pas d'installation
 automatique (repli : bouton vers la page). `UpdateDownloadRunner`
@@ -87,6 +95,12 @@ retirer `skipifsilent` relançait l'app pendant le test d'installation
 silencieuse de `release.yml`, dont `Start-Process -Wait` attendait alors
 la fermeture de l'app, à l'infini. Ne fonctionne qu'à partir de la version qui contient ce code :
 une 0.1.22 ou antérieure se met à jour une dernière fois à la main.
+**macOS** : même téléchargement vérifié (`R36S-Studio-macOS-<puce>-<tag>.dmg`) ;
+« Installer maintenant » fait `open` sur le `.dmg` (le Finder montre l'app
+à glisser sur Applications, « Remplacer ») puis quitte -- remplacer le
+bundle soi-même n'a jamais été essayé sur un Mac. Chaque construction ayant
+une signature ad hoc différente, l'Accès complet au disque est à redonner
+après chaque mise à jour (`FullDiskAccessScreen` guide).
 
 À lire quand tu touches à `packaging/`, aux fichiers `.spec`, à `.github/workflows/build.yml` ou à la publication d'une release.
 
@@ -144,7 +158,7 @@ incomplète.
 **Linux, `.tar.gz` plutôt qu'AppImage** : le brief (§6 ci-dessous)
 évoque un AppImage pour Linux, mais un AppImage complet demande au
 minimum une icône dédiée et un fichier `.desktop` — ni l'un ni l'autre
-n'existe encore dans ce dépôt (`icon=None` aussi côté macOS/Windows). Un
+n'existe encore dans ce dépôt (Windows et macOS ont la leur). Un
 simple dossier PyInstaller onedir compressé en `.tar.gz` couvre le besoin
 immédiat (un artefact téléchargeable et exécutable par OS) sans
 introduire un outil de packaging supplémentaire non vérifiable ici. Idée
@@ -205,9 +219,8 @@ double-clic (temps de chargement de Python/Qt), avant la construction de
 cette détection initiale du thread principal pour afficher l'accueil
 immédiatement.
 
-Aucune icône configurée côté Windows (`icon=None`, comme macOS/Linux) --
-à ajouter avant une vraie diffusion, pas bloquant pour cette
-vérification.
+Icônes : `packaging/r36s_studio.ico` (Windows) et `r36s_studio.icns`
+(macOS, même image) ; Linux n'en a pas encore.
 
 **Signature :**
 

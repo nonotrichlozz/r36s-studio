@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Écran « Ranger mes jeux » (docs/tri-roms.md) -- autonome : gère lui-
@@ -72,6 +72,9 @@ DEFAULT_SORT_FIRMWARE = "rocknix"
 # Page de téléchargement officielle de MAME, qui contient `chdman` (l'outil
 # qui fabrique les `.chd`) -- jamais embarqué dans R36S Studio (GPL).
 CHDMAN_DOWNLOAD_URL = "https://www.mamedev.org/release.html"
+# macOS : MAME n'y publie pas d'outils pour Mac ; chdman vient de la
+# formule Homebrew `rom-tools`, trouvée seule par `find_chdman`.
+CHDMAN_DOWNLOAD_URL_MAC = "https://formulae.brew.sh/formula/rom-tools"
 
 
 def firmware_display_name(firmware_id: str) -> str:
@@ -733,7 +736,7 @@ class ConvertScreen(TriScreen):
         self._update_chdman_status()
 
     def _on_chdman_download_clicked(self) -> None:
-        webbrowser.open(CHDMAN_DOWNLOAD_URL)
+        webbrowser.open(CHDMAN_DOWNLOAD_URL_MAC if sys.platform == "darwin" else CHDMAN_DOWNLOAD_URL)
 
     def showEvent(self, event) -> None:  # noqa: N802 (Qt)
         super().showEvent(event)

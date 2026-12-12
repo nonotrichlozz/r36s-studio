@@ -296,3 +296,21 @@ def test_the_conversion_thread_uses_the_chdman_chosen_just_before_it_starts(tmp_
 
     assert results[0].moved_files == 1
     assert used == [chosen, chosen]  # createcd puis verify
+
+
+def test_find_chdman_looks_in_homebrew_on_macos(monkeypatch, prefer):
+    """Une app ouverte depuis le Finder n'a pas Homebrew dans son `PATH` :
+    ses dossiers sont essayés directement, sous macOS seulement."""
+    seen = []
+    monkeypatch.delenv("R36S_CHDMAN", raising=False)
+    monkeypatch.setattr(convert_module.shutil, "which", lambda name: None)
+    monkeypatch.setattr(Path, "is_file", lambda self: seen.append(self) or False)
+
+    monkeypatch.setattr(convert_module.sys, "platform", "darwin")
+    assert convert_module.find_chdman() is None
+    assert {Path("/opt/homebrew/bin"), Path("/usr/local/bin")} <= {path.parent for path in seen}
+
+    seen.clear()
+    monkeypatch.setattr(convert_module.sys, "platform", "win32")
+    convert_module.find_chdman()
+    assert Path("/opt/homebrew/bin") not in {path.parent for path in seen}

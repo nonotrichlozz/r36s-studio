@@ -1,0 +1,10 @@
+# Contraintes de la construction macOS (packaging/build_macos.sh, build.yml).
+# Qt 6.9 tourne dès macOS 12 (Mac Intel de 2015 compris) ; PySide6 6.10
+# exige macOS 13 et 6.12 exige macOS 14 (roues PyPI relevées le 2026-12-11).
+# Garder LSMinimumSystemVersion (packaging/r36s_studio.spec) aligné.
+PySide6<6.10
+PySide6-Essentials<6.10
+PySide6-Addons<6.10
+shiboken6<6.10
+# cryptography 49 et plus : aucune version pour Mac Intel.
+cryptography<49

@@ -498,7 +498,7 @@ contrôler au premier essai.
 **dArkOSen : téléchargement automatique et archives 7-Zip (2026-12-08).**
 dArkOSen publie son image en archive 7-Zip découpée sur ses releases
 GitHub (`dArkOSen_R36_11112026.7z.001` + `.002`, 2,7 Go, noms relevés sur
-les fichiers téléchargés par Arnaud). L'entrée `darkosen` passe de lien
+les fichiers téléchargés par Arétro). L'entrée `darkosen` passe de lien
 manuel à `auto_download` (`DARKOSEN_R36S_DOWNLOAD`, `archive_morceaux`) et
 `r36s_only` (son README exclut tout clone : même contrôle de la carte que
 KNULLI avant la Confirmation).

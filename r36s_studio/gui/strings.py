@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Chaînes de l'interface, en français -- la langue de référence. Les
@@ -14,11 +14,17 @@ périphérique bloc"."""
 
 from __future__ import annotations
 
+import sys
 from typing import Optional
 
 from r36s_studio import i18n
 
 from .strings_en import STRINGS_EN
+
+# Variantes `<clé>_mac` (fenêtre, bouton ou outil de Windows cité dans le
+# texte d'origine) : choisies sous macOS. Les tests le fixent à False
+# (texte de référence) quel que soit l'OS qui les lance (`conftest.py`).
+MAC_TEXTS = sys.platform == "darwin"
 
 STRINGS = {
     "app_title": "R36S Studio",
@@ -196,6 +202,11 @@ STRINGS = {
         "Pour lire le modèle de ta console, Windows a besoin de ton autorisation (fenêtre "
         "« Voulez-vous autoriser cette application à apporter des modifications ? »). Elle a été "
         "refusée ou fermée. Ta carte n'a rien d'anormal : relance l'identification et réponds « Oui »."
+    ),
+    "identify_failed_elevation_refused_mac": (
+        "Pour lire le modèle de ta console, macOS a besoin de ton autorisation (le mot de passe de "
+        "ton Mac). Elle a été refusée ou fermée. Ta carte n'a rien d'anormal : relance "
+        "l'identification et saisis ton mot de passe."
     ),
     # Outil « Doublons de jeux » (docs/doublons.md, remplace l'ancien flux
     # carte-SD-uniquement) -- déplacement vers un dossier _doublons/,
@@ -541,9 +552,11 @@ STRINGS = {
     "boot_sets_restored_log": "Écran d'origine remis sur la carte.",
     "boot_sets_ejected": "Carte éjectée, tu peux la retirer.",
     "boot_sets_eject_failed": "La carte n'a pas pu être éjectée. Utilise « Retirer le périphérique » de Windows avant de la retirer.",
+    "boot_sets_eject_failed_mac": "La carte n'a pas pu être éjectée. Éjecte-la depuis le Finder (bouton ⏏ à côté de son nom) avant de la retirer.",
     "boot_sets_error_no_boot": "Impossible de lire la carte. Vérifie qu'elle est bien branchée et que la console l'a déjà démarrée au moins une fois avec ce système.",
     "boot_sets_error_access_denied": "Ton ordinateur refuse de lire cette carte sans autorisation.",
     "boot_sets_error_elevation_refused": "Il faut accepter la demande d'autorisation de Windows pour lire cette carte.",
+    "boot_sets_error_elevation_refused_mac": "Il faut saisir le mot de passe de ton Mac quand il est demandé pour lire cette carte.",
     "boot_sets_error_unknown_set": "Cet écran n'est plus sur la carte. La liste a été relue.",
     "boot_sets_error_originals_missing": "La copie de l'écran d'origine est incomplète : rien n'a été modifié.",
     "boot_sets_error_io": "La carte n'a pas pu être lue ou modifiée. Rebranche-la et réessaie.",
@@ -666,6 +679,14 @@ STRINGS = {
         "Windows ne sait simplement pas lire le système Android que tu viens d'installer, "
         "ce n'est pas un problème avec ta carte."
     ),
+    # macOS : sa fenêtre « disque illisible » propose Initialiser (qui efface)
+    # avant Ignorer -- nommée elle aussi, mot pour mot.
+    "flash_android_format_prompt_warning_mac": (
+        "macOS va sans doute afficher « Le disque que vous avez inséré n'est pas lisible par cet "
+        "ordinateur », parfois plusieurs fois de suite — clique sur Ignorer à chaque fois, jamais sur "
+        "Initialiser, c'est normal : macOS ne sait simplement pas lire le système Android que tu "
+        "viens d'installer, ce n'est pas un problème avec ta carte."
+    ),
     # Constaté en usage réel : le même genre de boîte apparaît aussi après
     # un flash non-Android (ArkOS/ROCKNIX/EmuELEC/AmberELEC/MinUI, une
     # seule partition ext4 illisible plutôt que plusieurs) -- message
@@ -673,6 +694,10 @@ STRINGS = {
     # à Android uniquement.
     "flash_format_prompt_warning_generic": (
         "Windows va peut-être proposer de formater la carte — clique sur Annuler, c'est normal."
+    ),
+    "flash_format_prompt_warning_generic_mac": (
+        "macOS va peut-être afficher « Le disque que vous avez inséré n'est pas lisible par cet "
+        "ordinateur » — clique sur Ignorer, jamais sur Initialiser, c'est normal."
     ),
     # Constaté en usage réel : une image Android démarre parfois sur un
     # écran figé si l'écran choisi ne correspond pas à celui de la console
@@ -687,6 +712,13 @@ STRINGS = {
         "sont parfois nécessaires — et rien ne garantit qu'un de ces écrans corresponde à "
         "ta console."
     ),
+    "flash_android_panel_mismatch_warning_mac": (
+        "Si l'écran reste noir ou figé au démarrage, ouvre le disque BOOT de la carte dans le "
+        "Finder : un dossier « Panels » contient un sous-dossier par type d'écran, chacun avec des "
+        "fichiers .dtb à copier à la racine du disque BOOT pour changer d'écran. Plusieurs essais "
+        "sont parfois nécessaires — et rien ne garantit qu'un de ces écrans corresponde à "
+        "ta console."
+    ),
     # dArkOSen (identify/firmware_catalog.py::post_flash_log_key) -- son
     # README : « use SELECT MODEL.bat to select your model », outil placé
     # sur la partition de démarrage. Nomme le vrai fichier, comme
@@ -695,6 +727,14 @@ STRINGS = {
         "Avant de démarrer la console : rebranche la carte sur un PC Windows, ouvre le lecteur "
         "de la carte qui contient « SELECT MODEL.bat » et lance-le pour choisir le modèle de ta "
         "console. Sans cette étape, dArkOSen peut mal fonctionner."
+    ),
+    # « SELECT MODEL.bat » ne s'ouvre pas sur Mac ; « Choisir l'écran » lit
+    # le même sélecteur (`partitions/boot_sets.py`, dossier `dtb/` de dArkOSRE).
+    "flash_darkosen_model_selection_note_mac": (
+        "Avant de démarrer la console, choisis le modèle de ta console. « SELECT MODEL.bat », "
+        "l'outil prévu par dArkOSen, ne fonctionne que sous Windows : sur ce Mac, utilise « Choisir "
+        "l'écran de la console » dans R36S Studio, ou lance ce fichier depuis un PC Windows. Sans "
+        "cette étape, dArkOSen peut mal fonctionner."
     ),
     "file_manual_download_hint": (
         "Le fichier téléchargé peut être une archive : une archive .7z (même en "
@@ -848,9 +888,9 @@ STRINGS = {
         "5. Reviens dans R36S Studio et relance l'opération.\n\n"
         "Cette autorisation ne se fait qu'une fois par version de "
         "l'application. Si l'accès est de nouveau bloqué après une mise à "
-        "jour, reviens simplement sur cet écran et recommence : reconstruire "
-        "l'application change sa signature, ce qui invalide l'autorisation "
-        "précédente."
+        "jour, retire d'abord l'ancienne ligne R36S Studio de la liste "
+        "(bouton « − »), puis recommence à l'étape 4 : chaque version a une "
+        "signature différente, ce qui invalide l'autorisation précédente."
     ),
     "help_back": "Retour",
     "help_open_settings": "Ouvrir les réglages",
@@ -859,22 +899,18 @@ STRINGS = {
     # (`elevate.has_full_disk_access`), à la place de l'accueil habituel.
     "fda_welcome_title": "Bienvenue dans R36S Studio",
     "fda_welcome_body": (
-        "Avant de commencer, ton Mac bloque deux choses par défaut : "
-        "ouvrir une application qui ne vient pas d'un développeur reconnu "
-        "par Apple, et laisser cette application accéder directement à une "
-        "carte SD.\n\n"
-        "1. Si ce n'est pas déjà fait : ferme cette fenêtre, fais un clic "
-        "droit sur R36S Studio dans le Finder, choisis « Ouvrir », puis "
-        "confirme — une seule fois.\n"
-        "2. Ouvre Réglages Système → Confidentialité et sécurité → Accès "
+        "Avant de commencer, ton Mac doit autoriser R36S Studio à accéder "
+        "directement à une carte SD (l'Accès complet au disque), même "
+        "après ton mot de passe administrateur.\n\n"
+        "1. Ouvre Réglages Système → Confidentialité et sécurité → Accès "
         "complet au disque (utilise le bouton ci-dessous pour y aller "
         "directement).\n"
-        "3. Clique sur « + », choisis R36S Studio dans la liste, puis "
+        "2. Clique sur « + », choisis R36S Studio dans Applications, puis "
         "active le bouton à côté de son nom.\n"
-        "4. Reviens ici et clique sur « J'ai terminé ».\n\n"
-        "Cette autorisation ne se fait qu'une fois par version de "
-        "l'application : si elle est de nouveau bloquée après une mise à "
-        "jour, il faudra recommencer ces étapes."
+        "3. Reviens ici et clique sur « J'ai terminé ».\n\n"
+        "Après une mise à jour, l'autorisation est à refaire : retire "
+        "d'abord l'ancienne ligne R36S Studio de la liste (bouton « − »), "
+        "puis recommence ces étapes. Décocher puis recocher ne suffit pas."
     ),
     "fda_welcome_open_settings": "Ouvrir les réglages",
     "fda_welcome_done": "J'ai terminé",
@@ -963,6 +999,7 @@ STRINGS = {
     # UAC refusée ou fermée n'a rien à voir avec des fichiers ouverts sur
     # la carte, message dédié plutôt que le générique ci-dessus.
     "error_elevation_refused": "L'autorisation Windows a été refusée. Réessaie et accepte l'invite.",
+    "error_elevation_refused_mac": "L'autorisation a été refusée. Réessaie et saisis le mot de passe de ton Mac.",
     "error_reset_card_failed": (
         "Impossible de remettre cette carte à zéro. Débranche-la puis rebranche-la, "
         "ferme les fenêtres qui l'affichent, puis réessaie."
@@ -1495,6 +1532,21 @@ STRINGS = {
     ),
     "convert_chdman_download_button": "Télécharger MAME (contient chdman)",
     "convert_chdman_recheck_button": "Vérifier à nouveau",
+    # Variantes macOS (`TriScreen._t`) : pas de chdman.exe ni de MAME pour Mac.
+    "convert_chdman_missing_mac": (
+        "Pour convertir les jeux PlayStation en .chd, il faut chdman, un petit outil gratuit de MAME, "
+        "qui n'est pas trouvé sur ce Mac. Sur Mac, il s'installe avec Homebrew (formule rom-tools) : "
+        "R36S Studio le trouve alors tout seul, clique ensuite sur « Vérifier à nouveau ». Si tu as "
+        "déjà chdman ailleurs, clique sur « Choisir chdman… » ; R36S Studio s'en souviendra."
+    ),
+    "convert_chdman_choose_button_mac": "Choisir chdman…",
+    "convert_chdman_wrong_file_mac": "« {name} » n'est pas l'outil chdman. Choisis le fichier nommé chdman.",
+    "convert_chdman_download_button_mac": "Comment obtenir chdman",
+    "convert_error_no_chdman_mac": (
+        "L'outil chdman (celui de MAME) est introuvable sur ce Mac : rien n'a été converti. "
+        "Reviens au choix du dossier, clique sur « Choisir chdman… » pour indiquer où il se "
+        "trouve, puis recommence."
+    ),
     "tri_reason_chd_exists": "un .chd du même nom existe déjà",
     "tri_reason_referenced_by_m3u": (
         "une liste .m3u (jeu en plusieurs disques) cite ce disque : laissé tel quel pour ne pas la casser"
@@ -1598,6 +1650,11 @@ STRINGS = {
     "update_dialog_downloading": "Téléchargement en cours…",
     "update_log_install_when_ready": "La nouvelle version se télécharge. R36S Studio va se fermer, l'installer et se relancer tout seul dès qu'elle est prête.",
     "update_log_fallback_page": "Le téléchargement automatique n'a pas marché : la page de la nouvelle version s'ouvre dans ton navigateur.",
+    "update_dialog_ready_mac": (
+        "La nouvelle version est déjà téléchargée et vérifiée. R36S Studio va se fermer et ouvrir "
+        "sa fenêtre d'installation : glisse R36S Studio sur le dossier Applications, choisis "
+        "« Remplacer », puis rouvre-le. Il te guidera pour lui redonner l'Accès complet au disque."
+    ),
     "language_restart_title": "Langue / Language",
     "language_restart_message": "La nouvelle langue s'appliquera au prochain démarrage de R36S Studio.",
     # Unités de taille, base 1024 partout (CLAUDE.md §5) -- seules les
@@ -1688,6 +1745,8 @@ def tr_in(language: str, key: str, **kwargs) -> str:
     français, jamais sur une chaîne vide ; une clé absente du français
     lève `KeyError` (faute de frappe dans le code, pas un trou de
     traduction)."""
+    if MAC_TEXTS and key + "_mac" in STRINGS:
+        key += "_mac"
     template = _TRANSLATIONS.get(language, STRINGS).get(key)
     if template is None:
         template = STRINGS[key]

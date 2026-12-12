@@ -1647,6 +1647,9 @@ STRINGS = {
     "update_log_failed": "Impossible de vérifier les mises à jour (pas de connexion internet ?).",
     "update_dialog_install": "Installer maintenant",
     "update_dialog_ready": "La nouvelle version est déjà téléchargée et vérifiée. R36S Studio va se fermer, s'installer et se relancer tout seul.",
+    "update_dialog_downloading": "Téléchargement en cours…",
+    "update_log_install_when_ready": "La nouvelle version se télécharge. R36S Studio va se fermer, l'installer et se relancer tout seul dès qu'elle est prête.",
+    "update_log_fallback_page": "Le téléchargement automatique n'a pas marché : la page de la nouvelle version s'ouvre dans ton navigateur.",
     "update_dialog_ready_mac": (
         "La nouvelle version est déjà téléchargée et vérifiée. R36S Studio va se fermer et ouvrir "
         "sa fenêtre d'installation : glisse R36S Studio sur le dossier Applications, choisis "

@@ -1099,6 +1099,11 @@ class MainWindow(QMainWindow):
         # (`UpdateDownloadRunner`), fenêtre ouverte d'elle-même une fois.
         self._update_installer: Optional[Path] = None
         self._update_download_runner: Optional[UpdateDownloadRunner] = None
+        # Dernière Release vue en ligne, et clic sur « Installer » arrivé
+        # avant la fin du téléchargement (2026-12-12) : installation dès
+        # que l'installeur est prêt, au lieu d'ouvrir la page GitHub.
+        self._latest_release = None
+        self._install_when_ready = False
         self._update_dialog_auto_shown = False
         if update_check.is_newer(self._app_config.latest_update_tag):
             self._pending_update = (self._app_config.latest_update_tag, self._app_config.latest_update_notes)
@@ -3703,21 +3708,53 @@ class MainWindow(QMainWindow):
         ou sans SHA-256 publiée, le bouton ouvre la page comme avant."""
         if not update_check.auto_install_supported() or not release.can_auto_install:
             return
+        self._latest_release = release
+        self._start_update_download()
+
+    def _can_auto_update(self) -> bool:
+        return (
+            self._latest_release is not None
+            and update_check.auto_install_supported()
+            and self._latest_release.can_auto_install
+        )
+
+    def _start_update_download(self) -> None:
         if self._update_download_runner is not None and self._update_download_runner.isRunning():
             return
+        release = self._latest_release
         self._log_panel.append_log(f"[mise à jour] téléchargement de {release.tag} en arrière-plan")
         runner = UpdateDownloadRunner(release, parent=self)
         runner.downloaded.connect(self._on_update_installer_ready)
-        runner.failed.connect(
-            lambda message: self._log_panel.append_log(f"[mise à jour] téléchargement impossible : {message}")
-        )
+        runner.failed.connect(self._on_update_download_failed)
         self._update_download_runner = runner
         runner.start()
 
     def _on_update_installer_ready(self, path: str) -> None:
         self._update_installer = Path(path)
         self._log_panel.append_log(f"[mise à jour] installeur prêt et vérifié : {path}")
+        if self._install_when_ready:
+            self._install_when_ready = False
+            self._install_update()
+            return
         self._show_update_badge_if_idle()
+
+    def _on_update_download_failed(self, message: str) -> None:
+        self._log_panel.append_log(f"[mise à jour] téléchargement impossible : {message}")
+        if self._install_when_ready:
+            # Dernier recours seulement : l'utilisateur a cliqué et le
+            # téléchargement automatique a échoué deux fois.
+            self._install_when_ready = False
+            self._log_panel.append_log(tr("update_log_fallback_page"))
+            webbrowser.open(update_check.STORE_URL)
+
+    def _install_when_downloaded(self, dialog) -> None:
+        """Clic sur « Installer » avant la fin du téléchargement (ou après
+        un échec) : on (re)lance le téléchargement et on installe dès qu'il
+        est vérifié -- plus de détour par la page GitHub (2026-12-12)."""
+        self._install_when_ready = True
+        dialog.show_downloading()
+        self._log_panel.append_log(tr("update_log_install_when_ready"))
+        self._start_update_download()
 
     def _is_idle_for_update(self) -> bool:
         """Jamais d'installation (qui ferme l'app) pendant une écriture :
@@ -3767,9 +3804,12 @@ class MainWindow(QMainWindow):
         if self._pending_update is None:
             return
         installable = self._update_installer is not None
-        dialog = UpdateDialog(*self._pending_update, installable=installable, parent=self)
+        automatic = installable or self._can_auto_update()
+        dialog = UpdateDialog(*self._pending_update, installable=automatic, ready=installable, parent=self)
         if installable:
             dialog.download_requested.connect(self._install_update)
+        elif automatic:
+            dialog.download_requested.connect(lambda: self._install_when_downloaded(dialog))
         else:
             dialog.download_requested.connect(lambda: webbrowser.open(update_check.STORE_URL))
         dialog.open()

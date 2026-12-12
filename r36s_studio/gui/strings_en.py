@@ -1242,6 +1242,9 @@ STRINGS_EN = {
     "update_log_failed": "Could not check for updates (no internet connection?).",
     "update_dialog_install": "Install now",
     "update_dialog_ready": "The new version is already downloaded and verified. R36S Studio will close, install it and restart on its own.",
+    "update_dialog_downloading": "Downloading…",
+    "update_log_install_when_ready": "The new version is downloading. R36S Studio will close, install it and restart on its own as soon as it is ready.",
+    "update_log_fallback_page": "The automatic download did not work: the page of the new version is opening in your browser.",
     "update_dialog_ready_mac": (
         "The new version is already downloaded and verified. R36S Studio will close and open its "
         "install window: drag R36S Studio onto the Applications folder, choose “Replace”, then open "

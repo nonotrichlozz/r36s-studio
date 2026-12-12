@@ -143,9 +143,13 @@ def download_installer(
     should_cancel: Optional[Callable[[], bool]] = None,
 ) -> Path:
     """Télécharge l'installeur de `release` et vérifie taille et SHA-256.
-    Fichier `.part` pendant le téléchargement, renommé seulement une fois
-    vérifié : jamais un installeur incomplet ou modifié laissé à lancer.
-    Un fichier déjà présent et juste n'est pas retéléchargé."""
+    Écrit directement sous son nom final, sans renommage (2026-12-12 :
+    l'antivirus de Windows peut refuser de renommer un `.exe` qu'il est en
+    train d'analyser, `[WinError 5]`, comme pour dArkOSen en 0.1.29 -- la
+    mise à jour retombait alors sur la page GitHub). Le chemin n'est rendu
+    qu'une fois vérifié, et un fichier faux est effacé : jamais un
+    installeur incomplet ou modifié lancé. Un fichier déjà présent et
+    juste n'est pas retéléchargé."""
     if not release.can_auto_install:
         raise InstallerDownloadError("aucun installeur vérifiable dans cette version")
     folder = destination_dir or default_update_dir()
@@ -156,12 +160,11 @@ def download_installer(
     final = folder / f"{stem}-{safe_tag}{suffix}"
     if final.is_file() and final.stat().st_size == release.installer_size and _sha256_file(final) == release.installer_sha256:
         return final
-    partial = final.with_name(final.name + ".part")
     digest = hashlib.sha256()
     done = 0
     request = urllib.request.Request(release.installer_url, headers={"User-Agent": f"r36s-studio/{APP_VERSION}"})
     try:
-        with opener(request, timeout=timeout) as response, open(partial, "wb") as out:
+        with opener(request, timeout=timeout) as response, open(final, "wb") as out:
             while True:
                 if should_cancel is not None and should_cancel():
                     raise InstallerDownloadError("téléchargement annulé")
@@ -174,16 +177,22 @@ def download_installer(
                 out.write(chunk)
                 digest.update(chunk)
     except InstallerDownloadError:
-        partial.unlink(missing_ok=True)
+        _remove_quietly(final)
         raise
-    except Exception as exc:  # noqa: BLE001 -- réseau coupé, disque plein...
-        partial.unlink(missing_ok=True)
+    except Exception as exc:  # noqa: BLE001 -- réseau coupé, disque plein, accès refusé...
+        _remove_quietly(final)
         raise InstallerDownloadError(f"échec du téléchargement : {exc}") from exc
     if done != release.installer_size or digest.hexdigest() != release.installer_sha256:
-        partial.unlink(missing_ok=True)
+        _remove_quietly(final)
         raise InstallerDownloadError("installeur incomplet ou modifié (taille ou SHA-256)")
-    os.replace(partial, final)
     return final
+
+
+def _remove_quietly(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass  # fichier bloqué par l'antivirus : jamais rendu, donc jamais lancé
 
 
 def _sha256_file(path: Path) -> str:

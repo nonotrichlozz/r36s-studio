@@ -74,8 +74,16 @@ Release (`R36S-Studio-Setup.exe`, ou sous macOS le `.dmg` de la puce de
 ≤ 512 Mio et SHA-256 du champ `digest` exigées, sinon pas d'installation
 automatique (repli : bouton vers la page). `UpdateDownloadRunner`
 télécharge en arrière-plan dans `%TEMP%\R36S Studio\mise-a-jour\`
-(`.part`, renommé seulement si taille et SHA-256 justes ; fichier déjà
-juste réutilisé). Installeur prêt : la fenêtre « Installer maintenant »
+(écrit sous son nom final, sans renommage depuis le 2026-12-12 :
+l'antivirus refusait parfois le renommage `.part` -> `.exe`, `WinError 5`,
+et l'erreur, non rattrapée dans le thread, faisait retomber le bouton sur
+la page GitHub sans rien au journal ; chemin rendu seulement si taille et
+SHA-256 justes, fichier faux effacé ; fichier déjà juste réutilisé).
+Clic sur la mise à jour avant la fin du téléchargement (ou après un
+échec) : « Installer maintenant » quand même, bouton « Téléchargement en
+cours… », téléchargement relancé si besoin, installation dès qu'il est
+vérifié (`_install_when_ready`) ; la page GitHub n'est plus qu'un dernier
+recours si ce téléchargement échoue. Installeur prêt : la fenêtre « Installer maintenant »
 s'ouvre d'elle-même une fois par lancement, seulement au repos
 (`_is_idle_for_update` : pas d'opération du journal, pas de copie KNULLI,
 pas d'écran d'installation guidée). Clic : `launch_installer` (détaché,

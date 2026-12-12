@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Chaînes anglaises de l'interface -- même clés que `strings.STRINGS`
@@ -120,6 +120,11 @@ STRINGS_EN = {
         "To read your console's model, Windows needs your permission (\"Do you want to allow this app "
         "to make changes to your device?\" window). It was refused or closed. Nothing is wrong with "
         "your card: start the identification again and answer \"Yes\"."
+    ),
+    "identify_failed_elevation_refused_mac": (
+        "To read your console's model, macOS needs your permission (your Mac's password). It was "
+        "refused or closed. Nothing is wrong with your card: start the identification again and "
+        "enter your password."
     ),
     "doublons_back_button": "Back",
     "doublons_folder_title": "Choose a folder",
@@ -362,9 +367,11 @@ STRINGS_EN = {
     "boot_sets_restored_log": "Original screen put back on the card.",
     "boot_sets_ejected": "Card ejected, you can remove it.",
     "boot_sets_eject_failed": "The card could not be ejected. Use Windows' “Safely Remove Hardware” before removing it.",
+    "boot_sets_eject_failed_mac": "The card could not be ejected. Eject it from the Finder (⏏ button next to its name) before removing it.",
     "boot_sets_error_no_boot": "The card can't be read. Check that it is plugged in and that the console has already started once with this system.",
     "boot_sets_error_access_denied": "Your computer refuses to read this card without permission.",
     "boot_sets_error_elevation_refused": "You need to accept Windows' permission request to read this card.",
+    "boot_sets_error_elevation_refused_mac": "You need to enter your Mac's password when asked to read this card.",
     "boot_sets_error_unknown_set": "This screen is no longer on the card. The list has been reread.",
     "boot_sets_error_originals_missing": "The copy of the original screen is incomplete: nothing was changed.",
     "boot_sets_error_io": "The card could not be read or changed. Plug it back in and try again.",
@@ -454,7 +461,17 @@ STRINGS_EN = {
         "sometimes several times in a row — click Cancel every time, this is normal: Windows simply "
         "cannot read the Android system you just installed, it is not a problem with your card."
     ),
+    "flash_android_format_prompt_warning_mac": (
+        "macOS will probably show \"The disk you attached was not readable by this computer\", "
+        "sometimes several times in a row — click Ignore every time, never Initialize, this is "
+        "normal: macOS simply cannot read the Android system you just installed, it is not a "
+        "problem with your card."
+    ),
     "flash_format_prompt_warning_generic": "Windows may offer to format the card — click Cancel, this is normal.",
+    "flash_format_prompt_warning_generic_mac": (
+        "macOS may show \"The disk you attached was not readable by this computer\" — click "
+        "Ignore, never Initialize, this is normal."
+    ),
     "flash_android_panel_mismatch_warning": (
         "If the screen stays black or frozen at startup, open the card's BOOT drive (Windows "
         "shows it as a separate drive named BOOT): a \"Panels\" folder contains one subfolder per "
@@ -462,10 +479,22 @@ STRINGS_EN = {
         "screen. It sometimes takes several tries — and there is no "
         "guarantee that one of these screens matches your console."
     ),
+    "flash_android_panel_mismatch_warning_mac": (
+        "If the screen stays black or frozen at startup, open the card's BOOT disk in the Finder: "
+        "a \"Panels\" folder contains one subfolder per screen type, each with .dtb files to copy "
+        "to the root of the BOOT disk to change the screen. It sometimes takes several tries — and "
+        "there is no guarantee that one of these screens matches your console."
+    ),
     "flash_darkosen_model_selection_note": (
         "Before starting the console: plug the card back into a Windows PC, open the card's drive "
         "that contains \"SELECT MODEL.bat\" and run it to choose your console's model. "
         "Without this step, dArkOSen may not work properly."
+    ),
+    "flash_darkosen_model_selection_note_mac": (
+        "Before starting the console, choose your console's model. \"SELECT MODEL.bat\", the tool "
+        "provided by dArkOSen, only works on Windows: on this Mac, use \"Choose the console's "
+        "screen\" in R36S Studio, or run that file from a Windows PC. Without this step, dArkOSen "
+        "may not work properly."
     ),
     "file_manual_download_hint": (
         "The downloaded file may be an archive: a .7z archive (even in several parts "
@@ -591,24 +620,24 @@ STRINGS_EN = {
         "4. Click \"+\", choose R36S Studio in the list, then turn on the switch next to its name.\n"
         "5. Come back to R36S Studio and start the operation again.\n\n"
         "This permission is only needed once per version of the application. If access is blocked "
-        "again after an update, just come back to this screen and start over: rebuilding the "
-        "application changes its signature, which cancels the previous permission."
+        "again after an update, first remove the old R36S Studio line from the list (\"−\" "
+        "button), then start again from step 4: each version has a different signature, which "
+        "cancels the previous permission."
     ),
     "help_back": "Back",
     "help_open_settings": "Open settings",
     "fda_welcome_title": "Welcome to R36S Studio",
     "fda_welcome_body": (
-        "Before you start, your Mac blocks two things by default: opening an application that does "
-        "not come from a developer recognized by Apple, and letting that application access an SD "
-        "card directly.\n\n"
-        "1. If you haven't done it yet: close this window, right-click R36S Studio in the Finder, "
-        "choose \"Open\", then confirm — only once.\n"
-        "2. Open System Settings → Privacy & Security → Full Disk Access (use the button below to "
+        "Before you start, your Mac must allow R36S Studio to access an SD card directly (Full "
+        "Disk Access), even after your administrator password.\n\n"
+        "1. Open System Settings → Privacy & Security → Full Disk Access (use the button below to "
         "go there directly).\n"
-        "3. Click \"+\", choose R36S Studio in the list, then turn on the switch next to its name.\n"
-        "4. Come back here and click \"I'm done\".\n\n"
-        "This permission is only needed once per version of the application: if it is blocked again "
-        "after an update, you will need to repeat these steps."
+        "2. Click \"+\", choose R36S Studio in Applications, then turn on the switch next to its "
+        "name.\n"
+        "3. Come back here and click \"I'm done\".\n\n"
+        "After an update, the permission must be given again: first remove the old R36S Studio "
+        "line from the list (\"−\" button), then repeat these steps. Unchecking and checking it "
+        "again is not enough."
     ),
     "fda_welcome_open_settings": "Open settings",
     "fda_welcome_done": "I'm done",
@@ -672,6 +701,7 @@ STRINGS_EN = {
         "Could not eject the card. Close the files open on it, then try again, or remove it manually."
     ),
     "error_elevation_refused": "The Windows permission was refused. Try again and accept the prompt.",
+    "error_elevation_refused_mac": "The permission was refused. Try again and enter your Mac's password.",
     "error_reset_card_failed": (
         "Could not reset this card. Unplug it, plug it back in, close the windows showing it, then try again."
     ),
@@ -1107,6 +1137,20 @@ STRINGS_EN = {
     ),
     "convert_chdman_download_button": "Download MAME (includes chdman)",
     "convert_chdman_recheck_button": "Check again",
+    "convert_chdman_missing_mac": (
+        "To convert PlayStation games to .chd you need chdman, a small free tool from MAME, which "
+        "was not found on this Mac. On a Mac it is installed with Homebrew (rom-tools formula): "
+        "R36S Studio then finds it by itself, click “Check again” afterwards. If you already have "
+        "chdman somewhere else, click “Choose chdman…”; R36S Studio will remember it."
+    ),
+    "convert_chdman_choose_button_mac": "Choose chdman…",
+    "convert_chdman_wrong_file_mac": "“{name}” is not the chdman tool. Pick the file named chdman.",
+    "convert_chdman_download_button_mac": "How to get chdman",
+    "convert_error_no_chdman_mac": (
+        "The chdman tool (the one from MAME) could not be found on this Mac: nothing was "
+        "converted. Go back to choosing the folder, click “Choose chdman…” to show where it "
+        "is, then try again."
+    ),
     "tri_reason_chd_exists": "a .chd with the same name already exists",
     "tri_reason_referenced_by_m3u": (
         "an .m3u playlist (multi-disc game) lists this disc: left as it is so the playlist keeps working"
@@ -1198,6 +1242,11 @@ STRINGS_EN = {
     "update_log_failed": "Could not check for updates (no internet connection?).",
     "update_dialog_install": "Install now",
     "update_dialog_ready": "The new version is already downloaded and verified. R36S Studio will close, install it and restart on its own.",
+    "update_dialog_ready_mac": (
+        "The new version is already downloaded and verified. R36S Studio will close and open its "
+        "install window: drag R36S Studio onto the Applications folder, choose “Replace”, then open "
+        "it again. It will guide you to give it Full Disk Access again."
+    ),
     "language_restart_title": "Langue / Language",
     "language_restart_message": "The new language will apply the next time you start R36S Studio.",
     "unit_bytes": "B",

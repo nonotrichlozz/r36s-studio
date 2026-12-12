@@ -3,13 +3,24 @@ R36S Studio — à lire avant de lancer l'application
 
 1. Premier lancement : autoriser l'application
 ------------------------------------------------
+Glisse d'abord « R36S Studio » sur le dossier « Applications » (dans cette
+même fenêtre), puis ouvre-le depuis Applications.
+
 macOS bloque par défaut l'ouverture des applications qui ne viennent pas
 d'un développeur reconnu par Apple — c'est le cas de R36S Studio, une
-application indépendante.
+application indépendante, non signée par un certificat Apple payant.
 
-Pour l'ouvrir la première fois :
+macOS 15 (Sequoia) ou plus récent :
 
-  1. Fais un clic droit (ou Ctrl-clic) sur « R36S Studio.app ».
+  1. Double-clique sur R36S Studio. macOS refuse de l'ouvrir (« Apple n'a
+     pas pu vérifier… ») : clique sur « Terminé ».
+  2. Ouvre les Réglages Système → Confidentialité et sécurité.
+  3. Descends jusqu'à la partie « Sécurité » : clique sur « Ouvrir quand
+     même », saisis ton mot de passe, puis clique sur « Ouvrir ».
+
+macOS 12 à 14 :
+
+  1. Fais un clic droit (ou Ctrl-clic) sur « R36S Studio ».
   2. Choisis « Ouvrir » dans le menu qui apparaît.
   3. Une fenêtre d'avertissement s'affiche : clique à nouveau sur
      « Ouvrir » pour confirmer.

@@ -1,10 +1,10 @@
 name: Release
 
 # Publie une Release à chaque nouvelle version (docs/claude/packaging.md),
-# avec R36S-Studio-Setup.exe, gratuit -- WINDOWS UNIQUEMENT pour l'instant :
-# la publication n'attend que le job Windows. macOS et Linux sont toujours
-# construits (retour de CI) mais ne bloquent pas et ne sont pas joints ;
-# ils rejoindront la Release quand leurs constructions passeront.
+# gratuite : R36S-Studio-Setup.exe (Windows) et un .dmg par puce de Mac
+# (R36S-Studio-macOS-AppleSilicon.dmg, R36S-Studio-macOS-Intel.dmg). La
+# publication attend ces trois constructions. Linux est construit (retour
+# de CI) sans bloquer ni être joint.
 # Publiée directement, jamais en brouillon (2026-11-14) : /releases/latest,
 # lu par la vérification des mises à jour de l'app, ignore les brouillons,
 # et 0.1.21, 0.1.24 et 0.1.25 y sont restées oubliées.
@@ -24,6 +24,7 @@ on:
       - "r36s_studio/__init__.py"
       - ".github/workflows/release.yml"
       - "packaging/windows_installer.iss"
+      - "packaging/build_macos.sh"
 
 jobs:
   version:
@@ -107,28 +108,38 @@ jobs:
           path: dist/R36S-Studio-Setup.exe
           retention-days: 1
 
-  # Pas encore joint à la Release (publish n'attend que Windows).
+  # Une image par puce, chacune construite sur un Mac de cette puce.
+  # build_macos.sh dmg contrôle lui-même l'image (signature ad hoc, puce,
+  # --version lancé depuis l'image montée) : un échec ici bloque la Release.
   macos:
-    name: macOS (.dmg)
+    name: macOS ${{ matrix.chip }} (.dmg)
     needs: version
     if: needs.version.outputs.build == 'true'
-    runs-on: macos-latest
+    strategy:
+      matrix:
+        include:
+          - chip: AppleSilicon
+            runner: macos-latest
+          # Dernière image Intel de GitHub (annoncée jusqu'en 2027).
+          - chip: Intel
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
-      - name: Construire l'image disque
+      - name: Construire et contrôler l'image disque
         run: packaging/build_macos.sh dmg
       - uses: actions/upload-artifact@v4
         with:
-          name: macos
-          path: dist/R36S-Studio-macOS.dmg
+          name: macos-${{ matrix.chip }}
+          path: dist/R36S-Studio-macOS-${{ matrix.chip }}.dmg
           retention-days: 1
 
   # ponytail: .tar.gz du dossier onedir, AppImage quand une entrée .desktop
-  # existera. Pas encore joint à la Release (publish n'attend que Windows).
+  # existera. Pas encore joint à la Release (publish ne l'attend pas).
   linux:
     name: Linux (.tar.gz)
     needs: version
@@ -156,10 +167,11 @@ jobs:
 
   publish:
     name: Publier la Release
-    # Windows seul : macOS et Linux échouent encore et bloquaient toute
-    # publication. Les rajouter ici (needs + download) quand ils passeront.
-    needs: [version, windows]
-    if: ${{ !cancelled() && needs.version.outputs.build == 'true' && needs.windows.result == 'success' }}
+    # Windows et les deux Mac. Un job Mac en échec : le relancer
+    # (« Re-run failed jobs ») plutôt que publier sans lui -- l'app Mac se
+    # met à jour depuis ces .dmg.
+    needs: [version, windows, macos]
+    if: ${{ !cancelled() && needs.version.outputs.build == 'true' && needs.windows.result == 'success' && needs.macos.result == 'success' }}
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -169,6 +181,11 @@ jobs:
         with:
           name: windows
           path: artifacts/windows
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macos-*
+          path: artifacts/macos
+          merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
           # Publiée tout de suite et marquée « Latest » : la mise à jour
@@ -177,7 +194,10 @@ jobs:
           make_latest: true
           tag_name: v${{ needs.version.outputs.app_version }}
           target_commitish: ${{ github.sha }}
-          name: R36S Studio v${{ needs.version.outputs.app_version }} (Windows)
+          name: R36S Studio v${{ needs.version.outputs.app_version }}
           body_path: packaging/RELEASE_NOTES.md
-          files: artifacts/windows/R36S-Studio-Setup.exe
+          files: |
+            artifacts/windows/R36S-Studio-Setup.exe
+            artifacts/macos/R36S-Studio-macOS-AppleSilicon.dmg
+            artifacts/macos/R36S-Studio-macOS-Intel.dmg
           fail_on_unmatched_files: true

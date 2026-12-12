@@ -96,8 +96,8 @@ la première diffusion publique**, avec une carte SD de test réelle.
 
 ### 4. Icône, SmartScreen
 
-Aucune icône n'est encore configurée (`icon=None` dans le spec) — comme pour
-macOS (§5 ci-dessous), à ajouter avant une vraie diffusion. Sans certificat
+Icône : `packaging/r36s_studio.ico` (même image que `r36s_studio.icns`
+côté macOS, §5 ci-dessous). Sans certificat
 de signature de code, Windows SmartScreen affichera un avertissement
 (« Windows a protégé votre ordinateur ») au premier lancement — voir le
 README public pour le contournement à documenter côté utilisateur (§6 de
@@ -105,9 +105,21 @@ CLAUDE.md : un certificat coûte 200–400 €/an, à ne pas faire au départ).
 
 ## macOS (phase 7)
 
-Cette section construit une vraie `.app` macOS, uniquement pour un usage
-**local** pour l'instant côté signature/notarisation (§6 du brief : pas de
-certificat Developer ID, pas de notarisation — ça viendra plus tard).
+Cette section construit une vraie `.app` macOS et son image disque
+`.dmg`, en local ou en CI : une image par puce (`R36S-Studio-macOS-
+AppleSilicon.dmg`, `R36S-Studio-macOS-Intel.dmg`), chacune construite sur
+un Mac de cette puce, macOS 12 minimum. Signature **ad hoc** seulement (pas
+de certificat Developer ID, pas de notarisation) : voir « Signature et
+notarisation » plus bas.
+
+**Pourquoi deux images et pas une app universal2 ?** PyInstaller ne fait une
+app universal2 que si chaque bibliothèque embarquée l'est aussi. Or
+`cryptography` 49 et plus, `cffi`, `psutil` et `backports.zstd` ne publient
+que des roues arm64 ou x86_64 séparées (PyPI, relevé le 2026-12-11). Les
+fusionner soi-même (`lipo`) serait fragile ; deux constructions natives
+sont simples et sûres. `packaging/macos-constraints.txt` fixe en plus
+`PySide6 < 6.10` (Qt 6.9 : macOS 12 et plus ; 6.10 exige 13, 6.12 exige 14)
+et `cryptography < 49` (dernière série avec une roue Intel).
 
 **Pourquoi une vraie `.app` plutôt que lancer `python3 -m r36s_studio gui`
 directement ?** Depuis la phase 4, l'élévation macOS (`osascript … with
@@ -127,8 +139,11 @@ packaging/build_macos.sh
 
 Le script crée un environnement virtuel `.venv/` à la racine du projet
 s'il n'existe pas déjà, y installe les dépendances (`requirements.txt`,
-`requirements-dev.txt`, PyInstaller), puis lance PyInstaller sur
-`packaging/r36s_studio.spec`.
+`requirements-dev.txt` avec `macos-constraints.txt`, PyInstaller), lance
+PyInstaller sur `packaging/r36s_studio.spec`, signe tout le bundle en ad
+hoc (`codesign --deep --sign -` : sur Apple Silicon, un binaire non signé
+ne démarre pas), puis vérifie la signature, la puce du binaire (`lipo`) et
+que l'app démarre (`--version`).
 
 Résultat : `dist/R36S Studio.app`. `build/` et `dist/` sont ignorés par
 Git (voir `.gitignore`) — ce sont des artefacts de construction, jamais à
@@ -142,21 +157,33 @@ source .venv/bin/activate
 pyinstaller --noconfirm packaging/r36s_studio.spec
 ```
 
-**Archive prête à distribuer** : `packaging/build_macos.sh dist` construit
-puis produit en plus `dist/R36S-Studio-macos.zip`, contenant l'app et
-`packaging/LISEZ-MOI.txt` (instructions pour un utilisateur final : clic
-droit → Ouvrir, puis Accès complet au disque). C'est cette même commande
-qu'utilise la CI (`.github/workflows/build.yml`) pour produire l'artefact
-de chaque Release — une seule source de vérité sur le contenu de
-l'archive distribuée.
+**Image prête à distribuer** : `packaging/build_macos.sh dmg` construit
+puis produit en plus `dist/R36S-Studio-macOS-<puce>.dmg`, contenant l'app,
+un raccourci Applications, `packaging/LISEZ-MOI.txt` (instructions pour un
+utilisateur final : autoriser l'app malgré Gatekeeper, puis Accès complet
+au disque), `LICENSE.txt` et `THIRD_PARTY_NOTICES.txt`. L'image est
+ensuite montée en lecture seule et l'app qu'elle contient lancée
+(`--version`). C'est cette même commande qu'utilisent `build.yml` (chaque
+push et PR, Apple Silicon et Intel) et `release.yml` (images jointes à la
+Release) — une seule source de vérité sur le contenu de l'image.
 
 ### 2. Premier lancement
 
 L'app n'est ni signée avec un certificat Developer ID, ni notariée : au
-premier lancement, Gatekeeper affichera un avertissement (« développeur non
-identifié »). Contournement, à documenter aussi pour les futurs
-utilisateurs (§6 du brief) : clic droit sur `R36S Studio.app` → **Ouvrir**,
-puis confirmer dans la boîte de dialogue — une seule fois.
+premier lancement d'une app téléchargée, Gatekeeper la bloque une fois.
+Contournement (documenté pour les utilisateurs dans `LISEZ-MOI.txt` et
+`RELEASE_NOTES.md`) :
+- **macOS 15 (Sequoia) et plus récents** : le clic droit → Ouvrir ne
+  contourne plus Gatekeeper. Double-clic, « Terminé », puis Réglages
+  Système → Confidentialité et sécurité → **Ouvrir quand même** (mot de
+  passe), puis **Ouvrir** ;
+- **macOS 12 à 14** : clic droit sur `R36S Studio.app` → **Ouvrir**, puis
+  confirmer — une seule fois.
+
+Une app construite sur ce Mac (pas téléchargée) n'a pas d'attribut de
+quarantaine : elle s'ouvre directement. Si macOS dit l'app « endommagée »,
+c'est la quarantaine sur une signature qu'il refuse : en dépannage
+seulement, `xattr -dr com.apple.quarantine "/Applications/R36S Studio.app"`.
 
 ```sh
 open "dist/R36S Studio.app"
@@ -212,17 +239,38 @@ reconstruction (le contenu du binaire a changé) ; si besoin, retire puis
 rajoute l'app dans la liste plutôt que de désactiver/réactiver le bouton
 existant, qui ne recharge pas toujours l'autorisation correctement.
 
-### 5. Personnaliser avant une vraie diffusion
+### 5. Identifiant, icône, version minimale
 
-`packaging/r36s_studio.spec` fixe `BUNDLE_IDENTIFIER = "com.r36sstudio.desktop"`
-comme valeur de départ. Un identifiant de bundle est ce que macOS retient
-pour l'autorisation Accès complet au disque — le changer plus tard oblige
-les utilisateurs à réautoriser l'app. À remplacer par un identifiant
-stable et qui t'appartient (ex. `com.tonpseudo.r36sstudio`) avant toute
-diffusion publique, puis à ne plus jamais changer.
+`packaging/r36s_studio.spec` fixe `BUNDLE_IDENTIFIER =
+"io.github.nonotrichlozz.r36sstudio"` (2026-12-11, avant la première
+diffusion publique ; domaine GitHub Pages du dépôt). C'est ce que macOS
+retient pour l'autorisation Accès complet au disque : ne plus jamais le
+changer. Icône : `packaging/r36s_studio.icns` (même image que
+`r36s_studio.ico`, générée depuis `gui/assets/console.png`).
+`LSMinimumSystemVersion` = 12.0, à garder aligné sur la version de Qt
+permise par `macos-constraints.txt`.
 
-Aucune icône n'est encore configurée (`icon=None` dans le spec) — à
-ajouter avant diffusion, pas nécessaire pour cette vérification locale.
+### Signature et notarisation (pas faites, 99 $/an)
+
+Sans certificat, chaque construction a une signature ad hoc différente :
+macOS perd l'autorisation Accès complet au disque à chaque mise à jour
+(l'utilisateur retire puis rajoute l'app, l'app le guide) et Gatekeeper
+bloque le premier lancement (contournement ci-dessus). Avec un compte
+Apple Developer (99 $/an), un certificat **Developer ID Application** et
+la notarisation suppriment ces deux gênes : l'autorisation suit
+l'identité de l'éditeur, plus la signature de chaque construction.
+Marche à suivre, à ajouter dans `build_macos.sh` quand le compte existera
+(jamais essayée ici) :
+
+1. Signer avec le runtime renforcé à la place de la signature ad hoc :
+   `codesign --force --deep --options runtime --timestamp --sign
+   "Developer ID Application: <nom> (<équipe>)" "dist/R36S Studio.app"` ;
+2. Signer aussi le `.dmg` (`codesign --sign "Developer ID Application: …"
+   dist/R36S-Studio-macOS-<puce>.dmg`) ;
+3. Notariser puis agrafer : `xcrun notarytool submit <dmg>
+   --keychain-profile <profil> --wait`, puis `xcrun stapler staple <dmg>` ;
+4. En CI : certificat (`.p12`) et mot de passe d'application dans les
+   secrets GitHub, jamais dans le dépôt (§2 n°2).
 
 ### 6. Numéro de version et horodatage de construction
 

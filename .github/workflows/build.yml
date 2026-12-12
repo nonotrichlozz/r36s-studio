@@ -47,6 +47,10 @@ jobs:
 
 
 
+  # macOS Apple Silicon : tests avec les versions réellement embarquées
+  # (packaging/macos-constraints.txt), puis construction et contrôle du .dmg
+  # (packaging/build_macos.sh dmg : signature ad hoc, puce, --version depuis
+  # l'image montée).
   macos:
     name: macOS
     runs-on: macos-latest
@@ -61,7 +65,7 @@ jobs:
       - name: Installer les dependances
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt -r requirements-dev.txt
+          pip install -r requirements.txt -r requirements-dev.txt -c packaging/macos-constraints.txt
           pip install --upgrade pyinstaller
 
       - name: Lancer la suite de tests
@@ -69,12 +73,42 @@ jobs:
         env:
           PYTHONFAULTHANDLER: "1"
 
-      # Cible "dist" (packaging/build_macos.sh) : construit puis empaquette
-      # directement dist/R36S-Studio-macos.zip (app + LISEZ-MOI.txt) --
-      # seule source de vérité sur le contenu de l'archive distribuée,
-      # partagée avec la construction locale (packaging/README.md).
-      - name: Construire et empaqueter l'application (PyInstaller)
-        run: packaging/build_macos.sh dist
+      - name: Construire et controler l'image disque
+        run: packaging/build_macos.sh dmg
+
+      # .dmg à télécharger depuis l'onglet Actions pour le tester sur un vrai
+      # Mac avant la Release (non signé : voir LISEZ-MOI.txt pour Gatekeeper).
+      - name: Joindre le .dmg aux artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: R36S-Studio-macOS-AppleSilicon
+          path: dist/R36S-Studio-macOS-AppleSilicon.dmg
+          retention-days: 14
+
+  # macOS Intel : construction et contrôle seulement (même code que ci-dessus).
+  # macos-15-intel : dernière image Intel de GitHub (annoncée jusqu'en 2027).
+  macos-intel:
+    name: macOS Intel
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Construire et controler l'image disque
+        run: packaging/build_macos.sh dmg
+
+      # .dmg à télécharger depuis l'onglet Actions pour le tester sur un vrai
+      # Mac avant la Release (non signé : voir LISEZ-MOI.txt pour Gatekeeper).
+      - name: Joindre le .dmg aux artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: R36S-Studio-macOS-Intel
+          path: dist/R36S-Studio-macOS-Intel.dmg
+          retention-days: 14
 
 
   linux:

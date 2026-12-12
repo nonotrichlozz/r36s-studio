@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Catalogue des firmwares proposés à l'étape de flash (§4.6, mode expert
@@ -120,7 +120,7 @@ ARCHR_CLONE_DOWNLOAD = AutoDownload(
 
 # dArkOSen (2026-12-08) : image publiée sur les releases GitHub en archive
 # 7-Zip découpée (`dArkOSen_R36_11112026.7z.001` + `.002`, 2,7 Go en tout,
-# nom relevé sur les fichiers téléchargés par Arnaud). La release la plus
+# nom relevé sur les fichiers téléchargés par Arétro). La release la plus
 # récente peut ne contenir qu'un script (« debloat ») : on prend la plus
 # récente qui a tous les morceaux, avec le `digest` SHA-256 de GitHub pour
 # chacun -- sans lui, rien n'est téléchargé. Jamais essayé de bout en bout

@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Point d'entrée CLI :
@@ -1010,8 +1010,8 @@ def cmd_clone_sf3000(args: argparse.Namespace) -> int:
         if not os.path.exists(args.image):
             emit_error("IMAGE_NOT_FOUND", f"Fichier image introuvable : {args.image}")
             return 1
-        if platform.system() != "Windows":
-            emit_error("UNSUPPORTED_OS", "« Utiliser toute la carte » n'est disponible que sous Windows.")
+        if platform.system() not in ("Windows", "Darwin"):
+            emit_error("UNSUPPORTED_OS", "« Utiliser toute la carte » n'est disponible que sous Windows et macOS.")
             return 1
         device = _resolve_device_or_report(args)
         if device is None:
@@ -1069,7 +1069,7 @@ def _clone_sf3000(args: argparse.Namespace, device: Device, image_f, volume) -> 
     try:
         sf3000_clone.write_layout(device, head)
         emit_log(f"Formatage exFAT (clusters de {sf3000_clone.CLUSTER_SIZE // 1024} Kio)...")
-        drive_letter = sf3000_clone.format_whole_card(device, volume.label)
+        location = sf3000_clone.format_whole_card(device, volume.label)
     except VolumeInUseError as exc:
         emit_error("VOLUME_IN_USE", str(exc))
         emit_done(False)
@@ -1078,12 +1078,14 @@ def _clone_sf3000(args: argparse.Namespace, device: Device, image_f, volume) -> 
         emit_error("WHOLE_CARD_PREPARE_FAILED", str(exc))
         emit_done(False)
         return 1
-    if not drive_letter:
+    if not location:
         emit_error("WHOLE_CARD_PREPARE_FAILED", "Aucune lettre de lecteur attribuée à la carte formatée.")
         emit_done(False)
         return 1
-    emit_log(f"Carte formatée ({_format_size(available)}), disponible sous {drive_letter}:.")
-    root = sf3000_clone.long_path_root(drive_letter)
+    # Lettre de lecteur (Windows) ou point de montage (macOS).
+    shown = f"{location}:" if len(location) == 1 else location
+    emit_log(f"Carte formatée ({_format_size(available)}), disponible sous {shown}.")
+    root = sf3000_clone.long_path_root(location)
 
     emit_log("Copie des fichiers...")
     try:
@@ -1104,7 +1106,7 @@ def _clone_sf3000(args: argparse.Namespace, device: Device, image_f, volume) -> 
     else:
         emit_log("Vérification : relecture de chaque fichier sur la carte...")
         try:
-            sf3000_clone.drop_volume_cache(device)
+            root = sf3000_clone.drop_volume_cache(device, root)
         except OSError as exc:
             # Relecture quand même, mais possiblement depuis le cache : dit.
             emit_log(
@@ -1740,7 +1742,7 @@ def build_parser() -> argparse.ArgumentParser:
         "clone-sf3000",
         help=(
             "Carte SF3000 : un seul espace exFAT sur toute la carte, puis copie des fichiers "
-            "de l'image un par un (Windows), avec confirmation et vérification SHA-256"
+            "de l'image un par un (Windows, macOS), avec confirmation et vérification SHA-256"
         ),
     )
     clone_sf3000_parser.add_argument("--image", required=True, help="Image .img d'une carte SF3000")

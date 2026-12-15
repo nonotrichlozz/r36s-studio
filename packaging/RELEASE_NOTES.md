@@ -1,3 +1,12 @@
+## Nouveautés de la 0.1.35
+
+- **Convertir des jeux : jeux 3DS.** Les jeux 3DS en `.cia` ou `.3ds` sont
+  décryptés en `.cci`, le seul format que lit encore l'émulateur Azahar
+  (un jeu crypté s'affiche mais ne démarre pas). Il faut l'outil gratuit
+  **rom-converto** : le bouton « Télécharger rom-converto » le récupère, et
+  R36S Studio le retrouve tout seul dans Téléchargements. Les originaux sont
+  gardés à part, et « Annuler la conversion » remet tout comme avant.
+
 ## Windows
 
 1. Télécharge **R36S-Studio-Setup.exe** (plus bas, dans « Assets ») et

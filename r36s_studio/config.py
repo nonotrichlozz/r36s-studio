@@ -166,6 +166,10 @@ class AppConfig:
     # « Choisir chdman.exe… ») : essayé avant tout le reste par
     # `tri/convert.py::find_chdman`, ignoré s'il n'existe plus. "" = aucun.
     chdman_path: str = ""
+    # rom-converto choisi par l'utilisateur (« Convertir des jeux », jeux
+    # 3DS, bouton « Choisir rom-converto… ») : essayé avant tout le reste par
+    # `tri/convert.py::find_rom_converto`, ignoré s'il n'existe plus. "" = aucun.
+    rom_converto_path: str = ""
 
 
 def config_dir() -> Path:
@@ -266,6 +270,9 @@ def load_config() -> AppConfig:
         boot_set_trials=_valid_boot_set_trials(raw.get("boot_set_trials")),
         window_geometry=window_geometry if isinstance(window_geometry := raw.get("window_geometry"), str) else "",
         chdman_path=chdman_path if isinstance(chdman_path := raw.get("chdman_path"), str) else "",
+        rom_converto_path=(
+            rom_converto_path if isinstance(rom_converto_path := raw.get("rom_converto_path"), str) else ""
+        ),
     )
 
 

@@ -429,3 +429,40 @@ def test_the_chosen_chdman_is_saved_and_found_again_at_next_launch(mock_list, mo
     MainWindow()  # lancement suivant
 
     assert convert_module.find_chdman() == chosen
+
+
+def test_convert_screen_offers_to_download_rom_converto_for_3ds_games(qapp, tmp_path, monkeypatch):
+    """Jeux 3DS : sans rom-converto, le bouton ouvre le lien direct du
+    fichier ; un fichier choisi est retenu ; une fois trouvé, seul « Changer… »
+    reste."""
+    from r36s_studio.gui.tri_screen import ConvertScreen
+    from r36s_studio.tri import convert as convert_module
+
+    monkeypatch.setattr(convert_module, "_preferred_rom_converto", None)
+    with patch("r36s_studio.gui.tri_screen.find_rom_converto", return_value=None):
+        screen = ConvertScreen()
+        assert "rom-converto" in screen._rom_converto_label.text()
+        assert not screen._rom_converto_download_button.isHidden()
+        assert screen._rom_converto_change_button.isHidden()
+        with patch("r36s_studio.gui.tri_screen.webbrowser.open") as opened:
+            screen._rom_converto_download_button.click()
+        assert "github.com/DevYukine/rom-converto/releases/latest" in opened.call_args[0][0]
+
+        wrong = tmp_path / "rom-converto-gui-windows-x64.exe"
+        wrong.write_bytes(b"")
+        with patch("r36s_studio.gui.tri_screen.QFileDialog.getOpenFileName", return_value=(str(wrong), "")):
+            screen._rom_converto_choose_button.click()
+        assert "gui" in screen._choose_error_label.text()
+
+    chosen = tmp_path / "rom-converto-cli-windows-x64.exe"
+    chosen.write_bytes(b"")
+    remembered = []
+    screen.rom_converto_path_changed.connect(remembered.append)
+    with patch("r36s_studio.gui.tri_screen.QFileDialog.getOpenFileName", return_value=(str(chosen), "")), patch(
+        "r36s_studio.gui.tri_screen.find_rom_converto", return_value=chosen
+    ):
+        screen._rom_converto_choose_button.click()
+
+    assert remembered == [str(chosen)]
+    assert str(chosen) in screen._rom_converto_label.text()
+    assert screen._rom_converto_download_button.isHidden() and not screen._rom_converto_change_button.isHidden()

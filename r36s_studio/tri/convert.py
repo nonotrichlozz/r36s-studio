@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
-"""« Convertir des jeux » (docs/tri-roms.md) : `.7z` → `.zip`, et disques
-PlayStation → `.chd`.
+"""« Convertir des jeux » (docs/tri-roms.md) : `.7z` → `.zip`, disques
+PlayStation → `.chd`, et jeux 3DS → `.cci` décrypté.
 
 **`.7z` → `.zip`.** Un jeu dans un format que le firmware ne lit pas
 s'affiche mais ne démarre pas (TreeFrogUI : `picoarch` ne décompresse que
@@ -31,7 +31,20 @@ de l'original. Un `.cue` dont une piste manque, ou cité par un `.m3u`
 (multi-disques : le `.m3u` pointerait vers un fichier mis de côté), est
 laissé tel quel avec la raison.
 
-Dans les deux cas : l'original (tous les fichiers du jeu) part dans
+**Jeux 3DS → `.cci` décrypté.** Chaque `.cia` (dans n'importe quel
+dossier : l'extension n'appartient qu'à la 3DS) et chaque `.3ds` (dans un
+dossier `3ds`/`n3ds`, ou ailleurs si son en-tête est celui d'une cartouche
+3DS) devient un `.cci`
+décrypté, le seul format qu'Azahar lit encore (les fichiers cryptés et
+l'extension `.3ds` n'y sont plus pris en charge). Fait par **rom-converto**
+(DevYukine, MIT), déjà présent sur l'ordinateur et jamais embarqué
+(`find_rom_converto`) : `ctr decrypt` puis, pour un `.cia`, `ctr convert
+--trim`. Un `.3ds` déjà décrypté est seulement recopié en `.cci`, sans
+l'outil. Le résultat est **vérifié** en lisant son en-tête (NCSD, puis le
+drapeau « NoCrypto » de la première partie NCCH) avant d'être renommé à côté
+de l'original : un fichier encore crypté n'est jamais gardé.
+
+Dans tous les cas : l'original (tous les fichiers du jeu) part dans
 `<dossier>/_originaux/<chemin d'origine>` (jamais supprimé, jamais écrasé),
 le journal `_conversion_journal.json` permet d'annuler. Place vérifiée avant
 chaque jeu."""
@@ -81,8 +94,16 @@ from .tables import load_firmware_tables
 __all__ = [
     "ConversionFailed",
     "ChdmanMissing",
+    "RomConvertoMissing",
     "CHD_REASON",
+    "CCI_REASON",
     "PS1_FOLDER_NAMES",
+    "N3DS_FOLDER_NAMES",
+    "cci_is_decrypted",
+    "convert_3ds_to_cci",
+    "find_rom_converto",
+    "is_rom_converto_file_name",
+    "set_preferred_rom_converto",
     "build_convert_plan",
     "convert_7z_to_zip",
     "convert_disc_to_chd",
@@ -101,17 +122,31 @@ PS1_FOLDER_NAMES = frozenset({"psx", "ps1"})
 CHD_REASON = "convert_chd"
 _ARCHIVE_SUFFIXES = (".zip", ".7z")
 
+# Dossiers de jeux 3DS : `3ds` (ArkOS, ROCKNIX, Batocera) et `n3ds` (ES-DE,
+# relevé sur la carte SD d'une Anbernic RG406V avec Azahar).
+N3DS_FOLDER_NAMES = frozenset({"3ds", "n3ds"})
+# `PlannedMove.reason` d'un jeu 3DS à décrypter en `.cci`.
+CCI_REASON = "convert_cci"
+_N3DS_SUFFIXES = (".cia", ".3ds")
+_TARGET_SUFFIX = {CHD_REASON: ".chd", CCI_REASON: ".cci"}
+
 
 class ConversionFailed(Exception):
     def __init__(self, reason: str):
         super().__init__(reason)
         # "password" | "unsafe_entry" | "empty" | "corrupt" | "verify" | "io" | "zip_exists"
         # | "chd_exists" | "chdman" | "no_disc" | "missing_tracks"
+        # | "cci_exists" | "rom_converto" | "still_encrypted"
         self.reason = reason
 
 
 class ChdmanMissing(Exception):
     """`chdman` introuvable sur l'ordinateur : rien n'a été converti."""
+
+
+class RomConvertoMissing(Exception):
+    """`rom-converto` introuvable alors qu'un jeu 3DS crypté (ou un `.cia`)
+    doit être décrypté : rien n'a été converti."""
 
 
 class _ConversionCancelled(Exception):
@@ -120,6 +155,10 @@ class _ConversionCancelled(Exception):
 
 def _in_ps1_folder(path: Path) -> bool:
     return any(part.lower() in PS1_FOLDER_NAMES for part in path.parts[:-1])
+
+
+def _in_3ds_folder(path: Path) -> bool:
+    return any(part.lower() in N3DS_FOLDER_NAMES for part in path.parts[:-1])
 
 
 def build_convert_plan(
@@ -158,7 +197,7 @@ def build_convert_plan(
 
     for path in files:
         # Un `.7z` de jeu PlayStation va vers `.chd`, jamais vers `.zip`.
-        if path.suffix.lower() != ".7z" or _in_ps1_folder(path):
+        if path.suffix.lower() != ".7z" or _in_ps1_folder(path) or _in_3ds_folder(path):
             continue
         system_id = folder_systems.get(path.parent.name.lower())
         accepted = table.accepted_extensions.get(system_id) if system_id is not None else None
@@ -177,7 +216,34 @@ def build_convert_plan(
             plan.moves.append(move("convert"))
 
     _plan_discs(plan, [path for path in files if _in_ps1_folder(path)], root_path, should_cancel)
+    _plan_3ds(plan, [path for path in files if _is_3ds_game(path)], root_path)
     return plan
+
+
+def _is_3ds_game(path: Path) -> bool:
+    """`.cia` : toujours un jeu 3DS, quel que soit le dossier (aucune autre
+    console n'utilise cette extension). `.3ds` : dans un dossier `3ds`/`n3ds`,
+    ou ailleurs si son en-tête est bien celui d'une cartouche 3DS (`.3ds` est
+    aussi l'extension des modèles 3D Studio)."""
+    suffix = path.suffix.lower()
+    if suffix == ".cia":
+        return True
+    if suffix == ".3ds":
+        return _in_3ds_folder(path) or cci_is_decrypted(path) is not None
+    return False
+
+
+def _plan_3ds(plan: SortPlan, files: List[Path], root_path: Path) -> None:
+    """Jeux 3DS (`_is_3ds_game`) : chaque `.cia`/`.3ds` est proposé
+    en `.cci` décrypté. Les `.cci` déjà là ne sont pas touchés. Lecture seule."""
+    for path in files:
+        if path.suffix.lower() not in _N3DS_SUFFIXES:
+            continue
+        move = partial(PlannedMove, [path], None, path.parent.relative_to(root_path).as_posix(), size_bytes=_total_size([path]))
+        if path.with_suffix(".cci").exists():
+            plan.left_in_place.append(move("cci_exists"))
+        else:
+            plan.moves.append(move(CCI_REASON))
 
 
 def _total_size(paths: Iterable[Path]) -> int:
@@ -396,13 +462,21 @@ def find_chdman() -> Optional[Path]:
 
 
 def _run_chdman(chdman: Path, args: List[str], log: Path, should_cancel: Optional[Callable[[], bool]]) -> None:
-    """Lance `chdman`, sans fenêtre, et l'arrête dès qu'une annulation est
-    demandée. Sortie gardée dans `log` (jamais un tampon de tube qui se
-    remplit). Code de retour non nul : `ConversionFailed("chdman")`."""
+    """Lance `chdman` (voir `_run_tool`). Code de retour non nul :
+    `ConversionFailed("chdman")`."""
+    _run_tool(chdman, args, log, should_cancel, "chdman")
+
+
+def _run_tool(
+    tool: Path, args: List[str], log: Path, should_cancel: Optional[Callable[[], bool]], failure: str
+) -> None:
+    """Lance un outil externe, sans fenêtre, et l'arrête dès qu'une
+    annulation est demandée. Sortie gardée dans `log` (jamais un tampon de
+    tube qui se remplit). Code de retour non nul : `ConversionFailed(failure)`."""
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     with open(log, "wb") as handle:
         process = subprocess.Popen(
-            [str(chdman), *args],
+            [str(tool), *args],
             stdin=subprocess.DEVNULL,
             stdout=handle,
             stderr=subprocess.STDOUT,
@@ -422,7 +496,7 @@ def _run_chdman(chdman: Path, args: List[str], log: Path, should_cancel: Optiona
                 process.wait()
             raise
     if code != 0:
-        raise ConversionFailed("chdman")
+        raise ConversionFailed(failure)
 
 
 def convert_disc_to_chd(
@@ -466,6 +540,192 @@ def convert_disc_to_chd(
             raise ConversionFailed("chd_exists")
         os.replace(built, target)
     except (ConversionFailed, InsufficientDiskSpace, ChdmanMissing, _ConversionCancelled):
+        raise
+    except OSError as exc:
+        raise ConversionFailed("io") from exc
+    except Exception as exc:
+        raise ConversionFailed("corrupt") from exc
+    finally:
+        if workdir is not None:
+            shutil.rmtree(workdir, ignore_errors=True)
+
+
+# --- Jeux 3DS → `.cci` décrypté (rom-converto) ---------------------------
+
+# Page des versions de rom-converto (outil libre, licence MIT) -- jamais
+# embarqué : l'utilisateur le télécharge, R36S Studio le retrouve.
+ROM_CONVERTO_RELEASES_URL = "https://github.com/DevYukine/rom-converto/releases/latest"
+_ROM_CONVERTO_DOWNLOAD_BASE = "https://github.com/DevYukine/rom-converto/releases/latest/download/"
+
+# `rom-converto` choisi par l'utilisateur (« Choisir rom-converto… »,
+# `config.json::rom_converto_path`), posé par l'interface.
+_preferred_rom_converto: Optional[Path] = None
+
+
+def is_rom_converto_file_name(path) -> bool:
+    """La version en ligne de commande, avec ses clés : `rom-converto(.exe)`
+    ou `rom-converto-cli-<système>(.exe)`. Jamais l'appli graphique
+    (`-gui-`), la bibliothèque (`-ffi-`) ni une version sans clés
+    (`-keyless-`, incapable de décrypter)."""
+    name = Path(path).name.lower()
+    stem = name[:-4] if name.endswith(".exe") else name
+    if stem == "rom-converto":
+        return True
+    return stem.startswith("rom-converto-cli-") and "keyless" not in stem and "." not in stem
+
+
+def set_preferred_rom_converto(path: Optional[str]) -> None:
+    """Chemin choisi par l'utilisateur, essayé avant tout le reste ; vide : aucun."""
+    global _preferred_rom_converto
+    _preferred_rom_converto = Path(path) if path else None
+
+
+def rom_converto_download_url(platform_name: str = sys.platform, machine: str = "") -> str:
+    """Lien direct vers le `rom-converto` en ligne de commande de la
+    dernière version, pour ce système : un clic, le fichier arrive dans
+    Téléchargements, où `find_rom_converto` le retrouve seul."""
+    import platform as _platform
+
+    machine = (machine or _platform.machine()).lower()
+    arm = machine in {"arm64", "aarch64"}
+    if platform_name == "win32":
+        return _ROM_CONVERTO_DOWNLOAD_BASE + "rom-converto-cli-windows-x64.exe"
+    if platform_name == "darwin":
+        return _ROM_CONVERTO_DOWNLOAD_BASE + ("rom-converto-cli-macos-arm64" if arm else "rom-converto-cli-macos-x64")
+    if platform_name.startswith("linux"):
+        return _ROM_CONVERTO_DOWNLOAD_BASE + ("rom-converto-cli-linux-arm64" if arm else "rom-converto-cli-linux-x64")
+    return ROM_CONVERTO_RELEASES_URL
+
+
+def _downloads_folders() -> List[Path]:
+    home = Path.home()
+    return [home / "Downloads", home / "Téléchargements"]
+
+
+def _usable(candidate: Path) -> bool:
+    try:
+        if not candidate.is_file():
+            return False
+        if os.name != "nt" and not os.access(candidate, os.X_OK):
+            # Fichier tout juste téléchargé (macOS, Linux) : pas encore exécutable.
+            candidate.chmod(candidate.stat().st_mode | 0o100)
+        return True
+    except OSError:
+        return False
+
+
+def find_rom_converto() -> Optional[Path]:
+    """`rom-converto` déjà présent sur l'ordinateur, jamais embarqué.
+    Cherché dans : le fichier choisi par l'utilisateur, la variable
+    `R36S_ROM_CONVERTO`, le `PATH`, le dossier de l'application (et son
+    sous-dossier `tools`), puis le dossier Téléchargements (le bouton
+    « Télécharger rom-converto » y dépose le fichier)."""
+    candidates: List[Path] = []
+    preferred = _preferred_rom_converto
+    if preferred is not None and is_rom_converto_file_name(preferred):
+        candidates.append(preferred)
+    configured = os.environ.get("R36S_ROM_CONVERTO")
+    if configured:
+        candidates.append(Path(configured))
+    on_path = shutil.which("rom-converto")
+    if on_path:
+        candidates.append(Path(on_path))
+    windows = os.name == "nt"
+    for base in (Path(sys.executable).resolve().parent, Path(__file__).resolve().parents[2]):
+        for folder in (base, base / "tools"):
+            candidates.append(folder / ("rom-converto.exe" if windows else "rom-converto"))
+    for folder in _downloads_folders():
+        try:
+            found = sorted(folder.glob("rom-converto*"), key=lambda p: p.name.lower())
+        except OSError:
+            continue
+        candidates += [
+            p for p in found if is_rom_converto_file_name(p) and (p.suffix.lower() == ".exe") == windows
+        ]
+    for candidate in candidates:
+        if _usable(candidate):
+            return candidate
+    return None
+
+
+_MEDIA_UNIT = 0x200
+_NCCH_NO_CRYPTO = 0x04  # NCCH, octet de drapeaux n° 7 (3dbrew : « NoCrypto »)
+
+
+def cci_is_decrypted(path: Path) -> Optional[bool]:
+    """Lit l'en-tête d'une image de cartouche 3DS (`.3ds`/`.cci`) :
+    `True` décryptée, `False` cryptée, `None` si ce n'en est pas une
+    (en-tête NCSD ou NCCH absent, fichier coupé)."""
+    try:
+        with open(path, "rb") as handle:
+            header = handle.read(0x200)
+            if len(header) < 0x200 or header[0x100:0x104] != b"NCSD":
+                return None
+            offset = int.from_bytes(header[0x120:0x124], "little") * _MEDIA_UNIT
+            if offset == 0:
+                return None
+            handle.seek(offset)
+            ncch = handle.read(0x200)
+    except OSError:
+        return None
+    if len(ncch) < 0x200 or ncch[0x100:0x104] != b"NCCH":
+        return None
+    return bool(ncch[0x18F] & _NCCH_NO_CRYPTO)
+
+
+def _needs_rom_converto(source: Path) -> bool:
+    """Un `.3ds` déjà décrypté est seulement recopié : pas besoin de l'outil."""
+    return not (source.suffix.lower() == ".3ds" and cci_is_decrypted(source) is True)
+
+
+def convert_3ds_to_cci(source: Path, target: Path, should_cancel: Optional[Callable[[], bool]] = None) -> None:
+    """Écrit `target` (`.cci` décrypté) à partir de `source` (`.cia` ou
+    `.3ds`), qui reste en place. Lève `RomConvertoMissing`,
+    `ConversionFailed` (rien n'est laissé derrière) ou
+    `InsufficientDiskSpace` (rien n'est écrit)."""
+    tool: Optional[Path] = None
+    if _needs_rom_converto(source):
+        tool = find_rom_converto()
+        if tool is None:
+            raise RomConvertoMissing()
+    workdir: Optional[Path] = None
+    try:
+        size = source.stat().st_size
+        is_cia = source.suffix.lower() == ".cia"
+        # `.cia` : décrypté puis `.cci` ; `.3ds` : le `.cci` seul.
+        _check_disk_space(source.parent, (2 if is_cia else 1) * size)
+        workdir = Path(tempfile.mkdtemp(prefix=".r36s_conversion_", dir=source.parent))
+        built = workdir / target.name
+        if tool is None:
+            shutil.copyfile(source, built)
+        elif is_cia:
+            decrypted = workdir / "decrypte.cia"
+            try:
+                _run_tool(tool, ["ctr", "decrypt", str(source), str(decrypted)], workdir / "decrypt.log", should_cancel, "rom_converto")
+            except ConversionFailed:
+                # Refusé : peut-être un `.cia` déjà décrypté. La conversion
+                # dira le reste, et la vérification de l'en-tête tranche.
+                decrypted = source
+            if not decrypted.is_file():
+                decrypted = source
+            _run_tool(
+                tool,
+                ["ctr", "convert", str(decrypted), str(built), "--trim"],
+                workdir / "convert.log",
+                should_cancel,
+                "rom_converto",
+            )
+        else:
+            _run_tool(tool, ["ctr", "decrypt", str(source), str(built)], workdir / "decrypt.log", should_cancel, "rom_converto")
+        state = cci_is_decrypted(built) if built.is_file() else None
+        if state is None:
+            raise ConversionFailed("verify")
+        if state is False:
+            raise ConversionFailed("still_encrypted")
+        if target.exists():
+            raise ConversionFailed("cci_exists")
+        os.replace(built, target)
+    except (ConversionFailed, InsufficientDiskSpace, RomConvertoMissing, _ConversionCancelled):
         raise
     except OSError as exc:
         raise ConversionFailed("io") from exc
@@ -533,11 +793,16 @@ def apply_conversion(
     """Convertit `plan.moves` un par un (`moved_files` = jeux convertis).
     Un échec sur un jeu est consigné et la suite continue ;
     `InsufficientDiskSpace` arrête tout (les jeux déjà convertis restent
-    annulables) ; `ChdmanMissing` est levé avant de toucher à quoi que ce
-    soit."""
+    annulables) ; `ChdmanMissing` et `RomConvertoMissing` sont levés avant
+    de toucher à quoi que ce soit."""
     _check_writable(plan.root)
     if any(move.reason == CHD_REASON for move in plan.moves) and find_chdman() is None:
         raise ChdmanMissing()
+    if (
+        any(move.reason == CCI_REASON and _needs_rom_converto(move.members[0]) for move in plan.moves)
+        and find_rom_converto() is None
+    ):
+        raise RomConvertoMissing()
     journal = journal_path(str(plan.root), journal_name)
     total = len(plan.moves)
     result = ApplyResult()
@@ -551,20 +816,21 @@ def apply_conversion(
             result.missing_sources.append(gone[0])
             continue
         source = move.members[0]
-        to_chd = move.reason == CHD_REASON
-        target = source.with_suffix(".chd" if to_chd else ".zip")
+        target = source.with_suffix(_TARGET_SUFFIX.get(move.reason, ".zip"))
         if target.exists():
             result.skipped_existing.append(move)
             continue
         try:
-            if to_chd:
+            if move.reason == CHD_REASON:
                 convert_disc_to_chd(move.members, target, should_cancel)
+            elif move.reason == CCI_REASON:
+                convert_3ds_to_cci(source, target, should_cancel)
             else:
                 convert_7z_to_zip(source, target)
             try:
                 moved = _set_aside(plan.root, move.members)
             except ConversionFailed:
-                # Retour à l'état de départ : jamais un `.zip`/`.chd` et son
+                # Retour à l'état de départ : jamais un `.zip`/`.chd`/`.cci` et son
                 # original côte à côte (la console afficherait le jeu deux fois).
                 try:
                     target.unlink()

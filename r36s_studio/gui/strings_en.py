@@ -1060,7 +1060,8 @@ STRINGS_EN = {
     "home_tile_convert_games": "Convert games",
     "home_tile_convert_games_desc": (
         "Finds games in a format your console can't read: .7z files become .zip, "
-        "PlayStation discs (.cue/.bin, .zip) become .chd."
+        "PlayStation discs (.cue/.bin, .zip) become .chd, 3DS games (.cia, .3ds) become "
+        "decrypted .cci files."
     ),
     "convert_title": "Convert games",
     "convert_hint": (
@@ -1068,7 +1069,9 @@ STRINGS_EN = {
         "screen. Choose a games folder: the .7z archives your console's system can't read will be "
         "converted to .zip. In a “psx” folder, PlayStation discs (a .cue with its .bin files, an "
         ".iso, or a .zip/.7z archive) will be converted to .chd with the chdman tool (the one from "
-        "MAME), which must be installed on your computer. The originals are kept aside, nothing is "
+        "MAME), which must be installed on your computer. In a “3ds” or “n3ds” folder, 3DS games "
+        "(.cia, .3ds) will be decrypted to .cci, the format the Azahar emulator reads, with the free "
+        "rom-converto tool. The originals are kept aside, nothing is "
         "deleted, and you'll see everything before confirming."
     ),
     "convert_choose_folder_button": "Choose the folder to convert…",
@@ -1080,7 +1083,7 @@ STRINGS_EN = {
     "convert_sort_button": "Convert",
     "convert_confirm_title": "Confirm the conversion",
     "convert_confirm_message": (
-        "{count} game(s) will be converted (.zip or .chd) in “{root}”. Each original is kept in "
+        "{count} game(s) will be converted (.zip, .chd or .cci) in “{root}”. Each original is kept in "
         "“{folder}”, nothing is deleted, and you can put everything back with "
         "“Undo the conversion”."
     ),
@@ -1091,14 +1094,15 @@ STRINGS_EN = {
     "convert_result_moved": "{count} game(s) converted.",
     "convert_result_failures": (
         "{count} game(s) could not be converted (damaged or protected archive, incomplete disc "
-        "or rejected by chdman, see the list below): they were left as they are."
+        "or rejected by chdman, 3DS game rom-converto could not decrypt, see the list below): "
+        "they were left as they are."
     ),
     "convert_result_aborted": (
         "The conversion stopped after several failures in a row. The card or disk may "
         "have been removed."
     ),
     "convert_result_skipped_existing": (
-        "{count} game(s) left as they are: a file with the same name (.zip or .chd) already exists."
+        "{count} game(s) left as they are: a file with the same name (.zip, .chd or .cci) already exists."
     ),
     "convert_undo_button": "Undo the conversion",
     "convert_undo_previous_button": "Undo the previous conversion of this folder",
@@ -1152,6 +1156,30 @@ STRINGS_EN = {
         "is, then try again."
     ),
     "tri_reason_chd_exists": "a .chd with the same name already exists",
+    "convert_rom_converto_found": (
+        "rom-converto tool found ({path}): 3DS games (.cia, .3ds) can be decrypted to .cci."
+    ),
+    "convert_rom_converto_missing": (
+        "To decrypt 3DS games (.cia, .3ds) to .cci, the format the Azahar emulator reads, you need "
+        "rom-converto, a free tool that was not found on this computer. Click “Download "
+        "rom-converto”: the file lands in your Downloads folder, then click “Check again” and "
+        "R36S Studio finds it by itself. Put it somewhere else? Click “Choose rom-converto…”; "
+        "R36S Studio will remember it."
+    ),
+    "convert_rom_converto_download_button": "Download rom-converto",
+    "convert_rom_converto_choose_button": "Choose rom-converto…",
+    "convert_rom_converto_change_button": "Change…",
+    "convert_rom_converto_recheck_button": "Check again",
+    "convert_rom_converto_wrong_file": (
+        "“{name}” is not the right file. Pick rom-converto-cli (for example "
+        "rom-converto-cli-windows-x64.exe), not the “gui” or “keyless” version."
+    ),
+    "convert_error_no_rom_converto": (
+        "The rom-converto tool could not be found on your computer: nothing was converted. "
+        "Go back to choosing the folder, click “Download rom-converto” or “Choose rom-converto…”, "
+        "then try again."
+    ),
+    "tri_reason_cci_exists": "a .cci with the same name already exists",
     "tri_reason_referenced_by_m3u": (
         "an .m3u playlist (multi-disc game) lists this disc: left as it is so the playlist keeps working"
     ),

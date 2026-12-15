@@ -44,8 +44,12 @@ from r36s_studio.tri.convert import (
     apply_conversion,
     build_convert_plan,
     find_chdman,
+    find_rom_converto,
     is_chdman_file_name,
+    is_rom_converto_file_name,
+    rom_converto_download_url,
     set_preferred_chdman,
+    set_preferred_rom_converto,
     undo_conversion,
 )
 from r36s_studio.tri.filter import build_filter_plan
@@ -669,8 +673,9 @@ class FilterScreen(TriScreen):
 
 class ConvertScreen(TriScreen):
     """« Convertir des jeux » (`tri/convert.py`) : signale les `.7z` que le
-    firmware choisi ne lit pas (→ `.zip`) et les disques PlayStation
-    (→ `.chd`, avec chdman) et les convertit, originaux mis de côté dans
+    firmware choisi ne lit pas (→ `.zip`), les disques PlayStation
+    (→ `.chd`, avec chdman) et les jeux 3DS (→ `.cci` décrypté, avec
+    rom-converto) et les convertit, originaux mis de côté dans
     `_originaux`. Mêmes pages que le tri (aperçu, confirmation,
     progression, annulation), journal distinct."""
 
@@ -682,6 +687,8 @@ class ConvertScreen(TriScreen):
     # chdman.exe choisi par l'utilisateur : mémorisé par MainWindow
     # (config.json::chdman_path), seul propriétaire de la configuration.
     chdman_path_changed = Signal(str)
+    # rom-converto choisi par l'utilisateur (config.json::rom_converto_path).
+    rom_converto_path_changed = Signal(str)
 
     def _build_choose_options(self, root: QVBoxLayout) -> None:
         self._add_firmware_row(root)
@@ -709,6 +716,58 @@ class ConvertScreen(TriScreen):
         chdman_row.addStretch()
         root.addLayout(chdman_row)
         self._update_chdman_status()
+        # Jeux 3DS → .cci décrypté : l'outil rom-converto doit être sur
+        # l'ordinateur. Même principe que chdman, mais le bouton télécharge
+        # directement le fichier (lien de la dernière version), qui est
+        # ensuite retrouvé seul dans Téléchargements.
+        self._rom_converto_label = _secondary()
+        root.addWidget(self._rom_converto_label)
+        rom_converto_row = QHBoxLayout()
+        self._rom_converto_download_button = QPushButton(self._t("rom_converto_download_button"))
+        self._rom_converto_download_button.clicked.connect(self._on_rom_converto_download_clicked)
+        rom_converto_row.addWidget(self._rom_converto_download_button)
+        self._rom_converto_choose_button = QPushButton(self._t("rom_converto_choose_button"))
+        self._rom_converto_choose_button.clicked.connect(self._on_rom_converto_choose_clicked)
+        rom_converto_row.addWidget(self._rom_converto_choose_button)
+        self._rom_converto_change_button = QPushButton(self._t("rom_converto_change_button"))
+        self._rom_converto_change_button.setProperty("role", "flat")
+        self._rom_converto_change_button.clicked.connect(self._on_rom_converto_choose_clicked)
+        rom_converto_row.addWidget(self._rom_converto_change_button)
+        self._rom_converto_recheck_button = QPushButton(self._t("rom_converto_recheck_button"))
+        self._rom_converto_recheck_button.setProperty("role", "flat")
+        self._rom_converto_recheck_button.clicked.connect(self._update_rom_converto_status)
+        rom_converto_row.addWidget(self._rom_converto_recheck_button)
+        rom_converto_row.addStretch()
+        root.addLayout(rom_converto_row)
+        self._update_rom_converto_status()
+
+    def _update_rom_converto_status(self) -> None:
+        found = find_rom_converto()
+        if found is not None:
+            self._rom_converto_label.setText(self._t("rom_converto_found", path=str(found)))
+        else:
+            self._rom_converto_label.setText(self._t("rom_converto_missing"))
+        self._rom_converto_download_button.setVisible(found is None)
+        self._rom_converto_choose_button.setVisible(found is None)
+        self._rom_converto_change_button.setVisible(found is not None)
+        self._rom_converto_recheck_button.setVisible(found is None)
+
+    def _on_rom_converto_choose_clicked(self) -> None:
+        name_filter = "rom-converto (rom-converto*.exe)" if sys.platform == "win32" else ""
+        path, _ = QFileDialog.getOpenFileName(self, self._t("rom_converto_choose_button"), "", name_filter)
+        if not path:
+            return
+        if not is_rom_converto_file_name(path):
+            self._choose_error_label.setText(self._t("rom_converto_wrong_file", name=Path(path).name))
+            self._choose_error_frame.setVisible(True)
+            return
+        self._choose_error_frame.setVisible(False)
+        set_preferred_rom_converto(path)
+        self.rom_converto_path_changed.emit(path)
+        self._update_rom_converto_status()
+
+    def _on_rom_converto_download_clicked(self) -> None:
+        webbrowser.open(rom_converto_download_url())
 
     def _update_chdman_status(self) -> None:
         found = find_chdman()
@@ -740,8 +799,10 @@ class ConvertScreen(TriScreen):
 
     def showEvent(self, event) -> None:  # noqa: N802 (Qt)
         super().showEvent(event)
-        # De retour d'un téléchargement : prendre en compte un chdman installé entre-temps.
+        # De retour d'un téléchargement : prendre en compte un chdman ou un
+        # rom-converto installé entre-temps.
         self._update_chdman_status()
+        self._update_rom_converto_status()
 
     def _plan_builder(self, path: str):
         return partial(build_convert_plan, path, self.selected_firmware(), DEFAULT_DOUBLONS_IGNORED_FOLDERS)

@@ -558,6 +558,52 @@ le paquet : `module_collection_mode` des trois `.spec`).
     n'est touché, l'entrée reste).
   - Vérifié avec un `chdman` simulé (tests) et un faux `chdman` en script ;
     **pas encore avec le vrai `chdman` sur un vrai jeu PS1**.
+- **Jeux 3DS → `.cci` décrypté** (ajouté le 2026-12-14, cas réel : un
+  `.cia` crypté installé dans Azahar sur une Anbernic RG406V apparaît dans
+  la liste mais ne démarre pas ; Azahar affiche « Les fichiers cryptés et
+  les fichiers .3ds ne sont plus pris en charge… renommer en .cci »).
+  - **Où** (`_is_3ds_game`) : un `.cia` dans **n'importe quel dossier**
+    (cas réel : jeu posé dans un dossier au nom quelconque, « aucun jeu
+    trouvé ») ; un `.3ds` dans un dossier `3ds`/`n3ds` (ES-DE,
+    `N3DS_FOLDER_NAMES`) ou ailleurs si son en-tête est celui d'une
+    cartouche (`.3ds` est aussi un modèle 3D Studio). Chaque jeu est proposé
+    (`reason = convert_cci`) ; `.cci` du même nom déjà là : laissé
+    (`cci_exists`). Un `.7z` d'un dossier 3DS n'est jamais proposé en `.zip`.
+  - **Outil** : **rom-converto** (DevYukine, licence MIT,
+    github.com/DevYukine/rom-converto), version en ligne de commande
+    *avec clés* (`rom-converto-cli-<système>`, jamais `-gui-`, `-ffi-` ni
+    `-keyless-`, incapable de décrypter : `is_rom_converto_file_name`).
+    Jamais embarqué. `find_rom_converto`, dans l'ordre : fichier choisi
+    (`config.json::rom_converto_path`), `R36S_ROM_CONVERTO`, `PATH`,
+    dossier de l'app (et `tools`), puis **Téléchargements** : le bouton
+    « Télécharger rom-converto » ouvre le lien direct de l'exécutable de la
+    dernière version pour ce système (`releases/latest/download/...`), le
+    navigateur le dépose là, « Vérifier à nouveau » le trouve sans que
+    l'utilisateur ait à le choisir. Sous macOS/Linux, le bit d'exécution
+    est posé s'il manque (fichier tout juste téléchargé).
+  - Remplace l'outil de la vidéo YouTube d'origine (« 3DS Decryptor »,
+    lien bit.ly vers un zip Mediafire de 2020 : script `.bat` Windows
+    seul, source non vérifiable) : rom-converto est maintenu, open source,
+    multi-plateforme, et se pilote en ligne de commande comme chdman.
+  - **Conversion** : `.cia` → `ctr decrypt <cia> <dossier caché>/decrypte.cia`
+    puis `ctr convert <cia décrypté> <dossier caché>/<nom>.cci --trim` (si
+    `decrypt` refuse, le `.cia` est essayé tel quel : peut-être déjà
+    décrypté). `.3ds` crypté → `ctr decrypt <3ds> <dossier caché>/<nom>.cci`.
+    `.3ds` **déjà décrypté** : simple copie en `.cci`, **sans l'outil**.
+    Place vérifiée avant (2× la taille pour un `.cia`).
+  - **Vérification** (rom-converto ne vérifie pas un `.cci` produit) :
+    en-tête lu en Python (`cci_is_decrypted`) -- `NCSD` à 0x100, première
+    partie NCCH à l'offset (unités de 0x200) lu à 0x120, `NCCH` à +0x100,
+    drapeau « NoCrypto » (0x04) de l'octet +0x18F. Pas d'en-tête : échec
+    `verify` ; encore crypté : échec `still_encrypted` ; jamais gardé.
+  - Certains jeux à « seed » demandent internet (rom-converto va chercher
+    la seed chez Nintendo si aucun `seeddb.bin` local ne la fournit).
+  - `RomConvertoMissing` est levé avant de toucher à quoi que ce soit si
+    un jeu en a besoin (message `convert_error_no_rom_converto`).
+  - Vérifié avec un rom-converto simulé (tests,
+    `tests/test_tri_convert_3ds.py`) ; **pas encore avec le vrai
+    rom-converto sur un vrai jeu 3DS**. Syntaxe des commandes relevée dans
+    `docs/consoles/3ds-ds.md` du dépôt rom-converto (v0.25.0).
 - **Suite prévue** : RVZ → ISO (DolphinTool) puis `.chd` (chdman), avec
   l'outil **déjà installé** sur l'ordinateur, jamais embarqué (licence GPL
   de Dolphin et de MAME, poids) ; absent : message clair et lien vers où

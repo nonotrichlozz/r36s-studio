@@ -13,7 +13,7 @@ from PySide6.QtCore import QThread, Signal
 
 from r36s_studio.doublons.move import DestinationNotWritable, InsufficientDiskSpace
 from r36s_studio.tri.apply import apply_plan, undo_sort
-from r36s_studio.tri.convert import ChdmanMissing
+from r36s_studio.tri.convert import ChdmanMissing, RomConvertoMissing
 from r36s_studio.tri.plan import SORT_JOURNAL_FILENAME
 from r36s_studio.tri.plan import SortCancelled, SortPlan, SortRootRefused, TooManyFiles
 
@@ -87,6 +87,9 @@ class SortApplyRunner(QThread):
             return
         except ChdmanMissing as exc:
             self.error.emit("NO_CHDMAN", str(exc))
+            return
+        except RomConvertoMissing as exc:
+            self.error.emit("NO_ROM_CONVERTO", str(exc))
             return
         except OSError as exc:
             self.error.emit("IO_ERROR", str(exc))

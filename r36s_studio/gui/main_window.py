@@ -98,7 +98,7 @@ from r36s_studio.imaging.source_verify import ImageModified, check_sidecar_match
 from r36s_studio.partitions import EASYROMS_LABEL, GAMES_PARTITION_LABELS, archives, list_partitions, set_privileged_mount_hook
 from r36s_studio.safety import SafetyConfig, describe_rejection, filter_devices
 from r36s_studio.safety.card_fingerprint import is_same_card, size_proves_different_card
-from r36s_studio.tri.convert import set_preferred_chdman
+from r36s_studio.tri.convert import set_preferred_chdman, set_preferred_rom_converto
 
 from . import elevate
 from . import logs as gui_logs
@@ -769,6 +769,7 @@ class MainWindow(QMainWindow):
         # chdman.exe choisi lors d'un lancement précédent : posé avant que
         # l'écran n'affiche s'il est trouvé.
         set_preferred_chdman(self._app_config.chdman_path)
+        set_preferred_rom_converto(self._app_config.rom_converto_path)
         self._convert_screen = ConvertScreen()
         # « Copier des jeux sur ma console (USB) », KNULLI en ADB
         # (docs/knulli-adb.md) : ouvert depuis l'écran Console Android.
@@ -1034,6 +1035,7 @@ class MainWindow(QMainWindow):
         self._filter_screen.back_requested.connect(self._show_startup_screen)
         self._convert_screen.back_requested.connect(self._show_startup_screen)
         self._convert_screen.chdman_path_changed.connect(self._on_chdman_path_changed)
+        self._convert_screen.rom_converto_path_changed.connect(self._on_rom_converto_path_changed)
         self._assisted_landing.eject_requested.connect(lambda: self._start_assisted_ad_hoc_job("eject"))
         self._assisted_landing.help_requested.connect(self._on_assisted_help_requested)
         self._assisted_backup_kind_dialog.full_copy_requested.connect(
@@ -3957,6 +3959,10 @@ class MainWindow(QMainWindow):
 
     def _on_chdman_path_changed(self, path: str) -> None:
         self._app_config.chdman_path = path
+        app_config.save_config(self._app_config)
+
+    def _on_rom_converto_path_changed(self, path: str) -> None:
+        self._app_config.rom_converto_path = path
         app_config.save_config(self._app_config)
 
     def _open_knulli_screen(self) -> None:

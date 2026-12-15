@@ -172,31 +172,52 @@ sans dépendance externe), le modèle et la taille de la carte, et le bouton
 Rafraîchir aligné à droite ; le bouton Aide (macOS uniquement, §3) est
 descendu sur sa propre ligne, en dessous.
 
-**Deux illustrations décoratives, chacune avec son propre rôle
-(`gui/assets/`, `gui/asset_paths.py`) :**
+**Habillage « Atelier » (refonte totale du 2026-12-15, remplace la palette
+cyan).** Thème clair façon papier (`BG_DARK` garde son nom mais vaut
+#F5F0E6), cartes blanches, encre #1F1A14, un seul accent rouille (`ACCENT`,
+texte posé dessus : `ON_ACCENT`). Titres à empattements : Fraunces Bold
+(`assets/Fraunces-Bold.ttf`, OFL, instance statique extraite de la police
+variable avec `fontTools` -- Qt ne charge qu'une instance d'une police
+variable ; chargée par `app.py::load_bundled_fonts`, repli Georgia). Le
+journal reste un bloc sombre (« carnet à l'encre »). Les quatre étapes du
+mode expert portent la lettre et la couleur d'un bouton de la console
+(`_STEP_SPECS` + propriété `consoleButton` sur `stepIcon`,
+`theme.BUTTON_*`) : Y vert copier les jeux sur l'ordinateur, X bleu
+installer, B jaune copier des jeux, A rouge éjecter.
 
-- **`console.png`** (`screens.ConsoleArt`, dans `screens.ConsoleStage`) : la console R36S détourée, en haut de la colonne
-  droite, à ~70 % d'opacité fixe peinte à la main dans `paintEvent`
-  (`painter.setOpacity`).
-- **`circuit.png`** (`screens.WindowBackdrop`) : un motif de circuit
-  imprimé, sur **toute la fenêtre**, derrière les deux colonnes, à 15 %
-  d'opacité fixe — répété en mosaïque (`QPainter.drawTiledPixmap`, jamais
-  mis à l'échelle) pour rester net à n'importe quelle taille de fenêtre,
-  contrairement à une image étirée. Les panneaux des colonnes (bandeau,
-  lignes d'étape, journal de bord — tous à fond opaque, `theme.py`) restent
-  donc lisibles par-dessus, quelle que soit la zone qu'ils recouvrent.
-  Assemblé par `screens.MainView`, qui l'envoie derrière (`lower()`) avant
-  d'ajouter les deux colonnes.
+**Accueil assisté « Atelier »** (`AssistedLandingScreen`, remplace la
+grille de tuiles) : colonne parcours à gauche (`role="rail"`, 280 px,
+quatre étapes `_JOURNEY_STEP_KEYS`, lien Mode expert, langue, mises à
+jour en bas) ; à droite une seule question à la fois -- « Branche ta
+carte » sans carte (étape 1), « Qu'est-ce qu'on fait avec ta carte ? »
+dès qu'une carte est là (étape 2) --, pastille d'état de la carte,
+illustration `_SdCardArt` (la carte descend dans le lecteur quand elle
+est branchée), puis les trois situations en grandes cartes `ChoiceCard`
+(`_ASSISTED_CHOICES`), toujours cliquables. Taille minimale de fenêtre :
+`ASSISTED_MIN_WIDTH`/`ASSISTED_MIN_HEIGHT` (1120 x 640).
 
-Toutes deux : jamais cliquables (`WA_TransparentForMouseEvents`), et absentes
-sans lever d'exception si le fichier correspondant n'existe pas
-(`asset_paths.asset_path`, retourne `None` — l'interface s'affiche
-normalement sans elles, vérifié par test). `packaging/r36s_studio.spec`
-n'inclut chaque image dans le binaire empaqueté que si elle est présente au
-moment de la construction, même principe — vérifié de bout en bout sur le
-vrai binaire pour `console.png` (`sys._MEIPASS` résout bien `gui/assets/`
-une fois empaqueté, via le même mécanisme que l'horodatage de construction,
-§5 plus haut).
+**Mode expert « Atelier »** (`HomeScreen`, refonte du 2026-12-15) : barre
+latérale (`role="rail"`, `_EXPERT_SIDEBAR_WIDTH` = 248 px) avec le nom de
+l'app, une navigation par rubrique (`navItem` : « Ma carte », « Par
+sécurité », « Outils » font défiler `_rows_scroll` jusqu'au titre de la
+rubrique, `_scroll_to_section`), Consoles diverses / Console Android, puis
+en bas retour au mode assisté, langue, mises à jour, version. Zone
+centrale qui défile : titre, carte SD en vedette (`role="heroCard"`,
+`_SdCardArt`), les quatre étapes en grille 2 x 2 de cartes
+(`_build_row` construit désormais une carte verticale : repère, badge,
+titre, description), « Par sécurité » et « Outils » en grilles de 3.
+`MainView._apply_layout` : en mode expert l'accueil s'étire et la colonne
+console + journal est fixe (360 px) ; pendant un parcours assisté le
+panneau gauche revient à 480 px et la colonne droite prend le reste.
+
+**Console dessinée, plus de photo** : `screens.paint_r36s` peint une R36S
+de face (écran, croix, haut-parleur + FN, X/Y/A/B colorés, deux sticks,
+Select/Start) dans un repère 190 x 300 ; `render_r36s_pixmap` la rend en
+4x, `ConsoleArt` la réduit (opacité pleine). `_SCREEN_RECT_FRACTIONS`
+découle des constantes du dessin, le terminal couvre donc exactement le
+verre. `console.png` et `circuit.png` (et `WindowBackdrop`) ont été
+supprimés : fond uni partout. Ne pas redessiner un autre modèle de console
+(demande explicite : une R36S, pas une RG406V).
 
 **Retiré, ne pas réintroduire** : les animations de la console (`ConsoleHalo`, `ConsoleBasePlate`, `floatOffset`, minuteur de repeint à 30 im/s, réglage « Animations de la console ») — coût de 7-9 % d'un cœur au repos pour un agrément jamais utilisé. `ConsoleArt` est immobile, à opacité fixe (70 %).
 

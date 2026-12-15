@@ -130,6 +130,8 @@ from .reveal import reveal
 from .boot_sets_ui import BootSetsDialog, BootSetsRunner, action_argv
 from .journey_ui import ConsoleJourneyDialog
 from .screens import (
+    ASSISTED_MIN_HEIGHT,
+    ASSISTED_MIN_WIDTH,
     AboutDialog,
     AndroidScreen,
     AssistedLandingScreen,
@@ -157,10 +159,6 @@ from .screens import (
     SameCardUnverifiedDialog,
     UpdateDialog,
     WizardStepPanel,
-    _ASSISTED_CONTENT_SPACING,
-    _ASSISTED_GRID_TOTAL_HEIGHT,
-    _ASSISTED_GRID_TOTAL_WIDTH,
-    _ASSISTED_PANEL_WIDTH,
     _OPERATION_TITLE_KEYS,
     _format_size,
     build_console_stage,
@@ -283,34 +281,12 @@ _ASSISTED_AD_HOC_DONE_STRINGS = {
 }
 
 
-# Accueil assisté (§5, refonte menu de tuiles, correctif visuel) : la
-# fenêtre doit toujours pouvoir afficher les trois rangées de la grille
-# sans défiler (le `QScrollArea` de `AssistedLandingScreen` reste un
-# filet de sécurité, pas le chemin normal), y compris sur un écran réel
-# de 1366x768 -- barre de titre/tâches comprises, donc sans marge de
-# confort inutile. `_ASSISTED_GRID_TOTAL_*`/`_ASSISTED_CONTENT_SPACING`/
-# `_ASSISTED_PANEL_WIDTH` sont calculées une fois dans `screens.py`
-# (taille/nombre de tuiles, gouttière, largeur du panneau), jamais
-# dupliquées ici. Le supplément (96) correspond exactement à l'habillage
-# resserré au-dessus de la grille dans `AssistedLandingScreen.__init__`
-# (marges 10 haut/bas, en-tête, étiquette de section, gouttières) --
-# mesuré directement sur l'écran construit, pas une estimation à la
-# louche : un ancien supplément de 160 (jamais revérifié contre le
-# contenu réel) ouvrait la fenêtre plus haute que nécessaire, plus haute
-# même que l'écran de test 1366x768 une fois la barre de titre ajoutée --
-# cause du bug signalé (dernière rangée coupée).
-#
-# Deuxième correctif (arithmétique, pas de réglage de marges) : même
-# resserré, l'habillage ci-dessus plus trois rangées de tuiles à 200
-# (`Tile.SIZE`, screens.py) ne tenait structurellement pas sur un écran
-# réel 1366x728/768 -- 96 + 3*200 + 2*12 = 720, déjà supérieur à la zone
-# client observée (~720-728). `Tile.SIZE` réduit à 160 (624 -> 504 pour
-# `_ASSISTED_GRID_TOTAL_HEIGHT`, recalculé automatiquement ci-dessous) :
-# 96 + 504 = 600, marge confortable cette fois. Le supplément de 96
-# lui-même n'a pas changé -- lui n'a jamais été le problème, seule la
-# taille des tuiles l'était.
-_ASSISTED_MIN_WIDTH = _ASSISTED_GRID_TOTAL_WIDTH + _ASSISTED_CONTENT_SPACING + _ASSISTED_PANEL_WIDTH + 60
-_ASSISTED_MIN_HEIGHT = _ASSISTED_GRID_TOTAL_HEIGHT + 96
+# Accueil assisté « Atelier » : taille minimale décidée par l'écran lui-même
+# (`screens.ASSISTED_MIN_WIDTH`/`ASSISTED_MIN_HEIGHT`), jamais dupliquée ici.
+# Doit tenir dans un écran réel 1366x768, barre de titre et des tâches
+# comprises.
+_ASSISTED_MIN_WIDTH = ASSISTED_MIN_WIDTH
+_ASSISTED_MIN_HEIGHT = ASSISTED_MIN_HEIGHT
 # Taille d'ouverture au premier lancement (bornée à 90 % de l'écran, jamais
 # sous le minimum) : de quoi lire le journal sans agrandir à la main.
 _OPENING_WIDTH, _OPENING_HEIGHT = 1440, 900

@@ -196,6 +196,20 @@ est branchée), puis les trois situations en grandes cartes `ChoiceCard`
 (`_ASSISTED_CHOICES`), toujours cliquables. Taille minimale de fenêtre :
 `ASSISTED_MIN_WIDTH`/`ASSISTED_MIN_HEIGHT` (1120 x 640).
 
+**Mode expert « Atelier »** (`HomeScreen`, refonte du 2026-12-15) : barre
+latérale (`role="rail"`, `_EXPERT_SIDEBAR_WIDTH` = 248 px) avec le nom de
+l'app, une navigation par rubrique (`navItem` : « Ma carte », « Par
+sécurité », « Outils » font défiler `_rows_scroll` jusqu'au titre de la
+rubrique, `_scroll_to_section`), Consoles diverses / Console Android, puis
+en bas retour au mode assisté, langue, mises à jour, version. Zone
+centrale qui défile : titre, carte SD en vedette (`role="heroCard"`,
+`_SdCardArt`), les quatre étapes en grille 2 x 2 de cartes
+(`_build_row` construit désormais une carte verticale : repère, badge,
+titre, description), « Par sécurité » et « Outils » en grilles de 3.
+`MainView._apply_layout` : en mode expert l'accueil s'étire et la colonne
+console + journal est fixe (360 px) ; pendant un parcours assisté le
+panneau gauche revient à 480 px et la colonne droite prend le reste.
+
 **Console dessinée, plus de photo** : `screens.paint_r36s` peint une R36S
 de face (écran, croix, haut-parleur + FN, X/Y/A/B colorés, deux sticks,
 Select/Start) dans un repère 190 x 300 ; `render_r36s_pixmap` la rend en

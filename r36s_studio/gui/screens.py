@@ -98,6 +98,8 @@ from r36s_studio.identify.firmware_catalog import FIRMWARE_BY_ID, FIRMWARE_CATAL
 from r36s_studio.partitions.archives import parse_archive_timestamp
 
 from . import build_info, theme
+
+QWIDGETSIZE_MAX = (1 << 24) - 1  # constante Qt, absente des liaisons PySide6
 from .reveal import reveal_label
 from .strings import tr
 
@@ -157,6 +159,8 @@ _STEP_SPECS = [
     ("eject", "A", "home_step_eject_title", "home_step_eject_desc"),
 ]
 _CONSOLE_BUTTON_LETTERS = {"X", "Y", "A", "B"}
+# Barre latérale du mode expert (`HomeScreen`).
+_EXPERT_SIDEBAR_WIDTH = 248
 
 
 class Screen(QWidget):
@@ -1331,99 +1335,146 @@ class HomeScreen(Screen):
         self._busy = False
         self._has_device = True
 
-        # Titre à gauche, bouton « Mode assisté » en haut à droite (§5
-        # mode assisté) -- symétrique du bouton « Mode expert » de
-        # AssistedLandingScreen. Sans lui, basculer en mode expert était
-        # un aller simple : ui_mode étant persisté (config.py), rien ne
-        # permettait de revenir au mode assisté, même après redémarrage.
-        title_row = QHBoxLayout()
-        title = QLabel(tr("home_title"))
-        title.setProperty("role", "title")
-        # Retour à la ligne plutôt que coupé par les trois boutons de
-        # l'en-tête dans la colonne de ~480 px (constaté au rendu).
-        title.setWordWrap(True)
-        title_row.addWidget(title, 1)
-        title_row.addStretch()
-        self._consoles_diverses_button = QPushButton(tr("home_consoles_diverses_button"))
-        self._consoles_diverses_button.setProperty("role", "flat")
+        # Refonte totale du mode expert (2026-12-15) : trois zones.
+        # - une barre latérale (`role="rail"`) : le nom de l'app, une
+        #   navigation par rubrique (« Ma carte », « Par sécurité »,
+        #   « Outils » font défiler la zone centrale jusqu'à la rubrique),
+        #   les autres consoles, puis en bas le retour au mode assisté, la
+        #   langue, les mises à jour et le numéro de version ;
+        # - la zone centrale qui défile (`_rows_scroll`) : titre, la carte
+        #   SD en vedette (`_banner`), les quatre étapes en grille de cartes
+        #   2 x 2 repérées par X/Y/A/B, puis « Par sécurité » et « Outils »
+        #   en grilles de cartes plus compactes ;
+        # - la console et le journal restent dans la colonne droite de
+        #   `MainView`.
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
+        layout.addLayout(body)
+
+        sidebar = QFrame()
+        sidebar.setProperty("role", "rail")
+        sidebar.setFixedWidth(_EXPERT_SIDEBAR_WIDTH)
+        side = QVBoxLayout(sidebar)
+        side.setContentsMargins(18, 24, 14, 16)
+        side.setSpacing(2)
+        brand = QLabel(tr("app_title"))
+        brand.setProperty("role", "railBrand")
+        side.addWidget(brand)
+        mode_label = QLabel(tr("home_expert_kicker"))
+        mode_label.setProperty("role", "kicker")
+        side.addWidget(mode_label)
+        side.addSpacing(22)
+
+        self._nav_buttons: Dict[str, QPushButton] = {}
+
+        def nav_button(key: str, text: str) -> QPushButton:
+            button = QPushButton(text)
+            button.setProperty("role", "navItem")
+            button.setCursor(Qt.PointingHandCursor)
+            side.addWidget(button)
+            self._nav_buttons[key] = button
+            return button
+
+        for key, text_key in (("card", "home_nav_card"), ("safety", "home_backup_separator"), ("tools", "home_tools_separator")):
+            nav_button(key, tr(text_key)).clicked.connect(lambda _=False, k=key: self._scroll_to_section(k))
+        side.addSpacing(16)
+        others = QLabel(tr("home_nav_other_consoles"))
+        others.setProperty("role", "navSection")
+        side.addWidget(others)
+        self._consoles_diverses_button = nav_button("consoles_diverses", tr("home_consoles_diverses_button"))
         self._consoles_diverses_button.clicked.connect(self.consoles_diverses_requested.emit)
-        title_row.addWidget(self._consoles_diverses_button)
-        self._android_button = QPushButton(tr("home_android_button"))
-        self._android_button.setProperty("role", "flat")
+        self._android_button = nav_button("android", tr("home_android_button"))
         self._android_button.clicked.connect(self.android_requested.emit)
-        title_row.addWidget(self._android_button)
-        self._assisted_mode_button = QPushButton(tr("home_assisted_mode_button"))
-        self._assisted_mode_button.setProperty("role", "flat")
+        side.addStretch(1)
+        self._assisted_mode_button = QPushButton(tr("home_assisted_link"))
+        self._assisted_mode_button.setProperty("role", "railLink")
+        self._assisted_mode_button.setCursor(Qt.PointingHandCursor)
         self._assisted_mode_button.clicked.connect(self.assisted_mode_requested.emit)
-        title_row.addWidget(self._assisted_mode_button)
-        layout.addLayout(title_row)
-        # Sur sa propre ligne, alignée à droite : l'en-tête ci-dessus porte
-        # déjà trois boutons dans une colonne étroite, un quatrième ferait
-        # chevaucher les libellés plus longs d'une autre langue.
-        language_row = QHBoxLayout()
-        language_row.addStretch()
+        side.addWidget(self._assisted_mode_button, 0, Qt.AlignLeft)
+        side.addSpacing(8)
         self._language_selector = LanguageSelector()
         self._language_selector.language_selected.connect(self.language_selected.emit)
-        language_row.addWidget(self._language_selector)
-        layout.addLayout(language_row)
+        side.addWidget(self._language_selector, 0, Qt.AlignLeft)
         self.update_controls = UpdateControls()
-        layout.addWidget(self.update_controls, 0, Qt.AlignRight)
+        side.addWidget(self.update_controls, 0, Qt.AlignLeft)
+        self._version_label = QLabel(build_info.version_label())
+        self._version_label.setProperty("role", "secondary")
+        self._version_label.setWordWrap(True)
+        side.addWidget(self._version_label)
+        body.addWidget(sidebar)
 
-        # Bandeau de détection, toujours en haut -- cadre à bordure neutre et
-        # coins arrondis (theme.py, role="banner"), distinct des lignes
-        # d'étape (bordure neutre au repos) : icône à gauche, modèle et
-        # taille de la carte au centre, bouton Rafraîchir à droite, tous
-        # dans la même ligne (§5).
-        self._banner = QFrame()
-        self._banner.setProperty("role", "banner")
-        banner_layout = QHBoxLayout(self._banner)
-        banner_layout.setContentsMargins(14, 10, 14, 10)
-        banner_layout.setSpacing(12)
-
-        banner_layout.addWidget(_ConsoleIcon())
-
-        banner_texts = QVBoxLayout()
-        banner_texts.setSpacing(2)
-        self._banner_device_label = QLabel()
-        self._banner_device_label.setProperty("role", "rowTitle")
-        self._banner_state_label = QLabel()
-        self._banner_state_label.setProperty("role", "secondary")
-        banner_texts.addWidget(self._banner_device_label)
-        banner_texts.addWidget(self._banner_state_label)
-        banner_layout.addLayout(banner_texts, 1)
-
-        self._refresh_button = QPushButton(tr("home_refresh"))
-        self._refresh_button.clicked.connect(self.refresh_requested.emit)
-        banner_layout.addWidget(self._refresh_button, 0, Qt.AlignVCenter)
-
-        layout.addWidget(self._banner)
-
-        # Autorisation Accès complet au disque (§3) : seul macOS en a
-        # besoin -- ne pas afficher ce bouton ailleurs éviterait de dérouter
-        # les utilisateurs Windows/Linux avec une procédure qui ne les
-        # concerne pas. Absent du bandeau de détection (§5, dédié à la
-        # carte) : sa propre ligne, en dessous.
-        if platform.system() == "Darwin":
-            help_row = QHBoxLayout()
-            self._help_button = QPushButton(tr("home_help"))
-            self._help_button.clicked.connect(self.help_requested.emit)
-            help_row.addWidget(self._help_button)
-            help_row.addStretch()
-            layout.addLayout(help_row)
-
-        # Lignes dans une zone qui défile : avec la section « Outils »,
-        # la liste dépasse la hauteur minimale de la fenêtre (690, mesurée
-        # à 677 sans elle, `main_window.py`) -- jamais une ligne coupée ou
-        # chevauchée sur un écran 1366x768, seulement un défilement.
+        # --- Zone centrale -------------------------------------------
         rows_container = QWidget()
         rows_layout = QVBoxLayout(rows_container)
-        rows_layout.setContentsMargins(0, 0, 0, 0)
+        rows_layout.setContentsMargins(28, 24, 24, 24)
+        rows_layout.setSpacing(12)
         rows_scroll = QScrollArea()
         rows_scroll.setFrameShape(QFrame.NoFrame)
         rows_scroll.setWidgetResizable(True)
         rows_scroll.setWidget(rows_container)
-        layout.addWidget(rows_scroll, 1)
+        body.addWidget(rows_scroll, 1)
         self._rows_scroll = rows_scroll  # exposé pour les tests
+        self._sections: Dict[str, QWidget] = {}
+
+        title = QLabel(tr("home_title"))
+        title.setProperty("role", "title")
+        title.setWordWrap(True)
+        rows_layout.addWidget(title)
+        self._sections["card"] = title
+
+        # Carte SD en vedette : illustration, modèle et taille, état
+        # reconnu, bouton Rafraîchir.
+        self._banner = QFrame()
+        self._banner.setProperty("role", "heroCard")
+        banner_layout = QHBoxLayout(self._banner)
+        banner_layout.setContentsMargins(18, 16, 18, 16)
+        banner_layout.setSpacing(18)
+        self._banner_art = _SdCardArt()
+        self._banner_art.setFixedSize(84, 84)
+        banner_layout.addWidget(self._banner_art)
+        banner_texts = QVBoxLayout()
+        banner_texts.setSpacing(4)
+        self._banner_device_label = QLabel()
+        self._banner_device_label.setProperty("role", "heroTitle")
+        self._banner_device_label.setWordWrap(True)
+        self._banner_state_label = QLabel()
+        self._banner_state_label.setProperty("role", "secondary")
+        self._banner_state_label.setWordWrap(True)
+        banner_texts.addStretch(1)
+        banner_texts.addWidget(self._banner_device_label)
+        banner_texts.addWidget(self._banner_state_label)
+        banner_texts.addStretch(1)
+        banner_layout.addLayout(banner_texts, 1)
+        self._refresh_button = QPushButton(tr("home_refresh"))
+        self._refresh_button.setProperty("role", "ghost")
+        self._refresh_button.clicked.connect(self.refresh_requested.emit)
+        banner_layout.addWidget(self._refresh_button, 0, Qt.AlignVCenter)
+        rows_layout.addWidget(self._banner)
+
+        # Autorisation Accès complet au disque (§3) : macOS seulement.
+        if platform.system() == "Darwin":
+            self._help_button = QPushButton(tr("home_help"))
+            self._help_button.clicked.connect(self.help_requested.emit)
+            rows_layout.addWidget(self._help_button, 0, Qt.AlignLeft)
+
+        def section(key: Optional[str], text: str) -> None:
+            label = QLabel(text)
+            label.setProperty("role", "sectionTitle")
+            rows_layout.addSpacing(10)
+            rows_layout.addWidget(label)
+            if key is not None:
+                self._sections[key] = label
+
+        def grid(columns: int) -> QGridLayout:
+            g = QGridLayout()
+            g.setSpacing(12)
+            for column in range(columns):
+                g.setColumnStretch(column, 1)
+            rows_layout.addLayout(g)
+            return g
 
         step_signals = {
             "extract_easyroms": self.extract_easyroms_selected,
@@ -1433,93 +1484,71 @@ class HomeScreen(Screen):
         }
         self._tiles: Dict[str, ClickableFrame] = {}
         self._badges: Dict[str, QLabel] = {}
-        for key, letter, title_key, desc_key in _STEP_SPECS:
+        section(None, tr("home_steps_section"))
+        steps_grid = grid(2)
+        for index, (key, letter, title_key, desc_key) in enumerate(_STEP_SPECS):
             row, badge = self._build_row(letter, tr(title_key), tr(desc_key), step_signals[key])
             self._tiles[key] = row
             self._badges[key] = badge
-            rows_layout.addWidget(row)
+            steps_grid.addWidget(row, index // 2, index % 2)
 
-        separator = QLabel(tr("home_backup_separator"))
-        separator.setProperty("role", "secondary")
-        rows_layout.addWidget(separator)
+        section("safety", tr("home_backup_separator"))
+        safety_grid = grid(3)
         self._backup_row, backup_badge = self._build_row(
             "◆", tr("home_tile_backup"), tr("home_tile_backup_desc"), self.backup_selected
         )
-        backup_badge.setVisible(False)  # jamais de badge de statut pour la sauvegarde (§5)
-        rows_layout.addWidget(self._backup_row)
         self._backup_system_row, backup_system_badge = self._build_row(
-            "◆",
-            tr("home_tile_backup_system"),
-            tr("home_tile_backup_system_desc"),
-            self.backup_system_selected,
+            "◆", tr("home_tile_backup_system"), tr("home_tile_backup_system_desc"), self.backup_system_selected
         )
-        backup_system_badge.setVisible(False)  # jamais de badge de statut pour la sauvegarde (§5)
-        rows_layout.addWidget(self._backup_system_row)
-        # Remise à zéro (§4.3 bis) : sous « Par sécurité » comme les deux
-        # sauvegardes ci-dessus, jamais dans le parcours assisté -- une
-        # opération destructrice qui n'en fait pas partie (§5).
+        # Remise à zéro (§4.3 bis) : sous « Par sécurité », jamais dans le
+        # parcours assisté -- une opération destructrice qui n'en fait pas
+        # partie (§5).
         self._reset_card_row, reset_card_badge = self._build_row(
-            "◆",
-            tr("home_tile_reset_card"),
-            tr("home_tile_reset_card_desc"),
-            self.reset_card_selected,
+            "◆", tr("home_tile_reset_card"), tr("home_tile_reset_card_desc"), self.reset_card_selected
         )
-        reset_card_badge.setVisible(False)  # jamais de badge de statut pour cette ligne (§5)
-        rows_layout.addWidget(self._reset_card_row)
+        for column, (row, badge) in enumerate(
+            ((self._backup_row, backup_badge), (self._backup_system_row, backup_system_badge), (self._reset_card_row, reset_card_badge))
+        ):
+            badge.setVisible(False)  # jamais de badge de statut pour ces lignes (§5)
+            safety_grid.addWidget(row, 0, column)
 
-        tools_separator = QLabel(tr("home_tools_separator"))
-        tools_separator.setProperty("role", "secondary")
-        rows_layout.addWidget(tools_separator)
+        section("tools", tr("home_tools_separator"))
+        tools_grid = grid(3)
         self._find_duplicates_row, duplicates_badge = self._build_row(
             "◆", tr("home_tile_find_duplicates"), tr("home_tile_find_duplicates_desc"), self.find_duplicates_requested
         )
-        duplicates_badge.setVisible(False)
-        rows_layout.addWidget(self._find_duplicates_row)
         self._sort_games_row, sort_badge = self._build_row(
             "◆", tr("home_tile_sort_games"), tr("home_tile_sort_games_desc"), self.sort_games_requested
         )
-        sort_badge.setVisible(False)
-        rows_layout.addWidget(self._sort_games_row)
         self._filter_games_row, filter_badge = self._build_row(
             "◆", tr("home_tile_filter_games"), tr("home_tile_filter_games_desc"), self.filter_games_requested
         )
-        filter_badge.setVisible(False)
-        rows_layout.addWidget(self._filter_games_row)
         self._convert_games_row, convert_badge = self._build_row(
             "◆", tr("home_tile_convert_games"), tr("home_tile_convert_games_desc"), self.convert_games_requested
         )
-        convert_badge.setVisible(False)
-        rows_layout.addWidget(self._convert_games_row)
         self._rom_store_row, rom_store_badge = self._build_row(
             "◆", tr("home_tile_rom_store"), tr("home_tile_rom_store_desc"), self.rom_store_requested
         )
-        rom_store_badge.setVisible(False)
-        rows_layout.addWidget(self._rom_store_row)
-
-        # Tuile personnelle « Web » -- construite inconditionnellement
-        # (même principe que `HelpDialog`, dont le bouton déclencheur n'est
-        # lui non plus affiché que sur macOS) mais cachée par défaut ;
-        # `MainWindow` décide seule de l'afficher, une fois, via
-        # `set_web_tile_visible`, selon `config.personal_web_url()` --
-        # cet écran ne lit lui-même ni variable d'environnement ni config.
+        # Tuile personnelle « Web » -- construite inconditionnellement mais
+        # cachée ; `MainWindow` décide seule de l'afficher
+        # (`set_web_tile_visible`, selon `config.personal_web_url()`).
         self._web_row, web_badge = self._build_row(
             "◆", tr("home_tile_web"), tr("home_tile_web_desc"), self.web_requested
         )
-        web_badge.setVisible(False)  # jamais de badge de statut pour cette ligne (§5)
         self._web_row.setVisible(False)
-        rows_layout.addWidget(self._web_row)
+        tool_rows = (
+            (self._find_duplicates_row, duplicates_badge),
+            (self._sort_games_row, sort_badge),
+            (self._filter_games_row, filter_badge),
+            (self._convert_games_row, convert_badge),
+            (self._rom_store_row, rom_store_badge),
+            (self._web_row, web_badge),
+        )
+        for index, (row, badge) in enumerate(tool_rows):
+            badge.setVisible(False)
+            tools_grid.addWidget(row, index // 3, index % 3)
 
         rows_layout.addStretch()
-
-        # Numéro de version + horodatage de construction (§5, à la demande
-        # explicite d'un utilisateur ayant perdu le fil entre plusieurs
-        # reconstructions locales) : sans repère visible, impossible de
-        # savoir si l'app en cours d'exécution contient les derniers
-        # correctifs -- vrai en développement, vrai aussi pour un
-        # utilisateur qui signale un bug plus tard.
-        self._version_label = QLabel(build_info.version_label())
-        self._version_label.setProperty("role", "secondary")
-        layout.addWidget(self._version_label)
 
         self.set_status({})
 
@@ -1570,45 +1599,53 @@ class HomeScreen(Screen):
         self._reset_card_row.setEnabled(enabled)
 
     def _build_row(self, letter: str, title: str, desc: str, signal: Signal) -> Tuple[ClickableFrame, QLabel]:
-        """Une ligne d'étape : icône (repère) à gauche, titre + description
-        au centre, badge de statut à droite (§5). Retourne le cadre
-        cliquable et le badge -- le seul élément que `set_status` doit
-        ensuite pouvoir modifier."""
+        """Une carte d'action (refonte du mode expert) : repère rond en
+        haut à gauche (lettre X/Y/A/B colorée pour les étapes, losange pour
+        le reste), badge de statut en haut à droite, titre et description
+        en dessous, retour à la ligne partout. Retourne le cadre cliquable
+        et le badge -- le seul élément que `set_status` modifie ensuite."""
         row = ClickableFrame()
         row.clicked.connect(signal.emit)
-        row_layout = QHBoxLayout(row)
-        row_layout.setContentsMargins(12, 10, 12, 10)
-        row_layout.setSpacing(12)
+        row.setMinimumWidth(140)
+        row_layout = QVBoxLayout(row)
+        row_layout.setContentsMargins(16, 14, 16, 16)
+        row_layout.setSpacing(8)
 
+        top = QHBoxLayout()
+        top.setSpacing(8)
         icon = QLabel(letter)
         icon.setProperty("role", "stepIcon")
         if letter in _CONSOLE_BUTTON_LETTERS:
             icon.setProperty("consoleButton", letter.lower())
         icon.setFixedSize(32, 32)
         icon.setAlignment(Qt.AlignCenter)
-        row_layout.addWidget(icon)
+        top.addWidget(icon)
+        top.addStretch(1)
+        badge = QLabel("")
+        badge.setProperty("role", "badge")
+        badge.setVisible(False)
+        top.addWidget(badge, 0, Qt.AlignVCenter)
+        row_layout.addLayout(top)
 
-        texts = QVBoxLayout()
-        texts.setSpacing(2)
         title_label = QLabel(title)
         title_label.setProperty("role", "rowTitle")
-        # Retour à la ligne aussi sur le titre, pas seulement la
-        # description : même garantie qu'aucun libellé n'est jamais coupé
-        # que les tuiles de l'accueil assisté (`Tile`).
         title_label.setWordWrap(True)
         desc_label = QLabel(desc)
         desc_label.setProperty("role", "rowDesc")
         desc_label.setWordWrap(True)
-        texts.addWidget(title_label)
-        texts.addWidget(desc_label)
-        row_layout.addLayout(texts, 1)
-
-        badge = QLabel("")
-        badge.setProperty("role", "badge")
-        badge.setVisible(False)
-        row_layout.addWidget(badge, 0, Qt.AlignVCenter)
+        row_layout.addWidget(title_label)
+        row_layout.addWidget(desc_label)
+        row_layout.addStretch(1)
 
         return row, badge
+
+    def _scroll_to_section(self, key: str) -> None:
+        """Barre latérale : fait défiler la zone centrale jusqu'au titre de
+        la rubrique (« Ma carte », « Par sécurité », « Outils »)."""
+        target = self._sections.get(key)
+        if target is None:
+            return
+        self._rows_scroll.verticalScrollBar().setValue(max(0, target.y() - 12))
 
     def set_status(
         self,
@@ -2927,17 +2964,20 @@ class HelpDialog(Dialog):
 
 class MainView(Screen):
     """Vue principale, permanente (§5, refonte navigation) : deux colonnes
-    -- une colonne gauche, largeur fixe autour de 480 px (`HomeScreen` en
-    mode expert, ou `WizardStepPanel` en mode assisté -- un petit
-    `QStackedWidget` interne bascule entre les deux, §5 mode assisté) et
-    une colonne droite avec l'image de la console en haut et le journal
-    de bord en bas, sur fond uni (le motif « circuit imprimé » a disparu
-    avec l'habillage « Cartouche »). Construite une fois par `MainWindow` (`setCentralWidget`) ;
+    -- à gauche `HomeScreen` (mode expert, extensible) ou `WizardStepPanel`
+    (parcours assisté, 480 px) -- un petit `QStackedWidget` interne bascule
+    entre les deux -- et à droite la console dessinée en haut et le
+    journal de bord en bas (largeur fixe en mode expert, le reste de la
+    fenêtre pendant un parcours assisté, `_apply_layout`). Construite une fois par `MainWindow` (`setCentralWidget`) ;
     la structure ne change plus jamais ensuite -- les choix ponctuels
     (carte, fichier, confirmation, aide) s'ouvrent en fenêtres modales
     par-dessus, jamais en remplacement de cette vue."""
 
-    _LEFT_COLUMN_WIDTH = 480
+    _LEFT_COLUMN_WIDTH = 480  # panneau du parcours assisté (`WizardStepPanel`)
+    # Mode expert (refonte du 2026-12-15) : `HomeScreen` prend toute la
+    # largeur disponible (barre latérale + cartes), la colonne console +
+    # journal garde une largeur fixe à droite.
+    _RIGHT_COLUMN_WIDTH_EXPERT = 360
 
     def __init__(
         self,
@@ -2954,35 +2994,51 @@ class MainView(Screen):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        # `setFixedWidth` sur chaque widget individuellement (pas sur le
-        # `QStackedWidget` qui les contient) : un test peut ainsi vérifier
-        # la largeur d'un widget donné indépendamment de son conteneur.
         self._left_stack = QStackedWidget()
         self._home = home
         self._wizard_panel = wizard_panel
-        home.setFixedWidth(self._LEFT_COLUMN_WIDTH)
         self._left_stack.addWidget(home)
         if wizard_panel is not None:
             wizard_panel.setFixedWidth(self._LEFT_COLUMN_WIDTH)
             self._left_stack.addWidget(wizard_panel)
-        root.addWidget(self._left_stack)
+        root.addWidget(self._left_stack, 1)
 
-        right_column = QVBoxLayout()
+        self._right = QWidget()
+        right_column = QVBoxLayout(self._right)
         right_column.setContentsMargins(12, 12, 12, 12)
         right_column.setSpacing(12)
         if console_stage is not None:
-            right_column.addWidget(console_stage, 3)
-        right_column.addWidget(log_panel, 2)
-        root.addLayout(right_column, 1)
+            right_column.addWidget(console_stage, 2)
+        right_column.addWidget(log_panel, 3)
+        root.addWidget(self._right, 0)
+        self._apply_layout(expert=True)
+
+    def _apply_layout(self, expert: bool) -> None:
+        """Mode expert : accueil extensible, colonne droite fixe. Parcours
+        assisté : panneau gauche à 480 px, la console et le journal
+        prennent le reste."""
+        if expert:
+            self._left_stack.setMaximumWidth(QWIDGETSIZE_MAX)
+            self._right.setFixedWidth(self._RIGHT_COLUMN_WIDTH_EXPERT)
+            self.layout().setStretch(0, 1)
+            self.layout().setStretch(1, 0)
+        else:
+            self._left_stack.setMaximumWidth(self._LEFT_COLUMN_WIDTH)
+            self._right.setMinimumWidth(0)
+            self._right.setMaximumWidth(QWIDGETSIZE_MAX)
+            self.layout().setStretch(0, 0)
+            self.layout().setStretch(1, 1)
 
     def show_home(self) -> None:
         self._left_stack.setCurrentWidget(self._home)
+        self._apply_layout(expert=True)
 
     def show_wizard_panel(self) -> None:
         """Pas d'effet si aucun `wizard_panel` n'a été fourni (mode expert
         seul) -- reste sur `home`."""
         if self._wizard_panel is not None:
             self._left_stack.setCurrentWidget(self._wizard_panel)
+            self._apply_layout(expert=False)
 
 
 class FullDiskAccessScreen(Screen):

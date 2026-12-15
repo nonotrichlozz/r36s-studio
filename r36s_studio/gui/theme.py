@@ -236,7 +236,7 @@ QFrame[role="banner"] {{
 QFrame[role="row"] {{
     background-color: {SURFACE};
     border: 1px solid {BORDER};
-    border-radius: 14px;
+    border-radius: 16px;
 }}
 QFrame[role="row"]:hover {{
     border-color: {BORDER_ACTIVE};
@@ -629,5 +629,46 @@ QLabel[role="choiceDesc"] {{
 QFrame[role="choiceCardPrimary"] QLabel[role="choiceTitle"],
 QFrame[role="choiceCardPrimary"] QLabel[role="choiceDesc"] {{
     color: {ON_ACCENT};
+}}
+
+/* --- Mode expert « Atelier » (screens.HomeScreen) --------------------- */
+QPushButton[role="navItem"] {{
+    background: transparent;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 12px;
+    text-align: left;
+    font-weight: 600;
+    color: {TEXT_PRIMARY};
+}}
+QPushButton[role="navItem"]:hover {{
+    background-color: {SURFACE};
+    color: {ACCENT_SOFT};
+}}
+QPushButton[role="navItem"]:disabled {{
+    color: {TEXT_SECONDARY};
+}}
+QLabel[role="navSection"] {{
+    font-size: 11px;
+    font-weight: 600;
+    color: {TEXT_SECONDARY};
+    padding: 4px 12px;
+}}
+QFrame[role="heroCard"] {{
+    background-color: {SURFACE};
+    border: 1px solid {BORDER};
+    border-radius: 20px;
+}}
+QLabel[role="heroTitle"] {{
+    font-family: {DISPLAY_FONT_FAMILY};
+    font-size: 22px;
+    font-weight: 700;
+    color: {TEXT_PRIMARY};
+}}
+QLabel[role="sectionTitle"] {{
+    font-family: {DISPLAY_FONT_FAMILY};
+    font-size: 17px;
+    font-weight: 700;
+    color: {TEXT_PRIMARY};
 }}
 """

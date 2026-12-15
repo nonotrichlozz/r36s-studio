@@ -746,14 +746,35 @@ def test_console_stage_stop_activity_clears_the_terminal(qapp):
 # --- MainView : assemblage des deux colonnes (§5, refonte navigation) ------
 
 
-def test_main_view_gives_home_a_fixed_width(qapp):
+def test_main_view_lets_expert_home_grow_and_keeps_the_right_column_fixed(qapp):
+    """Refonte du mode expert : l'accueil (barre latérale + cartes) prend
+    la largeur disponible, la colonne console + journal reste fixe."""
     home = HomeScreen()
-    log_panel = LogPanel()
+    view = MainView(home, build_console_stage(), LogPanel())
+    for width in (1120, 1600):
+        view.resize(width, 720)
+        view.show()
+        qapp.processEvents()
+        assert view._right.width() == view._RIGHT_COLUMN_WIDTH_EXPERT
+        assert home.width() >= width - view._RIGHT_COLUMN_WIDTH_EXPERT - 1
 
-    view = MainView(home, None, log_panel)
 
-    assert home.minimumWidth() == view._LEFT_COLUMN_WIDTH
-    assert home.maximumWidth() == view._LEFT_COLUMN_WIDTH
+def test_main_view_wizard_panel_keeps_its_480_px_column(qapp):
+    from r36s_studio.gui.screens import WizardStepPanel
+
+    panel = WizardStepPanel()
+    view = MainView(HomeScreen(), build_console_stage(), LogPanel(), wizard_panel=panel)
+    view.resize(1400, 720)
+    view.show()
+    view.show_wizard_panel()
+    qapp.processEvents()
+
+    assert panel.width() == view._LEFT_COLUMN_WIDTH
+    assert view._left_stack.width() == view._LEFT_COLUMN_WIDTH
+
+    view.show_home()
+    qapp.processEvents()
+    assert view._right.width() == view._RIGHT_COLUMN_WIDTH_EXPERT
 
 
 def test_main_view_works_without_console_stage(qapp):

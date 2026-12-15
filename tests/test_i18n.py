@@ -349,21 +349,22 @@ def test_header_buttons_never_overlap_and_show_their_whole_text(qapp, language):
         with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
             home = HomeScreen()
             assisted = AssistedLandingScreen()
-        home.setFixedWidth(480)  # colonne gauche réelle (MainView._LEFT_COLUMN_WIDTH)
+        home.resize(760, 690)  # largeur de l'accueil expert à la taille minimale de la fenêtre
         assisted.resize(1120, 690)
         for screen in (home, assisted):
             screen.show()
             qapp.processEvents()
             # Mode expert : la rangée d'en-tête ; accueil assisté « Atelier » :
             # le bas de la colonne parcours (lien Mode expert, langue).
-            if screen is home:
-                in_header = lambda w: w.mapTo(screen, w.rect().topLeft()).y() < 120  # noqa: E731
-            else:
-                in_header = lambda w: w.mapTo(screen, w.rect().topLeft()).x() < 280  # noqa: E731
+            # Les deux accueils « Atelier » rangent leurs boutons de navigation
+            # dans une colonne latérale (mode expert : 248 px, assisté : 280).
+            rail_width = 248 if screen is home else 280
             header = [
                 widget
                 for widget in screen.findChildren(QPushButton) + screen.findChildren(LanguageSelector)
-                if widget.isVisible() and widget.property("role") in ("flat", "railLink", None) and in_header(widget)
+                if widget.isVisible()
+                and widget.property("role") in ("flat", "railLink", "navItem", None)
+                and widget.mapTo(screen, widget.rect().topLeft()).x() < rail_width
             ]
             assert header, "aucun widget d'en-tête trouvé"
             for widget in header:

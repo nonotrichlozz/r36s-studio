@@ -133,6 +133,16 @@ concernent : « R36S-V12 2023-08-18 Panel 4 » corrigé dans le sélecteur
 repatchés en 60 Hz. Croisé avec `identify/hardware_table.py` : Panel 4 y
 était déjà (R36S), 2537 et HL-R50S-V30 ajoutés en famille R36S (dArkOSen
 ne vise que les consoles d'origine).
+**Wiki de dArkOSen, « Compatibility List » (relevée le 2026-12-15)** :
+54 modèles du sélecteur (33 « R36S / RK3326 » dont les HL-R45H/R46H/R50H,
+13 « Clone » G80C/G80CA/Variant, 8 « Soy Sauce » Y3506), tous recopiés
+dans `identify/hardware_table.py` avec la famille de leur section. Le
+README annonce désormais aussi la compatibilité avec « beaucoup de clones,
+dont G80CA et Soy Sauce » ; **pas encore pris en compte** :
+`is_clone_safe` et `recommended_releases_url` excluent toujours dArkOSen
+pour les clones. Le suffixe à 4 chiffres (2533, 2548…) est le lot imprimé
+sous la référence de la carte mère ; un lot absent du sélecteur (ex.
+`Y3506_V04_20250529` lot 2528, Reddit) n'a pas d'entrée exacte.
 
 Les deux dépôts ne se prêtent pas au même traitement, ce qui explique la
 dissymétrie entre les deux options :

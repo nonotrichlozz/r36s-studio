@@ -308,8 +308,10 @@ sauvegarder, éjecter, aide) ; tout reste accessible en mode expert,
   **en saisie libre** (pas de liste fermée : la base s'enrichira avec les
   consoles des clients). Un seul cas documenté : `G80CA-MB V1.2-20250422` =
   clone. **Table de dArkOSRE** (`identify/hardware_table.py`, 2026-10-14,
-  crédit southoz/dArkOSRE-R36) : 28 chaînes `Hardware:` de /proc/cpuinfo ->
-  r36s/clone/soysauce. Ces chaînes sont la propriété `model` racine du
+  crédit southoz/dArkOSRE-R36) : chaînes `Hardware:` de /proc/cpuinfo ->
+  r36s/clone/soysauce ; 54 depuis le 2026-12-15, soit exactement la
+  « Compatibility List » du wiki de dArkOSen (33 R36S/HL, 13 clones, 8
+  soysauce). Ces chaînes sont la propriété `model` racine du
   `.dtb` (noyau Rockchip 4.4) : `identify` la lit sur les `.dtb` de la
   racine du BOOT (`hardware_model`, ignorée si `dtb/r36_devices.ini` existe :
   le `.dtb` y est un choix, pas la console), et la référence tapée passe par

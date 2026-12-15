@@ -415,11 +415,11 @@ STRINGS_EN = {
     "journey_console_unknown": "I don't know",
     "journey_system_title": "The system to put on the card",
     "journey_system_origin": "It's an original console: the recommended system is dArkOSen. Open the download page, take the latest version and its two files .7z.001 and .7z.002 (in the same folder), then come back here and choose the .7z.001: R36S Studio opens the archive by itself. After installing, if the screen stays black, open “Choose the console's screen”.",
-    "journey_system_clone": "It's a “clone” console: the recommended system is ArkOS-K36. It hasn't been updated since March 2026, but it's still the only one made for clones. Open the download page and take the “K36 and Similar Clones” version (.img.xz file, on Google Drive, Mediafire or MEGA), then come back here and choose the file.",
-    "journey_system_ambiguous": "This reference exists on both original consoles and clones: it isn't enough to tell them apart. Try dArkOSen first: it got an R36S with this reference to start again. Take the latest version and its two files .7z.001 and .7z.002, extract them with 7-Zip to get the .img file, then come back here and choose it. If the console doesn't start, it's probably a clone: take ArkOS-K36 instead (button below).",
-    "journey_system_unknown": "Without knowing which console it is, the safest choice is ArkOS-K36: it includes several spare screens and has a good chance of starting on most consoles. It hasn't been updated since March 2026. Open the download page and take the “K36 and Similar Clones” version (.img.xz file), then come back here and choose the file.",
+    "journey_system_clone": "It's a “clone” console: the recommended system is dArkOSen, which also works on many clones. Open the download page, take the latest version and its two files .7z.001 and .7z.002 (in the same folder), then come back here and choose the .7z.001: R36S Studio opens the archive by itself. After installing, choose your console in “Choose the console's screen”. If it still doesn't start, try ArkOS-K36 (button below).",
+    "journey_system_ambiguous": "This reference exists on both original consoles and clones: it isn't enough to tell them apart. That's fine: the recommended system, dArkOSen, works on both. Open the download page, take the latest version and its two files .7z.001 and .7z.002 (in the same folder), then come back here and choose the .7z.001: R36S Studio opens the archive by itself. If the console doesn't start, try ArkOS-K36 (button below).",
+    "journey_system_unknown": "Without knowing which console it is, the recommended system is dArkOSen: it works on original R36S consoles and on many clones. Open the download page, take the latest version and its two files .7z.001 and .7z.002 (in the same folder), then come back here and choose the .7z.001: R36S Studio opens the archive by itself. If the console doesn't start, try ArkOS-K36 (button below).",
     "journey_system_open_page": "Open the download page",
-    "journey_system_open_clone_page": "My console is a clone: ArkOS-K36 page",
+    "journey_system_open_clone_page": "If it doesn't start: ArkOS-K36 page",
     "journey_system_choose_file": "I downloaded the file: choose it",
     "journey_file_filter": "Console system files",
     "journey_flash_done_title": "The card is ready",
@@ -441,9 +441,9 @@ STRINGS_EN = {
     ),
     "file_firmware_darkosen_title": "dArkOSen",
     "file_firmware_darkosen_desc": (
-        "Recommended for an original R36S. An enhanced version of dArkOS, updated about every two "
-        "weeks. Only for genuine R36 consoles "
-        "(R36S, R36S Plus, R36H, R36H ProMax): it does not work on any clone console. “Download "
+        "Recommended. An enhanced version of dArkOS, updated about every two weeks. Made for "
+        "genuine R36 consoles (R36S, R36S Plus, R36H, R36H ProMax, R45H, R46H, R50H) and for many "
+        "clones, including G80CA and “Soy Sauce” models. “Download "
         "the latest version” gets its two files, .7z.001 and .7z.002, and extracts the .img file by "
         "itself (about 10 GB of free space needed). After installing, choose your console's model "
         "(tool provided on the card)."

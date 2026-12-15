@@ -99,8 +99,8 @@ promesse non vérifiée.
 
 **dArkOSen** (`djparentx/dArkOSen-R36S`, ajouté le 2026-09-29) : entrée
 distincte de dArkOS (`southoz/dArkOSRE-R36`), « maintenu » (MIT, release
-environ toutes les deux semaines). Consoles d'origine seulement (README :
-incompatible avec tout clone), donc jamais `is_clone_safe`. L'image est
+environ toutes les deux semaines). Consoles d'origine seulement jusqu'à
+fin 2026 ; clones acceptés depuis (voir plus bas, 2026-12-15). L'image est
 attachée à la release, mais en 7-Zip découpé (`.7z.001` + `.7z.002`,
 ~2,9 Go pour un `.img` de ~8,2 Gio). GitHub donne un SHA-256 par partie,
 l'auteur ne publie aucun fichier de sommes. **Lien manuel, volontairement** :
@@ -138,9 +138,12 @@ ne vise que les consoles d'origine).
 13 « Clone » G80C/G80CA/Variant, 8 « Soy Sauce » Y3506), tous recopiés
 dans `identify/hardware_table.py` avec la famille de leur section. Le
 README annonce désormais aussi la compatibilité avec « beaucoup de clones,
-dont G80CA et Soy Sauce » ; **pas encore pris en compte** :
-`is_clone_safe` et `recommended_releases_url` excluent toujours dArkOSen
-pour les clones. Le suffixe à 4 chiffres (2533, 2548…) est le lot imprimé
+dont G80CA et Soy Sauce ». **Pris en compte le 2026-12-15** (décision
+d'Arétro, qui préfère dArkOSen après l'avoir essayé sur ses consoles) :
+entrée `darkosen` `is_clone_safe`, plus `r36s_only` (plus de lecture de la
+carte ni d'avertissement « clone » avant la Confirmation), et parcours
+assisté qui conseille dArkOSen pour tous les profils, ArkOS-K36 en second
+bouton sauf console d'origine reconnue. Le suffixe à 4 chiffres (2533, 2548…) est le lot imprimé
 sous la référence de la carte mère ; un lot absent du sélecteur (ex.
 `Y3506_V04_20250529` lot 2528, Reddit) n'a pas d'entrée exacte.
 

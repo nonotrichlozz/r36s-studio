@@ -20,7 +20,11 @@ def test_profiles_and_recommendation():
     assert cp.profile_from_reference("g80ca-mb v1.2-20250422") == cp.CLONE
     assert cp.profile_from_reference("R36S-V21 2023") == cp.UNKNOWN  # saisie libre, jamais refusée
     assert cp.recommended_releases_url(cp.ORIGIN) == DARKOSEN_R36S_RELEASES_URL
-    assert cp.recommended_releases_url(cp.UNKNOWN) == ARKOS_K36_RELEASES_URL  # « je ne sais pas » -> image clone
+    # 2026-12-15 : dArkOSen pour tous, K36 en second sauf console d'origine.
+    for profile in (cp.UNKNOWN, cp.CLONE, cp.AMBIGUOUS):
+        assert cp.recommended_releases_url(profile) == DARKOSEN_R36S_RELEASES_URL
+        assert cp.clone_fallback_url(profile) == ARKOS_K36_RELEASES_URL
+    assert cp.clone_fallback_url(cp.ORIGIN) is None
 
 
 def test_dialog_reference_then_file(qapp):
@@ -32,7 +36,7 @@ def test_dialog_reference_then_file(qapp):
     dialog.reference_edit.setText("G80CA-MB V1.2-20250422")
     dialog.reference_button.click()
     assert dialog._pages.currentWidget() is dialog._system_page
-    assert dialog.recommended_url() == ARKOS_K36_RELEASES_URL
+    assert dialog.recommended_url() == DARKOSEN_R36S_RELEASES_URL
 
     chosen = []
     dialog.image_chosen.connect(lambda *args: chosen.append(args))
@@ -122,7 +126,7 @@ def test_ambiguous_reference_offers_darkosen_then_k36(qapp):
     dialog.clone_page_button.click()
     assert opened == [ARKOS_K36_RELEASES_URL]
 
-    dialog._show_system_page(cp.CLONE)
+    dialog._show_system_page(cp.ORIGIN)
     assert not dialog.clone_page_button.isVisible()
-    assert dialog.recommended_url() == ARKOS_K36_RELEASES_URL
+    assert dialog.recommended_url() == DARKOSEN_R36S_RELEASES_URL
     dialog.close()

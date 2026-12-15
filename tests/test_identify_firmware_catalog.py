@@ -10,7 +10,7 @@ def test_one_entry_per_id_no_duplicates():
 
 def test_clone_safe_entries():
     clone_safe = [entry for entry in FIRMWARE_CATALOG if entry.is_clone_safe]
-    assert [entry.id for entry in clone_safe] == ["archr_clone", "emuelec"]
+    assert [entry.id for entry in clone_safe] == ["darkosen", "archr_clone", "emuelec"]
 
 
 def test_automatic_download_entries():
@@ -36,18 +36,18 @@ def test_knulli_is_experimental_non_commercial_and_r36s_only():
     assert "Choisir l'écran de la console" in tr(entry.first_boot_note_key)
 
 
-def test_darkosen_is_a_separate_maintained_entry_never_offered_for_clones():
+def test_darkosen_is_a_separate_maintained_entry_also_for_clones():
     """dArkOSen (djparentx) n'est pas dArkOS (southoz) : entrée distincte,
-    lien vers son propre dépôt, jamais sûre pour un clone (son README les
-    exclut tous)."""
+    lien vers son propre dépôt. Clones G80CA et Soy Sauce annoncés par son
+    README depuis fin 2026 (vérifié le 2026-12-15)."""
     entry = FIRMWARE_BY_ID["darkosen"]
     assert entry.status == "maintained"
-    assert entry.is_clone_safe is False
+    assert entry.is_clone_safe is True
     assert entry.is_android is False
     # Téléchargement automatique depuis le 2026-12-08 : archive 7-Zip en
-    # morceaux, décompressée par l'app ; vraie R36S seulement.
+    # morceaux, décompressée par l'app ; plus d'avertissement « clone ».
     assert entry.releases_url is None
-    assert entry.r36s_only is True
+    assert entry.r36s_only is False
     download = entry.auto_download
     assert download.depot == "djparentx/dArkOSen-R36S"
     assert download.archive_morceaux is True

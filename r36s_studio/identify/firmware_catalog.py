@@ -179,9 +179,11 @@ FIRMWARE_CATALOG: Tuple[FirmwareEntry, ...] = (
     # a fait redémarrer une R36S d'origine qu'aucun autre système ne
     # lançait, avec l'écran d'origine reposé (`partitions/screen_backup.py`).
     # « maintenu » (vérifié le 2026-09-29, voir `identify/
-    # releases.py::DARKOSEN_R36S_RELEASES_URL`). Jamais `is_clone_safe` :
-    # son README l'exclut explicitement de tout clone -- d'où `r36s_only`
-    # (même contrôle de la carte que KNULLI avant la Confirmation).
+    # releases.py::DARKOSEN_R36S_RELEASES_URL`). `is_clone_safe` depuis le
+    # 2026-12-15 : son README annonce désormais « beaucoup de clones, dont
+    # G80CA et Soy Sauce », et son sélecteur de modèle en a 21 (wiki
+    # « Compatibility List ») -- donc plus `r36s_only` (avant : README qui
+    # excluait tout clone, avertissement avant la Confirmation).
     # Téléchargement automatique depuis le 2026-12-08 (archive 7-Zip en
     # morceaux, décompressée par l'app : `DARKOSEN_R36S_DOWNLOAD`).
     FirmwareEntry(
@@ -191,7 +193,7 @@ FIRMWARE_CATALOG: Tuple[FirmwareEntry, ...] = (
         status="maintained",
         releases_url=None,
         auto_download=DARKOSEN_R36S_DOWNLOAD,
-        r36s_only=True,
+        is_clone_safe=True,
     ),
     FirmwareEntry(
         "arkos",

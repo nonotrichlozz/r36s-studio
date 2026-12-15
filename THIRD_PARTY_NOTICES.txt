@@ -24,7 +24,7 @@ copiés sans modification depuis leur source officielle.
 | psutil (requis par py7zr) | BSD 3-Clause | https://github.com/giampaolo/psutil |
 | pycryptodomex (requis par py7zr, archives .7z protégées) | BSD 2-Clause et domaine public | https://www.pycryptodome.org/ |
 | Chargeur PyInstaller (bootloader) | GPL v2 ou ultérieure, avec exception autorisant la distribution avec un programme sous n'importe quelle licence | https://pyinstaller.org/ |
-| Space Grotesk (police des titres, `gui/assets/SpaceGrotesk-Bold.ttf` : graisse Bold extraite de la police variable, noms internes ajustés) | SIL Open Font License 1.1 | https://github.com/floriankarsten/space-grotesk -- https://github.com/google/fonts/tree/main/ofl/spacegrotesk |
+| Fraunces (police des titres, `gui/assets/Fraunces-Bold.ttf` : instance statique Bold extraite de la police variable, noms internes ajustés) | SIL Open Font License 1.1 | https://github.com/undercasetype/Fraunces -- https://github.com/google/fonts/tree/main/ofl/fraunces |
 | Microsoft Visual C++ Runtime (Windows : VCRUNTIME140*.dll, MSVCP140*.dll) | Microsoft Visual C++ Redistributable | https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist |
 
 Les composants de Qt eux-mêmes sous licence tierce (zlib, libpng, libjpeg,
@@ -3447,11 +3447,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 ========================================================================
-Space Grotesk
-Source : https://github.com/google/fonts/blob/main/ofl/spacegrotesk/OFL.txt
+Fraunces
+Source : https://github.com/google/fonts/blob/main/ofl/fraunces/OFL.txt
 ========================================================================
 
-Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

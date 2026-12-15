@@ -614,7 +614,7 @@ def _tile_label_reserved_height(label_role: str, lines: int) -> int:
 def _tile_label_font(label_role: str) -> QFont:
     font = QFont()
     # Même famille que la feuille de style : la tuile 1 est en police de
-    # titre (`tileLabelLarge`, Space Grotesk), les autres en police de texte.
+    # titre (`tileLabelLarge`, Fraunces), les autres en police de texte.
     families = theme.DISPLAY_FONT_FAMILY if label_role == "tileLabelLarge" else theme.FONT_FAMILY
     font.setFamilies([name.strip(" '\"") for name in families.split(",")])
     font.setPixelSize(_TILE_LABEL_FONT_PIXEL_SIZE[label_role])
@@ -3043,120 +3043,187 @@ class FullDiskAccessScreen(Screen):
         self._still_not_detected_label.setVisible(still_not_detected)
 
 
-# Grille de tuiles de l'accueil assisté (§5, refonte menu de tuiles) :
-# (glyphe, clé du libellé, rôle QSS, nom du signal émis au clic, clé de
-# statut `detect.StepStatus` ou `None` si la tuile n'affiche jamais de
-# badge, largeur en colonnes). Ordre = ordre d'apparition dans la grille
-# (4 colonnes), après la tuile 1 (double largeur, construite à part plus
-# bas -- seule à porter icône/libellé agrandis et une description).
-# 2 (double) + 2 = rangée 0 pleine ; 4 = rangée 1 pleine ; 2 = rangée 2,
-# 9 tuiles au total (« Rechercher ma console » et « Consoles diverses »
-# fusionnées en une seule tuile « Identifier ma console » -- l'écran de
-# résultat de l'identification propose l'accès au catalogue en dessous,
-# `IdentifyResultDialog.catalog_requested`).
+# --- Accueil assisté « Atelier » (refonte totale, 2026-12-15) -------------
 #
-# Refonte par situations (2026-10-11, docs/claude/assisted-wizard.md) : la
-# tuile 1 est « Ma console ne démarre plus », suivie de deux situations en
-# langage courant. Les anciennes tuiles (identifier, éjecter, aide, cloner)
-# ont disparu de l'accueil ; tout reste en mode expert. Leurs signaux restent
-# déclarés (branchements existants de `main_window.py`).
-_ASSISTED_TILE_SPECS = [
-    ("prepare", "assisted_tile_new_card", "tile", "new_card_requested", None, 1),
-    ("backup", "assisted_tile_backup_working", "tile", "backup_requested", None, 1),
+# Remplace la grille de tuiles. Deux colonnes :
+# - à gauche, une colonne « parcours » (`role="rail"`) : le nom de l'app,
+#   les quatre étapes d'une réparation (`_JOURNEY_STEP_KEYS`, la première
+#   ou la deuxième marquée « en cours » selon qu'une carte est branchée),
+#   et en bas le lien vers le mode expert, la langue et les mises à jour ;
+# - à droite, une seule question à la fois : grand titre à empattements,
+#   une phrase d'explication, l'état de la carte dans une pastille, une
+#   illustration de carte SD, puis les trois situations (`_ASSISTED_CHOICES`)
+#   en grandes cartes cliquables. Les trois restent cliquables même sans
+#   carte : le parcours guide déjà sans carte branchée (§4.5).
+
+# (glyphe, clé du titre, clé de la description, signal émis, rôle QSS)
+_ASSISTED_CHOICES = [
+    ("help", "assisted_tile_not_booting", "assisted_tile_not_booting_desc", "not_booting_requested", "choiceCardPrimary"),
+    ("prepare", "assisted_tile_new_card", "assisted_tile_new_card_desc", "new_card_requested", "choiceCard"),
+    ("backup", "assisted_tile_backup_working", "assisted_tile_backup_working_desc", "backup_requested", "choiceCard"),
 ]
-# Accueil allégé pour le néophyte (§1) : seulement ce qui sert à préparer
-# une première carte. « Installer un système », « Copier mes jeux »,
-# « Chercher les doublons », « Ranger mes jeux », « Remettre la carte à
-# zéro », « Console Android » et « Web » vivent désormais uniquement en
-# mode expert (`HomeScreen`), à un clic via le bouton « Mode expert ».
+# Couleur de l'icône de chaque carte : texte clair sur la carte rouille,
+# couleur du bouton de la console correspondant sur les autres (X
+# installer, Y sauvegarder -- mêmes repères qu'en mode expert).
+_CHOICE_ICON_COLOR = {"help": "ON_ACCENT", "prepare": "BUTTON_X", "backup": "BUTTON_Y"}
 
-_ASSISTED_TILE_GRID_COLUMNS = 2
+_JOURNEY_STEP_KEYS = [
+    "assisted_journey_step1",
+    "assisted_journey_step2",
+    "assisted_journey_step3",
+    "assisted_journey_step4",
+]
 
-_ICON_COLOR_BY_ROLE = {
-    "tileEmphasized": "BG_DARK",
-    "tileDestructive": "DANGER_FG",
-}
-# Tuiles ordinaires : l'icône prend la couleur du bouton de la console qui
-# repère la même action en mode expert (X installer, Y sauvegarder).
-_ICON_COLOR_BY_GLYPH = {
-    "prepare": "BUTTON_X",
-    "backup": "BUTTON_Y",
-}
-
-# Icône du panneau « Carte détectée » (§5, refonte menu de tuiles,
-# correctif visuel) -- nettement plus grande que celle du bandeau
-# horizontal de HomeScreen (28, inchangée là-bas).
-_ASSISTED_PANEL_ICON_SIZE = 110
-
-# Nombre de rangées dérivé du nombre de tuiles (retour à la ligne
-# automatique : la tuile 1 occupe deux cellules, les autres une chacune),
-# jamais une constante à resynchroniser à la main quand la grille change
-# -- toujours calculé ici plutôt qu'à partir d'un widget dans un
-# `QScrollArea`, dont le `sizeHint` ne reflète pas fidèlement un contenu
-# défilable (§5, correctif visuel). Sert à donner au panneau « Carte
-# détectée » exactement la même hauteur que la grille (`Tile.SIZE *
-# lignes + Tile.SPACING * (lignes - 1)`) et à garantir que la fenêtre
-# s'ouvre assez grande pour afficher toutes les rangées sans défiler
-# (`main_window.py`).
-_ASSISTED_GRID_CELLS = 2 + sum(spec[5] for spec in _ASSISTED_TILE_SPECS)
-_ASSISTED_GRID_ROWS = -(-_ASSISTED_GRID_CELLS // _ASSISTED_TILE_GRID_COLUMNS)
-_ASSISTED_GRID_TOTAL_HEIGHT = _ASSISTED_GRID_ROWS * Tile.SIZE + (_ASSISTED_GRID_ROWS - 1) * Tile.SPACING
-_ASSISTED_GRID_TOTAL_WIDTH = _ASSISTED_TILE_GRID_COLUMNS * Tile.SIZE + (_ASSISTED_TILE_GRID_COLUMNS - 1) * Tile.SPACING
-# Gouttière entre la grille et le panneau de droite -- distincte de
-# `Tile.SPACING` (12, entre les tuiles elles-mêmes), plus large pour
-# séparer clairement les deux zones (§5, correctif visuel).
-_ASSISTED_CONTENT_SPACING = 40
-# Largeur fixe du panneau « Carte détectée » (§5, correctif visuel, point
-# 2) -- constante nommée plutôt qu'un nombre répété dans `main_window.py`
-# (calcul de la taille minimale de fenêtre) et ici (construction du
-# panneau) : une seule source de vérité.
-_ASSISTED_PANEL_WIDTH = 308
-# Largeur totale du bloc centré (§5, correctif de centrage) : grille +
-# gouttière + panneau, jamais recalculée séparément. L'en-tête et
-# l'étiquette de section sont chacun placés dans un conteneur de cette
-# même largeur, lui-même centré de la même façon (`addStretch` de même
-# facteur avant/après) que la grille+panneau -- sans ça, ces deux lignes
-# resteraient calées sur les bords de la fenêtre pendant que le bloc
-# grille+panneau se centre en dessous, un décalage visuel entre le titre
-# et les tuiles qu'il surplombe.
-_ASSISTED_CENTERED_BLOCK_WIDTH = _ASSISTED_GRID_TOTAL_WIDTH + _ASSISTED_CONTENT_SPACING + _ASSISTED_PANEL_WIDTH
+_ASSISTED_RAIL_WIDTH = 280
+# Taille minimale de la fenêtre pour cet écran (`main_window.py`) : la
+# colonne parcours, trois cartes d'au moins ~220 px et les marges, et la
+# hauteur du titre + pastille + cartes. Tient dans un écran 1366x768 une
+# fois la barre de titre et la barre des tâches retirées.
+ASSISTED_MIN_WIDTH = 1120
+ASSISTED_MIN_HEIGHT = 640
 
 
-def _centered_row(widget: QWidget) -> QHBoxLayout:
-    """Enveloppe `widget` (largeur fixe) dans une ligne horizontale qui le
-    centre -- `addStretch` de même facteur (1) de part et d'autre, pour
-    que le vide restant de la fenêtre se répartisse également des deux
-    côtés plutôt que de se concentrer à droite (§5, correctif de
-    centrage). Réutilisée pour l'en-tête, l'étiquette de section, et
-    directement en ligne pour la grille+panneau (`content_row`, qui a
-    déjà sa propre largeur fixe cumulée par construction)."""
-    row = QHBoxLayout()
-    row.addStretch(1)
-    row.addWidget(widget)
-    row.addStretch(1)
-    return row
+class ChoiceCard(ClickableFrame):
+    """Grande carte cliquable d'une situation (accueil « Atelier ») :
+    icône dessinée en haut, titre à empattements, description en dessous.
+    Hauteur libre (retour à la ligne, jamais de texte coupé) ; les trois
+    cartes partagent la largeur disponible à parts égales."""
+
+    def __init__(self, glyph: str, title: str, description: str, role: str, icon_color: str, parent=None):
+        super().__init__(parent)
+        self.setProperty("role", role)
+        self.setMinimumWidth(200)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 22, 22, 22)
+        layout.setSpacing(10)
+        layout.addWidget(_TileIcon(glyph, icon_color, size=48), 0, Qt.AlignLeft)
+        layout.addSpacing(6)
+        self._label = QLabel(title)
+        self._label.setProperty("role", "choiceTitle")
+        self._label.setWordWrap(True)
+        layout.addWidget(self._label)
+        self._description = QLabel(description)
+        self._description.setProperty("role", "choiceDesc")
+        self._description.setWordWrap(True)
+        layout.addWidget(self._description)
+        layout.addStretch(1)
+
+
+class _SdCardArt(QWidget):
+    """Illustration de l'accueil : une carte SD au-dessus de la fente d'un
+    lecteur, dessinée au `QPainter` (aucune image). Quand une carte est
+    branchée (`set_inserted(True)`), la carte descend dans la fente."""
+
+    _W, _H = 220.0, 220.0
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._inserted = False
+        self.setMinimumSize(160, 160)
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+
+    def set_inserted(self, inserted: bool) -> None:
+        if inserted != self._inserted:
+            self._inserted = inserted
+            self.update()
+
+    def paintEvent(self, event) -> None:  # noqa: N802 (nom imposé par Qt)
+        side = min(self.width(), self.height())
+        if side <= 0:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.translate((self.width() - side) / 2, (self.height() - side) / 2)
+        painter.scale(side / self._W, side / self._H)
+        painter.setPen(Qt.NoPen)
+
+        card_top = 70.0 if self._inserted else 22.0
+        # Carte : coin coupé en haut à droite.
+        card = QPainterPath()
+        card.moveTo(68, card_top)
+        card.lineTo(132, card_top)
+        card.lineTo(152, card_top + 20)
+        card.lineTo(152, card_top + 112)
+        card.quadTo(152, card_top + 118, 146, card_top + 118)
+        card.lineTo(74, card_top + 118)
+        card.quadTo(68, card_top + 118, 68, card_top + 112)
+        card.closeSubpath()
+        painter.setBrush(QColor(theme.ACCENT))
+        painter.drawPath(card)
+        painter.setBrush(QColor(theme.BG_DARK))
+        painter.drawRoundedRect(QRectF(80, card_top + 14, 56, 40), 5, 5)
+        painter.setBrush(QColor(theme.ON_ACCENT))
+        for i in range(4):
+            painter.drawRoundedRect(QRectF(80 + i * 11, card_top + 92, 7, 18), 2, 2)
+
+        # Lecteur : socle encre avec sa fente.
+        painter.setBrush(QColor(theme.TEXT_PRIMARY))
+        painter.drawRoundedRect(QRectF(20, 150, 180, 62), 14, 14)
+        painter.setBrush(QColor(theme.CONSOLE_EDGE))
+        painter.drawRoundedRect(QRectF(60, 156, 100, 8), 4, 4)
+        dot = theme.STATUS_AVAILABLE_FG if self._inserted else theme.WARNING_BORDER
+        painter.setBrush(QColor(dot))
+        painter.drawEllipse(QPointF(176, 196), 5, 5)
+
+
+class _JourneyStep(QWidget):
+    """Une étape de la colonne parcours : pastille numérotée, titre, et
+    « En cours » sous l'étape courante. Le trait vertical qui relie une
+    étape à la suivante est dessiné sous la pastille (sauf la dernière)."""
+
+    def __init__(self, number: int, title: str, last: bool, parent=None):
+        super().__init__(parent)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(14)
+        left = QVBoxLayout()
+        left.setSpacing(0)
+        self.dot = QLabel(str(number))
+        self.dot.setProperty("role", "journeyDot")
+        self.dot.setFixedSize(30, 30)
+        self.dot.setAlignment(Qt.AlignCenter)
+        left.addWidget(self.dot, 0, Qt.AlignHCenter)
+        if not last:
+            line = QFrame()
+            line.setProperty("role", "journeyLine")
+            line.setFixedSize(2, 26)
+            left.addWidget(line, 0, Qt.AlignHCenter)
+        left.addStretch(1)
+        row.addLayout(left)
+        texts = QVBoxLayout()
+        texts.setContentsMargins(0, 5, 0, 0)
+        texts.setSpacing(2)
+        self.title = QLabel(title)
+        self.title.setProperty("role", "journeyTitle")
+        self.title.setWordWrap(True)
+        texts.addWidget(self.title)
+        self.note = QLabel(tr("assisted_journey_current"))
+        self.note.setProperty("role", "journeyNote")
+        self.note.setVisible(False)
+        texts.addWidget(self.note)
+        texts.addStretch(1)
+        row.addLayout(texts, 1)
+
+    def set_state(self, state: str) -> None:
+        """`"current"`, `"done"` ou `"todo"` -- la feuille de style décide
+        de l'apparence (`journeyState`)."""
+        for widget in (self.dot, self.title):
+            widget.setProperty("journeyState", state)
+            theme.repolish(widget)
+        self.note.setVisible(state == "current")
 
 
 class AssistedLandingScreen(Screen):
-    """Écran d'accueil du mode assisté (§5 mode assisté) -- par défaut au
-    lancement (`ui_mode` en configuration, §6). Grille de tuiles façon
-    menu d'applications (refonte menu de tuiles, remplace la console en
-    grand + 3 boutons) : chaque tuile expose une action déjà disponible en
-    mode expert (ou nouvelle -- identification, doublons), avec le même
-    système de badges de statut (`detect.StepStatus`) que `HomeScreen`.
-    La console n'est plus affichée en grand ici -- `ConsoleStage`/
-    `ConsoleArt` restent utilisés ailleurs (`MainView`), pas sur cet écran
-    -- seule une `_ConsoleIcon` agrandie figure dans le panneau « Carte
-    détectée » à droite de la grille, même icône que le bandeau de
-    `HomeScreen`.
+    """Accueil du mode assisté, habillage « Atelier » (refonte totale du
+    2026-12-15, voir le commentaire au-dessus de `_ASSISTED_CHOICES`).
+    Une seule question à la fois : « Branche ta carte » tant qu'aucune
+    carte n'est là, « Qu'est-ce qu'on fait avec ta carte ? » ensuite ; les
+    trois situations restent toujours proposées en dessous.
 
-    Grille à taille fixe, alignée en haut à gauche (`Qt.AlignTop |
-    Qt.AlignLeft`, jamais de facteur d'étirement) -- correctif visuel :
-    les tuiles s'étiraient auparavant en rectangles pour remplir l'espace
-    disponible, l'effet « menu d'applications » en dépend. La fenêtre
-    peut respirer autour (`addStretch()` après la grille/le panneau, à
-    droite et en bas).
-"""
+    API inchangée pour `main_window.py` : mêmes signaux, `set_busy`,
+    `set_language`, `set_status`, `update_controls`."""
 
     prepare_requested = Signal()
     not_booting_requested = Signal()
@@ -3166,258 +3233,142 @@ class AssistedLandingScreen(Screen):
     eject_requested = Signal()
     help_requested = Signal()
     expert_mode_requested = Signal()
-    # Choix de la langue (i18n.py), même rôle que sur `HomeScreen`.
     language_selected = Signal(str)
     refresh_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
 
-        root = QVBoxLayout(self)
-        # Marges resserrées (§5, correctif visuel, deuxième correctif de
-        # taille) : la grille elle-même est fixe (624 -- trois rangées de
-        # 200 + deux gouttières de 12, jamais autre chose) ; c'est donc
-        # uniquement l'habillage autour d'elle (marges, en-tête, étiquette
-        # de section) qui doit rester le plus compact possible pour que la
-        # fenêtre entière tienne sur un écran 1366x768 réel (barre de
-        # titre/tâches comprises) -- un `setMinimumHeight` généreux ne
-        # suffit pas si le contenu réel dépasse déjà l'écran (bug constaté :
-        # la fenêtre s'ouvrait plus haute que l'écran, coupant la dernière
-        # rangée), le vrai correctif est ici, pas seulement dans
-        # `main_window.py`.
-        root.setContentsMargins(24, 10, 24, 10)
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
-        # En-tête (§5, refonte menu de tuiles -- manquait entièrement) :
-        # nom de l'application en lettres espacées, couleur d'accent, un
-        # sous-titre d'orientation en dessous ; bouton Mode expert aligné
-        # sur la ligne du titre, à droite. Construit dans un conteneur de
-        # largeur fixe (`_ASSISTED_CENTERED_BLOCK_WIDTH`, §5, correctif de
-        # centrage) plutôt que directement sur `root` -- sans ce
-        # conteneur, cette ligne s'étirerait sur toute la largeur de la
-        # fenêtre (bords collés aux marges) pendant que la grille en
-        # dessous se centre indépendamment, décalant visuellement le
-        # titre par rapport aux tuiles qu'il surplombe.
-        header_container = QWidget()
-        header_container.setFixedWidth(_ASSISTED_CENTERED_BLOCK_WIDTH)
-        header_row = QHBoxLayout(header_container)
-        header_row.setContentsMargins(0, 0, 0, 0)
-        brand_col = QVBoxLayout()
-        brand_col.setSpacing(2)
-        brand_title = QLabel(tr("app_title").upper())
-        brand_title.setProperty("role", "brandTitle")
-        # Qt Style Sheets ne supporte pas `letter-spacing` (contrairement
-        # à CSS) -- posé sur la police directement, seule façon d'obtenir
-        # l'espacement demandé.
-        brand_font = brand_title.font()
-        brand_font.setLetterSpacing(QFont.AbsoluteSpacing, 2)
-        brand_title.setFont(brand_font)
-        brand_col.addWidget(brand_title)
-        brand_subtitle = QLabel(tr("assisted_brand_subtitle"))
-        brand_subtitle.setProperty("role", "secondary")
-        brand_col.addWidget(brand_subtitle)
-        header_row.addLayout(brand_col)
-        header_row.addStretch()
-        self._expert_button = QPushButton(tr("assisted_expert_mode_button"))
-        self._expert_button.setProperty("role", "flat")
+        # --- Colonne parcours ------------------------------------------
+        rail = QFrame()
+        rail.setProperty("role", "rail")
+        rail.setFixedWidth(_ASSISTED_RAIL_WIDTH)
+        rail_layout = QVBoxLayout(rail)
+        rail_layout.setContentsMargins(28, 30, 24, 22)
+        rail_layout.setSpacing(4)
+        brand_title = QLabel(tr("app_title"))
+        brand_title.setProperty("role", "railBrand")
+        rail_layout.addWidget(brand_title)
+        tagline = QLabel(tr("assisted_rail_tagline"))
+        tagline.setProperty("role", "secondary")
+        rail_layout.addWidget(tagline)
+        rail_layout.addSpacing(30)
+        self._journey: List[_JourneyStep] = []
+        for index, key in enumerate(_JOURNEY_STEP_KEYS):
+            step = _JourneyStep(index + 1, tr(key), last=index == len(_JOURNEY_STEP_KEYS) - 1)
+            rail_layout.addWidget(step)
+            self._journey.append(step)
+        rail_layout.addStretch(1)
+        self._expert_button = QPushButton(tr("assisted_expert_link"))
+        self._expert_button.setProperty("role", "railLink")
+        self._expert_button.setCursor(Qt.PointingHandCursor)
         self._expert_button.clicked.connect(self.expert_mode_requested.emit)
-        # Sélecteur de langue sous le bouton Mode expert, dans la même
-        # colonne de droite : l'en-tête garde sa largeur fixe.
-        header_actions = QVBoxLayout()
-        header_actions.setSpacing(4)
-        header_actions.addWidget(self._expert_button, 0, Qt.AlignRight)
+        rail_layout.addWidget(self._expert_button, 0, Qt.AlignLeft)
+        rail_layout.addSpacing(10)
         self._language_selector = LanguageSelector()
         self._language_selector.language_selected.connect(self.language_selected.emit)
-        header_actions.addWidget(self._language_selector, 0, Qt.AlignRight)
+        rail_layout.addWidget(self._language_selector, 0, Qt.AlignLeft)
         self.update_controls = UpdateControls()
-        header_actions.addWidget(self.update_controls, 0, Qt.AlignRight)
-        header_row.addLayout(header_actions)
-        root.addLayout(_centered_row(header_container))
+        rail_layout.addWidget(self.update_controls, 0, Qt.AlignLeft)
+        root.addWidget(rail)
 
-        root.addSpacing(8)
+        # --- Zone principale -------------------------------------------
+        main = QVBoxLayout()
+        main.setContentsMargins(56, 40, 56, 32)
+        main.setSpacing(0)
 
-        # Étiquette de section, en lettres espacées (maquette de référence,
-        # docs/screenshots/maquette-accueil.png) -- manquait entièrement.
-        # Même conteneur de largeur fixe centré que l'en-tête ci-dessus
-        # (§5, correctif de centrage) -- son bord gauche doit tomber au
-        # même endroit que celui de la grille juste en dessous, dont elle
-        # introduit visuellement la section.
-        section_container = QWidget()
-        section_container.setFixedWidth(_ASSISTED_CENTERED_BLOCK_WIDTH)
-        section_row = QHBoxLayout(section_container)
-        section_row.setContentsMargins(0, 0, 0, 0)
-        section_label = QLabel(tr("assisted_section_label"))
-        section_label.setProperty("role", "sectionLabel")
-        section_font = section_label.font()
-        section_font.setLetterSpacing(QFont.AbsoluteSpacing, 1)
-        section_label.setFont(section_font)
-        section_row.addWidget(section_label)
-        section_row.addStretch()
-        root.addLayout(_centered_row(section_container))
-        root.addSpacing(8)
+        hero = QHBoxLayout()
+        hero.setSpacing(32)
+        hero_texts = QVBoxLayout()
+        hero_texts.setSpacing(14)
+        self._kicker = QLabel()
+        self._kicker.setProperty("role", "kicker")
+        hero_texts.addWidget(self._kicker)
+        self._headline = QLabel()
+        self._headline.setProperty("role", "display")
+        self._headline.setWordWrap(True)
+        hero_texts.addWidget(self._headline)
+        self._lead = QLabel()
+        self._lead.setProperty("role", "lead")
+        self._lead.setWordWrap(True)
+        hero_texts.addWidget(self._lead)
+        hero_texts.addSpacing(6)
 
-        content_row = QHBoxLayout()
-        content_row.setSpacing(_ASSISTED_CONTENT_SPACING)
-
-        grid_widget = QWidget()
-        grid_widget.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-        grid = QGridLayout(grid_widget)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setSpacing(Tile.SPACING)
-        # Aucune ligne ni colonne extensible (§5, deuxième correctif de
-        # taille) -- déjà le comportement par défaut de `QGridLayout`
-        # (facteur 0 tant que rien ne l'augmente), posé explicitement ici
-        # pour qu'aucun ajout futur de widget dans cette grille ne puisse
-        # silencieusement en étirer une ligne ou une colonne.
-        for row in range(_ASSISTED_GRID_ROWS):
-            grid.setRowStretch(row, 0)
-        for column in range(_ASSISTED_TILE_GRID_COLUMNS):
-            grid.setColumnStretch(column, 0)
-        self._tiles_by_status_key: Dict[str, Tile] = {}
-        self._all_tiles: List[Tile] = []
-
-        # Tuile 1, seule à porter icône/libellé agrandis et une
-        # description (§5, correctif visuel) -- construite à part plutôt
-        # que par une entrée de plus dans `_ASSISTED_TILE_SPECS`, dont les
-        # champs ne varient sinon jamais d'une tuile à l'autre.
-        tile1 = Tile(
-            "help",
-            tr("assisted_tile_not_booting"),
-            role="tileEmphasized",
-            icon_color=theme.BG_DARK,
-            icon_size=60,
-            label_role="tileLabelLarge",
-            # Une seule ligne réservée, pas les 3 par défaut (§5, deuxième
-            # correctif de taille) : contrairement aux 8 autres tuiles,
-            # celle-ci a un texte de titre fixe et toujours court
-            # (« Ma console ne démarre plus ») -- réserver 3 lignes ici gaspillerait
-            # de la place au détriment de la description en dessous, sans
-            # jamais servir (rien ne rallonge ce texte précis).
-            label_lines=1,
-            description=tr("assisted_tile_not_booting_desc"),
-            width=Tile.SIZE * 2 + Tile.SPACING,
-        )
-        tile1.clicked.connect(self.not_booting_requested.emit)
-        grid.addWidget(tile1, 0, 0, 1, 2)
-        self._all_tiles.append(tile1)
-
-        row_index = 1
-        col_index = 0
-        for glyph, label_key, role, signal_name, status_key, span in _ASSISTED_TILE_SPECS:
-            icon_color = getattr(
-                theme, _ICON_COLOR_BY_ROLE.get(role) or _ICON_COLOR_BY_GLYPH.get(glyph, "ACCENT")
-            )
-            tile = Tile(glyph, tr(label_key), role=role, icon_color=icon_color)
-            tile.clicked.connect(getattr(self, signal_name).emit)
-            grid.addWidget(tile, row_index, col_index, 1, span)
-            if status_key is not None:
-                self._tiles_by_status_key[status_key] = tile
-            self._all_tiles.append(tile)
-            col_index += span
-            if col_index >= _ASSISTED_TILE_GRID_COLUMNS:
-                col_index = 0
-                row_index += 1
-
-
-        # Zone de la grille dans un `QScrollArea` (§5, correctif visuel) :
-        # la dernière rangée sortait de la fenêtre quand celle-ci n'était
-        # pas assez haute. `MainWindow` fixe une taille initiale assez
-        # grande pour afficher les trois rangées sans défiler
-        # (`main_window.py`, dérivée de `_ASSISTED_GRID_TOTAL_HEIGHT`/
-        # `_ASSISTED_GRID_TOTAL_WIDTH`) -- ce `QScrollArea` reste un filet
-        # de sécurité pour le cas où l'utilisateur redimensionne plus
-        # petit, pas le chemin normal. `setWidgetResizable(False)` (le
-        # défaut) : `grid_widget` garde sa taille naturelle fixe, jamais
-        # étiré par la zone de défilement.
-        #
-        # Bug corrigé (correctif visuel, deuxième passe) : `QScrollArea`
-        # a par défaut une `sizePolicy` `Expanding`/`Expanding` -- même
-        # avec `grid_widget` fixe à l'intérieur et un facteur d'étirement
-        # nul dans `content_row.addWidget`, ce `QScrollArea` pouvait donc
-        # quand même se voir attribuer une partie de l'espace horizontal
-        # (et vertical) disponible en trop dans `content_row`, ouvrant un
-        # vide entre la grille visible et le panneau -- fixée explicitement
-        # à `Fixed`/`Fixed` (sur sa propre taille naturelle, égale à celle
-        # de `grid_widget`) pour ne plus jamais concourir pour l'espace en
-        # trop : seul le `addStretch()` final de `content_row` doit
-        # l'absorber (§5, correctif visuel, point 2).
-        grid_scroll = QScrollArea()
-        grid_scroll.setFrameShape(QFrame.NoFrame)
-        grid_scroll.setWidget(grid_widget)
-        grid_scroll.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-        grid_scroll.setFixedSize(_ASSISTED_GRID_TOTAL_WIDTH, _ASSISTED_GRID_TOTAL_HEIGHT)
-        # `addStretch(1)` AVANT la grille (§5, correctif de centrage) --
-        # avec celui de même facteur après le panneau plus bas, le vide
-        # restant de la fenêtre se répartit également des deux côtés du
-        # bloc grille+panneau plutôt que de se concentrer entièrement à
-        # droite. Grille et panneau gardent leur largeur fixe -- rien
-        # dans ce bloc ne s'étire jamais, seuls les deux vides de part et
-        # d'autre grandissent ou rétrécissent.
-        content_row.addStretch(1)
-        content_row.addWidget(grid_scroll, 0, Qt.AlignTop)
-        self._grid_scroll = grid_scroll  # exposé pour les tests (taille fixe, jamais étirée)
-
-        # Panneau « Carte détectée » (§5, refonte menu de tuiles) : même
-        # icône/textes que le bandeau de `HomeScreen` (agrandie ici), en
-        # panneau vertical plutôt qu'en ligne horizontale -- code dédié
-        # plutôt qu'une fonction partagée avec `HomeScreen._banner`
-        # (orientations trop différentes pour un partage simple sans
-        # complexifier les deux). Largeur fixée à 308 (§5, correctif
-        # visuel, point 2) ; hauteur fixée à celle de la grille entière
-        # (§5, correctif visuel, point 5 : « du haut de la première rangée
-        # au bas de la dernière ») -- calculée une fois pour toutes
-        # (`_ASSISTED_GRID_TOTAL_HEIGHT`) plutôt que déduite d'un widget
-        # dans un `QScrollArea`, dont le `sizeHint` ne reflète pas
-        # fidèlement un contenu défilable.
-        panel = QFrame()
-        panel.setProperty("role", "banner")
-        panel.setFixedWidth(_ASSISTED_PANEL_WIDTH)
-        panel.setFixedHeight(_ASSISTED_GRID_TOTAL_HEIGHT)
-        panel_layout = QVBoxLayout(panel)
-        panel_layout.setContentsMargins(14, 14, 14, 14)
-        panel_layout.setSpacing(10)
-        # `addStretch(1)` avant le premier élément (§5, correctif de
-        # centrage, point 3) -- avec celui de même facteur après le
-        # bouton Rafraîchir plus bas, tout le contenu (icône, modèle,
-        # état, bouton) se centre verticalement dans le panneau plutôt
-        # que de rester tassé en haut avec le vide entier en dessous.
-        panel_layout.addStretch(1)
-        panel_layout.addWidget(_ConsoleIcon(size=_ASSISTED_PANEL_ICON_SIZE), 0, Qt.AlignHCenter)
+        pill = QFrame()
+        pill.setProperty("role", "statusPill")
+        pill_layout = QHBoxLayout(pill)
+        pill_layout.setContentsMargins(16, 10, 10, 10)
+        pill_layout.setSpacing(12)
+        self._status_dot = QLabel()
+        self._status_dot.setProperty("role", "statusDot")
+        self._status_dot.setFixedSize(10, 10)
+        pill_layout.addWidget(self._status_dot)
         self._panel_device_label = QLabel()
         self._panel_device_label.setProperty("role", "rowTitle")
         self._panel_device_label.setWordWrap(True)
-        self._panel_device_label.setAlignment(Qt.AlignCenter)
-        panel_layout.addWidget(self._panel_device_label)
-        # État sous forme de pastille (`role="badge"`), pas du texte nu
-        # (§5, correctif visuel) -- même mécanique que `Tile.set_badge`.
+        pill_layout.addWidget(self._panel_device_label, 1)
         self._panel_state_badge = QLabel("")
         self._panel_state_badge.setProperty("role", "badge")
-        self._panel_state_badge.setAlignment(Qt.AlignCenter)
-        panel_layout.addWidget(self._panel_state_badge, 0, Qt.AlignHCenter)
+        pill_layout.addWidget(self._panel_state_badge)
         self._refresh_button = QPushButton(tr("home_refresh"))
+        self._refresh_button.setProperty("role", "ghost")
         self._refresh_button.clicked.connect(self.refresh_requested.emit)
-        panel_layout.addWidget(self._refresh_button)
-        panel_layout.addStretch(1)
-        content_row.addWidget(panel, 0, Qt.AlignTop)
-        self._panel = panel  # exposé pour les tests (largeur/hauteur fixes)
+        pill_layout.addWidget(self._refresh_button)
+        pill.setMaximumWidth(560)
+        hero_texts.addWidget(pill)
+        self._panel = pill  # exposé pour les tests
+        hero_texts.addStretch(1)
+        hero.addLayout(hero_texts, 3)
 
-        # `addStretch(1)` après le panneau, même facteur que celui avant
-        # la grille plus haut (§5, correctif de centrage) -- le vide
-        # restant se répartit également des deux côtés plutôt que de se
-        # concentrer entièrement ici.
-        content_row.addStretch(1)
-        root.addLayout(content_row)
-        root.addStretch()  # respire en bas
+        self._card_art = _SdCardArt()
+        hero.addWidget(self._card_art, 2)
+        main.addLayout(hero, 1)
+        main.addSpacing(28)
+
+        choices_label = QLabel(tr("assisted_section_label"))
+        choices_label.setProperty("role", "kicker")
+        main.addWidget(choices_label)
+        main.addSpacing(12)
+        choices = QHBoxLayout()
+        choices.setSpacing(16)
+        self._all_tiles: List[ChoiceCard] = []
+        # Aucune situation n'affiche de badge d'étape : dictionnaire vide,
+        # gardé pour la même signature que `HomeScreen` (`set_status`).
+        self._tiles_by_status_key: Dict[str, ChoiceCard] = {}
+        for glyph, title_key, desc_key, signal_name, role in _ASSISTED_CHOICES:
+            card = ChoiceCard(
+                glyph, tr(title_key), tr(desc_key), role, getattr(theme, _CHOICE_ICON_COLOR[glyph])
+            )
+            card.clicked.connect(getattr(self, signal_name).emit)
+            choices.addWidget(card, 1)
+            self._all_tiles.append(card)
+        main.addLayout(choices)
+
+        root.addLayout(main, 1)
+        self._update_panel({}, None)
+        self._apply_device_state(has_device=False)
+
+    def _apply_device_state(self, has_device: bool) -> None:
+        """Titre, explication, illustration et parcours selon qu'une carte
+        est branchée (étape 2 « choisir ») ou non (étape 1 « brancher »)."""
+        current = 1 if has_device else 0
+        self._kicker.setText(tr("assisted_kicker", step=current + 1, total=len(_JOURNEY_STEP_KEYS)))
+        self._headline.setText(tr("assisted_headline_choose" if has_device else "assisted_headline_wait"))
+        self._lead.setText(tr("assisted_lead_choose" if has_device else "assisted_lead_wait"))
+        self._card_art.set_inserted(has_device)
+        self._status_dot.setProperty("deviceState", "present" if has_device else "waiting")
+        theme.repolish(self._status_dot)
+        for index, step in enumerate(self._journey):
+            step.set_state("done" if index < current else "current" if index == current else "todo")
 
     def set_busy(self, busy: bool) -> None:
-        """Désactive toutes les tuiles (9, ou 10 avec la tuile personnelle
-        « Web » quand elle est visible) et le bouton Mode expert pendant
-        qu'une opération est en cours (§5, refonte menu de tuiles) --
-        même garde que `HomeScreen.set_busy` : changer de mode ou lancer
-        une deuxième action en plein flash/copie laisserait un job
-        orphelin. Signature/sémantique inchangées par rapport à l'écran
-        précédent -- tous les appels existants `self._assisted_landing.
-        set_busy(...)` dans `main_window.py` continuent de fonctionner
-        sans modification."""
+        """Désactive les trois situations et le lien Mode expert pendant
+        une opération -- changer de mode ou lancer une deuxième action en
+        plein flash/copie laisserait un job orphelin."""
         for tile in self._all_tiles:
             tile.setEnabled(not busy)
         self._expert_button.setEnabled(not busy)
@@ -3433,22 +3384,12 @@ class AssistedLandingScreen(Screen):
         has_device: Optional[bool] = None,
         card_system: Optional[CardSystem] = None,
     ) -> None:
-        """Miroir de `HomeScreen.set_status` (§5) : pousse le badge sur
-        chaque tuile qui en affiche un (`identify`/`flash`/`copy_games`/
-        `eject` -- les cinq autres tuiles, dont « Chercher les doublons »
-        depuis qu'elle ouvre un outil autonome sans rapport avec la carte
-        détectée, n'ont structurellement pas d'entrée dans
-        `_tiles_by_status_key`, jamais de badge) et met à jour le panneau
-        de détection. `has_device`
-        accepté pour la même signature que `HomeScreen.set_status`
-        (l'appelant, `_refresh_home_state`, pousse le même résultat aux
-        deux écrans) mais sans effet ici -- contrairement aux lignes
-        « Par sécurité » du mode expert, aucune tuile n'est désactivée par
-        l'absence de carte : les neuf restent cliquables par principe
-        (§4.5), `_start_flow` guide déjà sans carte branchée."""
-        for key, tile in self._tiles_by_status_key.items():
-            tile.set_badge(status.get(key), card_system)
+        """Même signature que `HomeScreen.set_status` (`_refresh_home_state`
+        pousse le même résultat aux deux écrans). Met à jour la pastille de
+        la carte et fait passer le parcours à l'étape 2 dès qu'une carte
+        est là. Aucune situation n'est désactivée sans carte (§4.5)."""
         self._update_panel(status, device, card_system)
+        self._apply_device_state(device is not None)
 
     def _update_panel(
         self, status: Dict[str, StepStatus], device: Optional[Device], card_system: Optional[CardSystem] = None

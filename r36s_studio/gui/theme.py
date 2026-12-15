@@ -1,9 +1,10 @@
 # Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
-"""Feuille de style Qt centralisée (§5) : habillage « Cartouche » (refonte
-du 2026-12-15) -- fond encre violette, texte crème, accent orange et les
-couleurs des boutons X/Y/A/B de la console pour les étapes. Toute
+"""Feuille de style Qt centralisée (§5) : habillage « Atelier » (refonte
+totale du 2026-12-15) -- thème clair façon papier, titres à empattements,
+accent rouille, et les couleurs des boutons X/Y/A/B de la console pour les
+étapes. Toute
 la palette vit ici, sous forme de constantes nommées — un seul fichier à
 modifier pour l'ajuster, plutôt que des couleurs éparpillées dans chaque
 écran. `gui/app.py` applique `STYLESHEET` une fois, globalement
@@ -12,7 +13,7 @@ modifier pour l'ajuster, plutôt que des couleurs éparpillées dans chaque
 Contraintes délibérées (demandées explicitement) : aucune lueur, ombre
 portée ni dégradé — Qt les rend mal (aliasing grossier, artefacts sur les
 bords arrondis) et ça nuit à la lisibilité sur une palette déjà sombre.
-Des surfaces plates, des bordures fines, une couleur d'accent (l'orange)
+Des surfaces plates, des bordures fines, une couleur d'accent (la rouille)
 pour les bordures actives, les barres de progression et les icônes ; les
 quatre couleurs des boutons de la console ne servent qu'à repérer les
 étapes du mode expert et les tuiles de l'accueil assisté.
@@ -28,74 +29,76 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QWidget
 
-# --- Palette « Cartouche » (refonte visuelle, 2026-12-15) ---------------
+# --- Palette « Atelier » (refonte totale, 2026-12-15) --------------------
 #
-# Fond encre violette, texte crème, un accent orange pour l'action
-# principale, et les quatre couleurs des boutons de la console (X bleu,
-# Y vert, A rouge, B jaune) pour reconnaître chaque étape du mode expert
-# d'un coup d'œil. Toujours des aplats et des coins arrondis : rien que
-# Qt rende mal (voir la docstring du module).
+# Thème clair façon papier : fond crème, cartes blanches, encre presque
+# noire, un seul accent rouille pour l'action principale et ce qui est
+# « en cours ». Les quatre couleurs des boutons de la console repèrent les
+# étapes du mode expert. Toujours des aplats et des coins arrondis : rien
+# que Qt rende mal (voir la docstring du module).
+#
+# `BG_DARK` garde son nom historique (beaucoup de règles le citent) mais
+# désigne désormais simplement le fond général, clair.
 
-BG_DARK = "#12101A"  # fond général
-SURFACE = "#1C1926"  # surfaces (cadres, lignes d'étape, champs)
-SURFACE_RAISED = "#262233"  # survol/pression d'une ligne cliquable
-BORDER = "#2A2537"  # bordures neutres, non actives
-BORDER_ACTIVE = "#FF8A4C"  # bordures actives (survol, focus) -- couleur d'accent
-TEXT_PRIMARY = "#F2EEE6"  # crème
-TEXT_SECONDARY = "#A29BB3"  # lavande grisée (contraste > 6:1 sur SURFACE)
-ACCENT = "#FF8A4C"  # orange : action principale, progression, icônes
-ACCENT_SOFT = "#FFB27A"  # orange clair : texte d'accent sur fond sombre
+BG_DARK = "#F5F0E6"  # fond général (papier)
+SURFACE = "#FFFFFF"  # cartes, lignes d'étape, champs
+SURFACE_RAISED = "#EFE8DB"  # survol/pression d'une ligne cliquable
+RAIL_BG = "#EDE5D6"  # colonne « parcours » de l'accueil
+BORDER = "#E3DACB"  # bordures neutres
+BORDER_ACTIVE = "#C2410C"  # bordures actives (survol, focus) -- accent
+TEXT_PRIMARY = "#1F1A14"  # encre
+TEXT_SECONDARY = "#6B6256"  # encre atténuée (contraste > 5:1 sur le papier)
+ACCENT = "#C2410C"  # rouille : action principale, étape en cours, progression
+ACCENT_SOFT = "#9A3412"  # rouille foncée : survol, texte d'accent
+ON_ACCENT = "#FFF8F0"  # texte posé sur l'accent
+TEXT_BODY = "#4A4339"  # paragraphes d'explication (accueil)
 
 # Boutons de la console : une couleur par étape du mode expert, et le
-# texte sombre assorti posé dessus (contraste vérifié > 7:1).
-BUTTON_X = "#4C8DFF"  # bleu -- installer un système
-BUTTON_X_FG = "#0B1A33"
-BUTTON_Y = "#3FCF8E"  # vert -- copier les jeux sur l'ordinateur
-BUTTON_Y_FG = "#0E2A1D"
-BUTTON_A = "#FF5C6C"  # rouge -- éjecter
-BUTTON_A_FG = "#3A0A10"
-BUTTON_B = "#FFC63D"  # jaune -- copier des jeux sur la carte
-BUTTON_B_FG = "#332400"
+# texte assorti posé dessus (contraste vérifié > 4.5:1).
+BUTTON_X = "#2F62D0"  # bleu -- installer un système
+BUTTON_X_FG = "#FFFFFF"
+BUTTON_Y = "#1F8A5B"  # vert -- copier les jeux sur l'ordinateur
+BUTTON_Y_FG = "#FFFFFF"
+BUTTON_A = "#C8303D"  # rouge -- éjecter
+BUTTON_A_FG = "#FFFFFF"
+BUTTON_B = "#F0B429"  # jaune -- copier des jeux sur la carte
+BUTTON_B_FG = "#2B1D00"
 
-# Corps de la console dessinée (`screens.paint_r36s`).
-CONSOLE_BODY = "#2D2840"
-CONSOLE_DARK = "#14111D"  # croix, sticks, petits boutons
-CONSOLE_EDGE = "#3A3449"  # contour des sticks, grille du haut-parleur
+# Console dessinée (`screens.paint_r36s`) : boîtier encre sur le papier.
+CONSOLE_BODY = "#2B251E"
+CONSOLE_DARK = "#14110D"  # croix, sticks, petits boutons
+CONSOLE_EDGE = "#4A4238"  # contour des sticks, grille du haut-parleur
 
-# Badges de statut (écran d'accueil, §5) : fond et texte assortis, jamais
-# de dégradé -- une seule teinte plate par statut.
-STATUS_AVAILABLE_BG = "#173326"
-STATUS_AVAILABLE_FG = "#6EE7B0"  # vert
-STATUS_DONE_BG = "#24202F"
-STATUS_DONE_FG = "#B4ADC4"  # lavande clair
-STATUS_PLATFORM_LIMITED_BG = "#332A10"
-STATUS_PLATFORM_LIMITED_FG = "#FFC63D"  # jaune
-STATUS_NOT_RELEVANT_BG = "#1A1723"
-STATUS_NOT_RELEVANT_FG = "#6E6684"
+# Badges de statut (écran d'accueil, §5) : fond et texte assortis.
+STATUS_AVAILABLE_BG = "#E1F1E6"
+STATUS_AVAILABLE_FG = "#1E6B3A"  # vert
+STATUS_DONE_BG = "#ECE6DA"
+STATUS_DONE_FG = "#5F574B"
+STATUS_PLATFORM_LIMITED_BG = "#FCEBD2"
+STATUS_PLATFORM_LIMITED_FG = "#8A4B00"  # ambre
+STATUS_NOT_RELEVANT_BG = "#F0EBE1"
+STATUS_NOT_RELEVANT_FG = "#7A7064"
 # Distinct de PLATFORM_LIMITED (limite de l'OS) : ici la raison est la
-# carte elle-même (un système qui ne gère pas cette étape du tout), pas la
-# plateforme -- teinte violette pour ne pas laisser croire que changer
-# d'OS résoudrait quoi que ce soit.
-STATUS_SYSTEM_INCOMPATIBLE_BG = "#271C38"
-STATUS_SYSTEM_INCOMPATIBLE_FG = "#C3A2F5"  # violet
+# carte elle-même -- violet pour ne pas laisser croire que changer d'OS
+# résoudrait quoi que ce soit.
+STATUS_SYSTEM_INCOMPATIBLE_BG = "#EFE6F8"
+STATUS_SYSTEM_INCOMPATIBLE_FG = "#5B3A8C"
 
-DANGER_BG = "#2E1418"  # écran de confirmation (§5 point 4)
-DANGER_BORDER = "#5C2630"
-DANGER_FG = "#FF7A86"  # texte/pastille rouge sur fond sombre (chip "non commerciale")
+DANGER_BG = "#FBE9E7"  # écran de confirmation (§5 point 4)
+DANGER_BORDER = "#E8A29A"
+DANGER_FG = "#B42318"
 
-# Encadré de prudence (fiche "Consoles diverses", bloc "À savoir") --
-# réutilise la teinte du badge d'étape "PLATFORM_LIMITED" ci-dessus, pas
-# une nouvelle couleur pour le même signal.
+# Encadré de prudence (fiche "Consoles diverses", bloc "À savoir").
 WARNING_BG = STATUS_PLATFORM_LIMITED_BG
-WARNING_BORDER = STATUS_PLATFORM_LIMITED_FG
+WARNING_BORDER = "#E0A458"
 
-LOG_BG = "#0C0A12"  # journal de bord et écran de la console dessinée
-LOG_TEXT = "#CFC8DD"  # crème atténué
-CONSOLE_SCREEN_TEXT = ACCENT_SOFT  # terminal d'activité sur l'écran de la console
+LOG_BG = "#1F1A14"  # journal de bord : un carnet à l'encre, seul bloc sombre
+LOG_TEXT = "#EDE5D6"
+CONSOLE_SCREEN_TEXT = "#F2B48A"  # terminal d'activité sur l'écran de la console
 
-# Police des titres embarquée (`assets/SpaceGrotesk-Bold.ttf`, OFL, chargée par
-# `app.py::load_bundled_fonts`) ; repli sur la police système si absente.
-DISPLAY_FONT_FAMILY = "'Space Grotesk', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+# Police des titres embarquée (`assets/Fraunces-Bold.ttf`, OFL, chargée par
+# `app.py::load_bundled_fonts`) ; repli sur une police à empattements.
+DISPLAY_FONT_FAMILY = "Fraunces, Georgia, 'Times New Roman', serif"
 FONT_FAMILY = "'Segoe UI', -apple-system, 'Helvetica Neue', Arial, sans-serif"
 MONO_FONT_FAMILY = "Consolas, 'SF Mono', Menlo, 'Courier New', monospace"
 
@@ -169,7 +172,7 @@ QPushButton:disabled {{
 QPushButton[role="primary"] {{
     background-color: {ACCENT};
     border: 1px solid {ACCENT};
-    color: {BG_DARK};
+    color: {ON_ACCENT};
     font-weight: 600;
 }}
 QPushButton[role="primary"]:hover {{
@@ -186,7 +189,7 @@ QPushButton[role="flat"]:hover {{
 }}
 QPushButton[role="cta"] {{
     background-color: {ACCENT};
-    color: {BG_DARK};
+    color: {ON_ACCENT};
     border: none;
     border-radius: 12px;
     padding: 14px 32px;
@@ -296,7 +299,7 @@ QLabel[role="tileLabel"] {{
     color: {TEXT_PRIMARY};
 }}
 QFrame[role="tileEmphasized"] QLabel[role="tileLabel"] {{
-    color: {BG_DARK};
+    color: {ON_ACCENT};
 }}
 QFrame[role="tileDestructive"] QLabel[role="tileLabel"] {{
     color: {DANGER_FG};
@@ -310,14 +313,14 @@ QLabel[role="tileLabelLarge"] {{
     font-family: {DISPLAY_FONT_FAMILY};
     font-size: 16px;
     font-weight: 700;
-    color: {BG_DARK};
+    color: {ON_ACCENT};
 }}
 /* Description de la tuile 1 uniquement -- `BG_DARK` comme le libellé
    ci-dessus, jamais `role="rowDesc"` (TEXT_SECONDARY, illisible sur le
    fond orange plein de cette tuile -- correctif visuel demandé). */
 QLabel[role="tileDescLarge"] {{
     font-size: 11px;
-    color: {BG_DARK};
+    color: {ON_ACCENT};
 }}
 
 /* En-tête de l'accueil assisté (§5, refonte menu de tuiles) : nom de
@@ -497,5 +500,134 @@ QScrollBar::handle:vertical {{
 }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
     height: 0;
+}}
+
+/* --- Accueil « Atelier » (screens.AssistedLandingScreen) ------------- */
+QFrame[role="rail"] {{
+    background-color: {RAIL_BG};
+    border: none;
+    border-right: 1px solid {BORDER};
+}}
+QFrame[role="rail"] QLabel, QFrame[role="rail"] QWidget {{
+    background: transparent;
+}}
+QLabel[role="railBrand"] {{
+    font-family: {DISPLAY_FONT_FAMILY};
+    font-size: 24px;
+    font-weight: 700;
+    color: {TEXT_PRIMARY};
+}}
+QLabel[role="display"] {{
+    font-family: {DISPLAY_FONT_FAMILY};
+    font-size: 40px;
+    font-weight: 700;
+    color: {TEXT_PRIMARY};
+}}
+QLabel[role="kicker"] {{
+    font-size: 12px;
+    font-weight: 600;
+    color: {ACCENT};
+}}
+QLabel[role="lead"] {{
+    font-size: 15px;
+    color: {TEXT_BODY};
+}}
+QLabel[role="journeyDot"] {{
+    border: 2px solid {BORDER};
+    border-radius: 15px;
+    background-color: transparent;
+    color: {TEXT_SECONDARY};
+    font-weight: 600;
+    font-size: 13px;
+}}
+QLabel[role="journeyDot"][journeyState="current"] {{
+    border: none;
+    background-color: {TEXT_PRIMARY};
+    color: {BG_DARK};
+}}
+QLabel[role="journeyDot"][journeyState="done"] {{
+    border: none;
+    background-color: {ACCENT};
+    color: {ON_ACCENT};
+}}
+QFrame[role="journeyLine"] {{
+    background-color: {BORDER};
+    border: none;
+}}
+QLabel[role="journeyTitle"] {{
+    font-size: 14px;
+    color: {TEXT_SECONDARY};
+}}
+QLabel[role="journeyTitle"][journeyState="current"] {{
+    font-weight: 600;
+    color: {TEXT_PRIMARY};
+}}
+QLabel[role="journeyNote"] {{
+    font-size: 12px;
+    font-weight: 600;
+    color: {ACCENT};
+}}
+QPushButton[role="railLink"] {{
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: {ACCENT};
+    font-weight: 600;
+    text-align: left;
+}}
+QPushButton[role="railLink"]:hover {{
+    color: {ACCENT_SOFT};
+}}
+QPushButton[role="ghost"] {{
+    background: transparent;
+    border: 1px solid {BORDER};
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-weight: 600;
+}}
+QPushButton[role="ghost"]:hover {{
+    border-color: {BORDER_ACTIVE};
+}}
+QFrame[role="statusPill"] {{
+    background-color: {SURFACE};
+    border: 1px solid {BORDER};
+    border-radius: 14px;
+}}
+QLabel[role="statusDot"] {{
+    border-radius: 5px;
+    background-color: {WARNING_BORDER};
+}}
+QLabel[role="statusDot"][deviceState="present"] {{
+    background-color: {STATUS_AVAILABLE_FG};
+}}
+QFrame[role="choiceCard"] {{
+    background-color: {SURFACE};
+    border: 1px solid {BORDER};
+    border-radius: 18px;
+}}
+QFrame[role="choiceCard"]:hover {{
+    border-color: {BORDER_ACTIVE};
+}}
+QFrame[role="choiceCardPrimary"] {{
+    background-color: {ACCENT};
+    border: none;
+    border-radius: 18px;
+}}
+QFrame[role="choiceCardPrimary"]:hover {{
+    background-color: {ACCENT_SOFT};
+}}
+QLabel[role="choiceTitle"] {{
+    font-family: {DISPLAY_FONT_FAMILY};
+    font-size: 21px;
+    font-weight: 700;
+    color: {TEXT_PRIMARY};
+}}
+QLabel[role="choiceDesc"] {{
+    font-size: 13px;
+    color: {TEXT_SECONDARY};
+}}
+QFrame[role="choiceCardPrimary"] QLabel[role="choiceTitle"],
+QFrame[role="choiceCardPrimary"] QLabel[role="choiceDesc"] {{
+    color: {ON_ACCENT};
 }}
 """

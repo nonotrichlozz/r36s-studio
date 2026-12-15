@@ -354,11 +354,16 @@ def test_header_buttons_never_overlap_and_show_their_whole_text(qapp, language):
         for screen in (home, assisted):
             screen.show()
             qapp.processEvents()
+            # Mode expert : la rangée d'en-tête ; accueil assisté « Atelier » :
+            # le bas de la colonne parcours (lien Mode expert, langue).
+            if screen is home:
+                in_header = lambda w: w.mapTo(screen, w.rect().topLeft()).y() < 120  # noqa: E731
+            else:
+                in_header = lambda w: w.mapTo(screen, w.rect().topLeft()).x() < 280  # noqa: E731
             header = [
                 widget
                 for widget in screen.findChildren(QPushButton) + screen.findChildren(LanguageSelector)
-                if widget.isVisible() and widget.property("role") in ("flat", None)
-                and widget.mapTo(screen, widget.rect().topLeft()).y() < 120
+                if widget.isVisible() and widget.property("role") in ("flat", "railLink", None) and in_header(widget)
             ]
             assert header, "aucun widget d'en-tête trouvé"
             for widget in header:

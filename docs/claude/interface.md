@@ -172,17 +172,29 @@ sans dépendance externe), le modèle et la taille de la carte, et le bouton
 Rafraîchir aligné à droite ; le bouton Aide (macOS uniquement, §3) est
 descendu sur sa propre ligne, en dessous.
 
-**Habillage « Cartouche » (2026-12-15, remplace la palette cyan).** Fond
-encre violette (`BG_DARK` #12101A), texte crème, accent orange (`ACCENT`)
-pour l'action principale, la progression et le survol. Les quatre étapes du
+**Habillage « Atelier » (refonte totale du 2026-12-15, remplace la palette
+cyan).** Thème clair façon papier (`BG_DARK` garde son nom mais vaut
+#F5F0E6), cartes blanches, encre #1F1A14, un seul accent rouille (`ACCENT`,
+texte posé dessus : `ON_ACCENT`). Titres à empattements : Fraunces Bold
+(`assets/Fraunces-Bold.ttf`, OFL, instance statique extraite de la police
+variable avec `fontTools` -- Qt ne charge qu'une instance d'une police
+variable ; chargée par `app.py::load_bundled_fonts`, repli Georgia). Le
+journal reste un bloc sombre (« carnet à l'encre »). Les quatre étapes du
 mode expert portent la lettre et la couleur d'un bouton de la console
-(`_STEP_SPECS` + propriété `consoleButton` sur `stepIcon`, `theme.BUTTON_*`) :
-Y vert copier les jeux sur l'ordinateur, X bleu installer, B jaune copier
-des jeux, A rouge éjecter ; les autres lignes gardent le losange orange.
-Titres en Space Grotesk Bold (`assets/SpaceGrotesk-Bold.ttf`, OFL, graisse
-extraite de la police variable avec `fontTools` car Qt ne chargeait que
-l'instance Light ; chargée par `app.py::load_bundled_fonts`, repli système
-si absente). Toujours des aplats et des coins arrondis.
+(`_STEP_SPECS` + propriété `consoleButton` sur `stepIcon`,
+`theme.BUTTON_*`) : Y vert copier les jeux sur l'ordinateur, X bleu
+installer, B jaune copier des jeux, A rouge éjecter.
+
+**Accueil assisté « Atelier »** (`AssistedLandingScreen`, remplace la
+grille de tuiles) : colonne parcours à gauche (`role="rail"`, 280 px,
+quatre étapes `_JOURNEY_STEP_KEYS`, lien Mode expert, langue, mises à
+jour en bas) ; à droite une seule question à la fois -- « Branche ta
+carte » sans carte (étape 1), « Qu'est-ce qu'on fait avec ta carte ? »
+dès qu'une carte est là (étape 2) --, pastille d'état de la carte,
+illustration `_SdCardArt` (la carte descend dans le lecteur quand elle
+est branchée), puis les trois situations en grandes cartes `ChoiceCard`
+(`_ASSISTED_CHOICES`), toujours cliquables. Taille minimale de fenêtre :
+`ASSISTED_MIN_WIDTH`/`ASSISTED_MIN_HEIGHT` (1120 x 640).
 
 **Console dessinée, plus de photo** : `screens.paint_r36s` peint une R36S
 de face (écran, croix, haut-parleur + FN, X/Y/A/B colorés, deux sticks,

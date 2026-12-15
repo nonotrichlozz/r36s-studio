@@ -20,10 +20,10 @@ from .strings import tr
 
 
 def load_bundled_fonts() -> None:
-    """Charge la police des titres embarquée (`assets/SpaceGrotesk-Bold.ttf`,
+    """Charge la police des titres embarquée (`assets/Fraunces-Bold.ttf`,
     `theme.DISPLAY_FONT_FAMILY`). Sans elle, la feuille de style retombe
     sur la police système : jamais une erreur, seulement un autre dessin."""
-    path = asset_paths.asset_path("SpaceGrotesk-Bold.ttf")
+    path = asset_paths.asset_path("Fraunces-Bold.ttf")
     if path is not None:
         QFontDatabase.addApplicationFont(str(path))
 

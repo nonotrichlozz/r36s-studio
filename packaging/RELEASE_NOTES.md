@@ -1,11 +1,12 @@
-## Nouveautés de la 0.1.35
+## Nouveautés de la 0.1.36
 
-- **Convertir des jeux : jeux 3DS.** Les jeux 3DS en `.cia` ou `.3ds` sont
-  décryptés en `.cci`, le seul format que lit encore l'émulateur Azahar
-  (un jeu crypté s'affiche mais ne démarre pas). Il faut l'outil gratuit
-  **rom-converto** : le bouton « Télécharger rom-converto » le récupère, et
-  R36S Studio le retrouve tout seul dans Téléchargements. Les originaux sont
-  gardés à part, et « Annuler la conversion » remet tout comme avant.
+- **Nouveau design « Atelier ».** Toute l'interface a été refaite : thème
+  clair, titres plus lisibles et une vraie R36S dessinée à droite.
+- **Mode assisté** : une question à la fois, avec ton avancée affichée sur
+  le côté, et trois grandes cartes pour choisir ta situation.
+- **Mode expert** : une barre latérale pour aller directement à « Ma
+  carte », « Par sécurité » ou « Outils », ta carte SD mise en avant en
+  haut, et les quatre étapes en cartes aux couleurs des boutons X, Y, A et B.
 
 ## Windows
 

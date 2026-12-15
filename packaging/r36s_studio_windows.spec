@@ -51,7 +51,7 @@ BUILD_TIMESTAMP_FILE.write_text(datetime.now().strftime("%d/%m/%Y à %H:%M"), en
 ASSETS_DIR = PROJECT_ROOT / "r36s_studio" / "gui" / "assets"
 EXTRA_DATAS = [
     (str(ASSETS_DIR / name), "assets")
-    for name in ("console.png", "circuit.png")
+    for name in ("SpaceGrotesk-Bold.ttf",)
     if (ASSETS_DIR / name).exists()
 ]
 

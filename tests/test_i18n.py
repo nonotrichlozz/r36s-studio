@@ -211,7 +211,7 @@ def test_language_selector_emits_only_on_user_choice(qapp):
 def test_both_home_screens_forward_the_selector_signal(qapp):
     from r36s_studio.gui.screens import AssistedLandingScreen, HomeScreen
 
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+    with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
         screens = [HomeScreen(), AssistedLandingScreen()]
     for screen in screens:
         emitted = []
@@ -315,7 +315,7 @@ def test_assisted_tile_labels_are_never_clipped(qapp, language):
     i18n.set_language(language)
     qapp.setStyleSheet(theme.STYLESHEET)
     try:
-        with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+        with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
             screen = AssistedLandingScreen()
         screen.resize(1120, 690)
         screen.show()
@@ -346,7 +346,7 @@ def test_header_buttons_never_overlap_and_show_their_whole_text(qapp, language):
     i18n.set_language(language)
     qapp.setStyleSheet(theme.STYLESHEET)
     try:
-        with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+        with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
             home = HomeScreen()
             assisted = AssistedLandingScreen()
         home.setFixedWidth(480)  # colonne gauche réelle (MainView._LEFT_COLUMN_WIDTH)

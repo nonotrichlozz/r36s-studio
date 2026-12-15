@@ -21,8 +21,18 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QFont, QFontMetrics, QPainter, QPen, QPixmap, QPolygon
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import (
+    QColor,
+    QDesktopServices,
+    QFont,
+    QFontMetrics,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPixmap,
+    QPolygon,
+)
 from PySide6.QtWidgets import (
     QAbstractScrollArea,
     QApplication,
@@ -87,7 +97,7 @@ from r36s_studio.identify import IdentifyFailureReason, IdentifyResult
 from r36s_studio.identify.firmware_catalog import FIRMWARE_BY_ID, FIRMWARE_CATALOG
 from r36s_studio.partitions.archives import parse_archive_timestamp
 
-from . import asset_paths, build_info, theme
+from . import build_info, theme
 from .reveal import reveal_label
 from .strings import tr
 
@@ -136,12 +146,17 @@ def _banner_state_text(is_arkos: bool, card_system: Optional[CardSystem]) -> str
 # de job de `partition_runner.py`/`__main__.py`. Plus de lettres A→F depuis
 # le retrait de l'extraction/injection du BOOT (2026-10-14, doublon de la
 # sauvegarde système) : même repère « ◆ » que les lignes « Par sécurité ».
+# Repère de chaque étape : la lettre et la couleur d'un bouton de la
+# console (habillage « Cartouche », `theme.BUTTON_*`) -- Y vert pour
+# sauvegarder les jeux, X bleu pour installer, B jaune pour copier des
+# jeux, A rouge pour éjecter.
 _STEP_SPECS = [
-    ("extract_easyroms", "◆", "home_step_extract_easyroms_title", "home_step_extract_easyroms_desc"),
-    ("flash", "◆", "home_step_flash_title", "home_step_flash_desc"),
-    ("copy_games", "◆", "home_step_copy_games_title", "home_step_copy_games_desc"),
-    ("eject", "◆", "home_step_eject_title", "home_step_eject_desc"),
+    ("extract_easyroms", "Y", "home_step_extract_easyroms_title", "home_step_extract_easyroms_desc"),
+    ("flash", "X", "home_step_flash_title", "home_step_flash_desc"),
+    ("copy_games", "B", "home_step_copy_games_title", "home_step_copy_games_desc"),
+    ("eject", "A", "home_step_eject_title", "home_step_eject_desc"),
 ]
+_CONSOLE_BUTTON_LETTERS = {"X", "Y", "A", "B"}
 
 
 class Screen(QWidget):
@@ -307,14 +322,14 @@ class _ConsoleIcon(QWidget):
         s = self.width() / self._REFERENCE_SIZE
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        pen = QPen(QColor(theme.ACCENT_CYAN))
+        pen = QPen(QColor(theme.ACCENT))
         pen.setWidthF(max(1.5, 2 * s))
         painter.setPen(pen)
         painter.setBrush(Qt.NoBrush)
         body = self.rect().adjusted(round(2 * s), round(5 * s), -round(2 * s), -round(5 * s))
         painter.drawRoundedRect(body, round(4 * s), round(4 * s))
         painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor(theme.ACCENT_CYAN))
+        painter.setBrush(QColor(theme.ACCENT))
         for dx in (8, 13):
             painter.drawEllipse(body.right() - round(dx * s), body.center().y() - round(2 * s), round(3 * s), round(3 * s))
 
@@ -538,7 +553,7 @@ class _TileIcon(QWidget):
     """Icône d'une tuile de l'accueil assisté (§5, refonte menu de tuiles)
     -- même moule que `_ConsoleIcon` (`QPainter` seul, jamais une image),
     mais paramétrée par glyphe (`_TILE_ICON_PAINTERS`), couleur (jamais un
-    hex en dur ici, choisie par `Tile` selon son rôle -- cyan normalement,
+    hex en dur ici, choisie par `Tile` selon son rôle -- orange par défaut,
     `BG_DARK` sur la tuile 1 mise en avant, `DANGER_FG` sur la tuile
     destructive) et taille (44 en tuile normale, §5 deuxième correctif de
     taille -- tuiles réduites à 160x160 pour tenir sur un écran réel
@@ -598,7 +613,10 @@ def _tile_label_reserved_height(label_role: str, lines: int) -> int:
 
 def _tile_label_font(label_role: str) -> QFont:
     font = QFont()
-    font.setFamilies([name.strip(" '\"") for name in theme.FONT_FAMILY.split(",")])
+    # Même famille que la feuille de style : la tuile 1 est en police de
+    # titre (`tileLabelLarge`, Space Grotesk), les autres en police de texte.
+    families = theme.DISPLAY_FONT_FAMILY if label_role == "tileLabelLarge" else theme.FONT_FAMILY
+    font.setFamilies([name.strip(" '\"") for name in families.split(",")])
     font.setPixelSize(_TILE_LABEL_FONT_PIXEL_SIZE[label_role])
     font.setWeight(QFont.Weight(_TILE_LABEL_FONT_WEIGHT[label_role]))
     return font
@@ -678,7 +696,7 @@ class Tile(ClickableFrame):
         # fond de la tuile.
         icon_row = QHBoxLayout()
         icon_row.addStretch()
-        icon_row.addWidget(_TileIcon(glyph, icon_color or theme.ACCENT_CYAN, size=icon_size))
+        icon_row.addWidget(_TileIcon(glyph, icon_color or theme.ACCENT, size=icon_size))
         icon_row.addStretch()
         layout.addStretch(1)
         layout.addLayout(icon_row)
@@ -724,7 +742,7 @@ class Tile(ClickableFrame):
             desc_row = QHBoxLayout()
             desc_label = QLabel(description)
             # Rôle dédié (jamais "rowDesc", en `TEXT_SECONDARY` -- illisible
-            # sur le fond cyan plein de cette seule tuile, correctif
+            # sur le fond orange plein de cette seule tuile, correctif
             # demandé) : `BG_DARK`, comme `tileLabelLarge` ci-dessus.
             desc_label.setProperty("role", "tileDescLarge")
             desc_label.setWordWrap(True)
@@ -756,6 +774,97 @@ class Tile(ClickableFrame):
         theme.repolish(self._badge)
 
 
+# --- Console R36S dessinée (habillage « Cartouche ») -----------------------
+#
+# Remplace la photo `assets/console.png` : une R36S vue de face, en aplats
+# (`theme.CONSOLE_*`), avec ses boutons X/Y/A/B aux couleurs des étapes du
+# mode expert. Coordonnées dans un repère de 190 x 300 (proportions de la
+# vraie console), mises à l'échelle par `render_r36s_pixmap`.
+_R36S_W = 190.0
+_R36S_H = 300.0
+_R36S_SCREEN_OUTER = QRectF(12, 12, 166, 132)  # cadre noir autour du verre
+_R36S_BEZEL = 6.0
+_R36S_SCREEN_FRACTIONS = (
+    (_R36S_SCREEN_OUTER.left() + _R36S_BEZEL) / _R36S_W,
+    (_R36S_SCREEN_OUTER.top() + _R36S_BEZEL) / _R36S_H,
+    (_R36S_SCREEN_OUTER.right() - _R36S_BEZEL) / _R36S_W,
+    (_R36S_SCREEN_OUTER.bottom() - _R36S_BEZEL) / _R36S_H,
+)
+_R36S_RENDER_SCALE = 4  # rendu net jusqu'à ~1200 px de haut, réduit ensuite
+
+
+def paint_r36s(painter: QPainter) -> None:
+    """Dessine la console dans le repère 190 x 300 de `painter` : écran en
+    haut, croix à gauche, haut-parleur et FN au centre, X/Y/A/B à droite,
+    deux sticks en bas avec Select/Start entre eux."""
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setPen(Qt.NoPen)
+
+    # Boîtier : coins du haut serrés, bas plus arrondi (comme la vraie).
+    top = QPainterPath()
+    top.addRoundedRect(QRectF(0, 0, _R36S_W, _R36S_H - 40), 16, 16)
+    bottom = QPainterPath()
+    bottom.addRoundedRect(QRectF(0, _R36S_H - 100, _R36S_W, 100), 34, 34)
+    painter.setBrush(QColor(theme.CONSOLE_BODY))
+    painter.drawPath(top.united(bottom))
+
+    # Écran : cadre noir puis verre (le terminal se superpose au verre).
+    painter.setBrush(QColor(theme.CONSOLE_DARK))
+    painter.drawRoundedRect(_R36S_SCREEN_OUTER, 8, 8)
+    glass = _R36S_SCREEN_OUTER.adjusted(_R36S_BEZEL, _R36S_BEZEL, -_R36S_BEZEL, -_R36S_BEZEL)
+    painter.setBrush(QColor(theme.LOG_BG))
+    painter.drawRoundedRect(glass, 3, 3)
+
+    # Croix directionnelle.
+    painter.setBrush(QColor(theme.CONSOLE_DARK))
+    painter.drawRoundedRect(QRectF(24, 175, 42, 14), 3, 3)
+    painter.drawRoundedRect(QRectF(38, 161, 14, 42), 3, 3)
+
+    # Haut-parleur (trois fentes) et bouton FN.
+    painter.drawRoundedRect(QRectF(80, 166, 30, 22), 11, 11)
+    painter.setBrush(QColor(theme.CONSOLE_EDGE))
+    for y in (172, 176, 180):
+        painter.drawRoundedRect(QRectF(87, y, 16, 2), 1, 1)
+    painter.setBrush(QColor(theme.CONSOLE_DARK))
+    painter.drawEllipse(QRectF(89, 197, 12, 12))
+
+    # X (haut), Y (gauche), A (droite), B (bas).
+    for color, cx, cy in (
+        (theme.BUTTON_X, 144, 165),
+        (theme.BUTTON_Y, 127, 182),
+        (theme.BUTTON_A, 161, 182),
+        (theme.BUTTON_B, 144, 199),
+    ):
+        painter.setBrush(QColor(color))
+        painter.drawEllipse(QPointF(cx, cy), 8.5, 8.5)
+
+    # Deux sticks, Select/Start entre eux.
+    for cx in (46, 144):
+        painter.setBrush(QColor(theme.CONSOLE_EDGE))
+        painter.drawEllipse(QPointF(cx, 246), 22, 22)
+        painter.setBrush(QColor(theme.CONSOLE_DARK))
+        painter.drawEllipse(QPointF(cx, 246), 17, 17)
+    for cx in (84, 106):
+        painter.drawEllipse(QPointF(cx, 248), 6, 6)
+
+    # Prises USB en bas.
+    for x in (70, 106):
+        painter.drawRoundedRect(QRectF(x, 289, 14, 5), 2, 2)
+
+
+def render_r36s_pixmap() -> QPixmap:
+    """La console dessinée, sur fond transparent, à une résolution assez
+    haute pour rester nette une fois réduite par `ConsoleArt`."""
+    scale = _R36S_RENDER_SCALE
+    pixmap = QPixmap(int(_R36S_W * scale), int(_R36S_H * scale))
+    pixmap.fill(Qt.transparent)
+    painter = QPainter(pixmap)
+    painter.scale(scale, scale)
+    paint_r36s(painter)
+    painter.end()
+    return pixmap
+
+
 class ConsoleArt(QWidget):
     """Illustration de la console R36S, en haut de la colonne droite (§5,
     refonte navigation) : grande, bien visible, à une opacité fixe d'
@@ -774,7 +883,7 @@ class ConsoleArt(QWidget):
     console est désormais immobile, de face, à opacité fixe -- plus
     aucun état à animer, plus aucun repeint périodique."""
 
-    _OPACITY = 0.70
+    _OPACITY = 1.0
 
     def __init__(self, pixmap: QPixmap, parent=None):
         super().__init__(parent)
@@ -843,7 +952,7 @@ class ConsoleTerminalOverlay(QWidget):
     qu'un curseur clignotant, jamais de fausse activité.
 
     Vert monospace sur fond sombre, mêmes couleurs que le journal de bord
-    (`theme.LOG_BG`/`theme.LOG_TEXT`) pour rester cohérent avec le reste
+    (`theme.LOG_BG`/`theme.CONSOLE_SCREEN_TEXT`) pour rester cohérent avec le reste
     de l'habillage (§5) tout en restant un affichage distinct : le
     journal garde les heures de début/fin, l'éjection, les erreurs ;
     celui-ci ne montre que l'activité brute, au fil de l'eau.
@@ -967,7 +1076,7 @@ class ConsoleTerminalOverlay(QWidget):
         if self.width() <= 0 or self.height() <= 0:
             return
         painter.setFont(self._terminal_font())
-        painter.setPen(QColor(theme.LOG_TEXT))
+        painter.setPen(QColor(theme.CONSOLE_SCREEN_TEXT))
         line_height = self._line_height()
         max_lines = max(1, self.height() // line_height)
         visible = self._lines[-max_lines:]
@@ -991,24 +1100,19 @@ class ConsoleStage(QWidget):
     superposé à l'écran de la console.
 
     Le rectangle de l'écran (`_SCREEN_RECT_FRACTIONS`) est exprimé en
-    fraction de l'image *source* (`gui/assets/console.png`, 595x900 --
-    photo recadrée, vue de face, fond rendu transparent) -- calibré par
-    script en mesurant la boîte englobante des pixels opaques, de
-    luminosité moyenne (70-210) et de faible saturation (écart max entre
-    canaux < 25) dans la moitié supérieure de l'image (distingue l'écran,
-    verre gris neutre, du corps de la console -- bien plus sombre -- et
-    des boutons colorés), puis resserré d'environ 3 % pour rester dans le
-    verre plutôt que sur son biseau. Cette photo de face donne un écran
-    quasiment rectangulaire dans le plan de l'image -- le rectangle aligné
-    sur les axes épouse donc ses quatre coins nettement mieux qu'avec
-    l'ancienne vue de profil en perspective (vérifié visuellement,
-    superposition du rectangle sur l'image). Ces fractions s'appliquent à
+    fraction de l'image *source* (la console dessinée par `paint_r36s`,
+    repère 190 x 300) et déduit des constantes du dessin lui-même : le
+    terminal couvre exactement le verre, à l'intérieur du cadre noir. Ces
+    fractions s'appliquent à
     la taille *rendue* de la console (calculée par `_fit_within_aspect_
     ratio`, jamais en coordonnées absolues -- même piège que le rognage du
     bas de la console, déjà corrigé une fois pour la flottaison désormais
     retirée), pour rester juste quelle que soit la taille de la fenêtre."""
 
-    _SCREEN_RECT_FRACTIONS = (0.11, 0.08, 0.88, 0.465)  # x0, y0, x1, y1
+    # Verre de l'écran de la console dessinée (`paint_r36s`), en fraction
+    # de l'image : bord intérieur du cadre noir, calculé depuis les mêmes
+    # constantes que le dessin.
+    _SCREEN_RECT_FRACTIONS = _R36S_SCREEN_FRACTIONS  # x0, y0, x1, y1
 
     def __init__(self, console_art: ConsoleArt, parent=None):
         super().__init__(parent)
@@ -1059,51 +1163,11 @@ class ConsoleStage(QWidget):
 
 
 def build_console_stage(parent=None) -> Optional[ConsoleStage]:
-    """None si `gui/assets/console.png` est absente ou illisible -- ne
-    doit jamais empêcher l'affichage du reste de l'interface (§5)."""
-    path = asset_paths.asset_path("console.png")
-    if path is None:
-        return None
-    pixmap = QPixmap(str(path))
-    if pixmap.isNull():
-        return None
-    return ConsoleStage(ConsoleArt(pixmap), parent)
-
-
-class WindowBackdrop(QWidget):
-    """Motif de fond décoratif sur toute la fenêtre, derrière les deux
-    colonnes (§5, refonte navigation) : `assets/circuit.png`, répété en
-    mosaïque (`QPainter.drawTiledPixmap`) à 15 % d'opacité fixe -- jamais
-    mis à l'échelle, pour rester net à n'importe quelle taille de fenêtre
-    (une image étirée perdrait en netteté, une mosaïque non). Les panneaux
-    des colonnes gardent un fond opaque (`theme.py`) et restent donc
-    lisibles par-dessus, quelle que soit la zone qu'ils recouvrent. Jamais
-    cliquable (`WA_TransparentForMouseEvents`) ; absent sans lever
-    d'exception si le fichier n'existe pas (`build_window_backdrop`)."""
-
-    _OPACITY = 0.15
-
-    def __init__(self, pixmap: QPixmap, parent=None):
-        super().__init__(parent)
-        self._pixmap = pixmap
-        self.setAttribute(Qt.WA_TransparentForMouseEvents)
-
-    def paintEvent(self, event) -> None:  # noqa: N802 (nom imposé par Qt)
-        painter = QPainter(self)
-        painter.setOpacity(self._OPACITY)
-        painter.drawTiledPixmap(self.rect(), self._pixmap)
-
-
-def build_window_backdrop(parent=None) -> Optional[WindowBackdrop]:
-    """None si `gui/assets/circuit.png` est absente ou illisible -- ne doit
-    jamais empêcher l'affichage du reste de l'interface (§5)."""
-    path = asset_paths.asset_path("circuit.png")
-    if path is None:
-        return None
-    pixmap = QPixmap(str(path))
-    if pixmap.isNull():
-        return None
-    return WindowBackdrop(pixmap, parent)
+    """La console R36S dessinée (`render_r36s_pixmap`) et son terminal.
+    Plus aucune image à charger depuis la refonte « Cartouche » : le
+    résultat n'est donc jamais None, mais le type reste `Optional` pour
+    les appelants (`MainView` sait s'en passer)."""
+    return ConsoleStage(ConsoleArt(render_r36s_pixmap()), parent)
 
 
 class LanguageSelector(QComboBox):
@@ -1305,7 +1369,7 @@ class HomeScreen(Screen):
         self.update_controls = UpdateControls()
         layout.addWidget(self.update_controls, 0, Qt.AlignRight)
 
-        # Bandeau de détection, toujours en haut -- cadre à bordure cyan et
+        # Bandeau de détection, toujours en haut -- cadre à bordure neutre et
         # coins arrondis (theme.py, role="banner"), distinct des lignes
         # d'étape (bordure neutre au repos) : icône à gauche, modèle et
         # taille de la carte au centre, bouton Rafraîchir à droite, tous
@@ -1518,6 +1582,8 @@ class HomeScreen(Screen):
 
         icon = QLabel(letter)
         icon.setProperty("role", "stepIcon")
+        if letter in _CONSOLE_BUTTON_LETTERS:
+            icon.setProperty("consoleButton", letter.lower())
         icon.setFixedSize(32, 32)
         icon.setAlignment(Qt.AlignCenter)
         row_layout.addWidget(icon)
@@ -2516,7 +2582,7 @@ class LogPanel(QFrame):
     """Journal de bord permanent, en bas de la colonne droite (§5, refonte
     navigation) : remplace les anciens écrans Exécution et Résultat,
     désormais supprimés — plus de navigation vers un écran séparé, tout se
-    passe ici. Cadre à bordure cyan, fond très sombre, texte vert clair en
+    passe ici. Cadre à bordure neutre, fond très sombre, texte crème en
     police monospace pour les lignes du journal.
 
     En-tête « OPÉRATION ACTIVE » suivi du nom de l'étape en cours, ou
@@ -2865,9 +2931,8 @@ class MainView(Screen):
     mode expert, ou `WizardStepPanel` en mode assisté -- un petit
     `QStackedWidget` interne bascule entre les deux, §5 mode assisté) et
     une colonne droite avec l'image de la console en haut et le journal
-    de bord en bas -- devant un motif de fond en mosaïque sur toute la
-    fenêtre (`WindowBackdrop`, absent sans lever si `assets/circuit.png`
-    n'existe pas). Construite une fois par `MainWindow` (`setCentralWidget`) ;
+    de bord en bas, sur fond uni (le motif « circuit imprimé » a disparu
+    avec l'habillage « Cartouche »). Construite une fois par `MainWindow` (`setCentralWidget`) ;
     la structure ne change plus jamais ensuite -- les choix ponctuels
     (carte, fichier, confirmation, aide) s'ouvrent en fenêtres modales
     par-dessus, jamais en remplacement de cette vue."""
@@ -2884,13 +2949,6 @@ class MainView(Screen):
     ):
         super().__init__(parent)
         self.console_stage = console_stage
-
-        # Motif de fond sur toute la fenêtre, envoyé derrière les colonnes
-        # (`lower()`) -- posé avant le layout pour qu'il n'intercepte
-        # jamais les widgets ajoutés ensuite.
-        self._backdrop = build_window_backdrop(self)
-        if self._backdrop is not None:
-            self._backdrop.lower()
 
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -2926,11 +2984,6 @@ class MainView(Screen):
         if self._wizard_panel is not None:
             self._left_stack.setCurrentWidget(self._wizard_panel)
 
-    def resizeEvent(self, event) -> None:  # noqa: N802 (nom imposé par Qt)
-        super().resizeEvent(event)
-        if self._backdrop is not None:
-            self._backdrop.setGeometry(self.rect())
-
 
 class FullDiskAccessScreen(Screen):
     """Écran de bienvenue macOS uniquement, affiché tant que l'Accès
@@ -2950,10 +3003,6 @@ class FullDiskAccessScreen(Screen):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-
-        self._backdrop = build_window_backdrop(self)
-        if self._backdrop is not None:
-            self._backdrop.lower()
 
         root = QVBoxLayout(self)
         root.setContentsMargins(48, 32, 48, 32)
@@ -2993,11 +3042,6 @@ class FullDiskAccessScreen(Screen):
         que rien ne s'est passé."""
         self._still_not_detected_label.setVisible(still_not_detected)
 
-    def resizeEvent(self, event) -> None:  # noqa: N802 (nom imposé par Qt)
-        super().resizeEvent(event)
-        if self._backdrop is not None:
-            self._backdrop.setGeometry(self.rect())
-
 
 # Grille de tuiles de l'accueil assisté (§5, refonte menu de tuiles) :
 # (glyphe, clé du libellé, rôle QSS, nom du signal émis au clic, clé de
@@ -3031,6 +3075,12 @@ _ASSISTED_TILE_GRID_COLUMNS = 2
 _ICON_COLOR_BY_ROLE = {
     "tileEmphasized": "BG_DARK",
     "tileDestructive": "DANGER_FG",
+}
+# Tuiles ordinaires : l'icône prend la couleur du bouton de la console qui
+# repère la même action en mode expert (X installer, Y sauvegarder).
+_ICON_COLOR_BY_GLYPH = {
+    "prepare": "BUTTON_X",
+    "backup": "BUTTON_Y",
 }
 
 # Icône du panneau « Carte détectée » (§5, refonte menu de tuiles,
@@ -3106,12 +3156,7 @@ class AssistedLandingScreen(Screen):
     disponible, l'effet « menu d'applications » en dépend. La fenêtre
     peut respirer autour (`addStretch()` après la grille/le panneau, à
     droite et en bas).
-
-    **Fond uni, jamais `WindowBackdrop`** (§5, correctif visuel) --
-    contrairement à `MainView`/l'ancien accueil assisté (console en
-    grand), cet écran n'affiche plus le motif décoratif « circuit imprimé »
-    : `WindowBackdrop`/`build_window_backdrop` restent pleinement en
-    place et utilisés ailleurs, simplement jamais instanciés ici."""
+"""
 
     prepare_requested = Signal()
     not_booting_requested = Signal()
@@ -3258,7 +3303,9 @@ class AssistedLandingScreen(Screen):
         row_index = 1
         col_index = 0
         for glyph, label_key, role, signal_name, status_key, span in _ASSISTED_TILE_SPECS:
-            icon_color = getattr(theme, _ICON_COLOR_BY_ROLE.get(role, "ACCENT_CYAN"))
+            icon_color = getattr(
+                theme, _ICON_COLOR_BY_ROLE.get(role) or _ICON_COLOR_BY_GLYPH.get(glyph, "ACCENT")
+            )
             tile = Tile(glyph, tr(label_key), role=role, icon_color=icon_color)
             tile.clicked.connect(getattr(self, signal_name).emit)
             grid.addWidget(tile, row_index, col_index, 1, span)

@@ -172,31 +172,26 @@ sans dépendance externe), le modèle et la taille de la carte, et le bouton
 Rafraîchir aligné à droite ; le bouton Aide (macOS uniquement, §3) est
 descendu sur sa propre ligne, en dessous.
 
-**Deux illustrations décoratives, chacune avec son propre rôle
-(`gui/assets/`, `gui/asset_paths.py`) :**
+**Habillage « Cartouche » (2026-12-15, remplace la palette cyan).** Fond
+encre violette (`BG_DARK` #12101A), texte crème, accent orange (`ACCENT`)
+pour l'action principale, la progression et le survol. Les quatre étapes du
+mode expert portent la lettre et la couleur d'un bouton de la console
+(`_STEP_SPECS` + propriété `consoleButton` sur `stepIcon`, `theme.BUTTON_*`) :
+Y vert copier les jeux sur l'ordinateur, X bleu installer, B jaune copier
+des jeux, A rouge éjecter ; les autres lignes gardent le losange orange.
+Titres en Space Grotesk Bold (`assets/SpaceGrotesk-Bold.ttf`, OFL, graisse
+extraite de la police variable avec `fontTools` car Qt ne chargeait que
+l'instance Light ; chargée par `app.py::load_bundled_fonts`, repli système
+si absente). Toujours des aplats et des coins arrondis.
 
-- **`console.png`** (`screens.ConsoleArt`, dans `screens.ConsoleStage`) : la console R36S détourée, en haut de la colonne
-  droite, à ~70 % d'opacité fixe peinte à la main dans `paintEvent`
-  (`painter.setOpacity`).
-- **`circuit.png`** (`screens.WindowBackdrop`) : un motif de circuit
-  imprimé, sur **toute la fenêtre**, derrière les deux colonnes, à 15 %
-  d'opacité fixe — répété en mosaïque (`QPainter.drawTiledPixmap`, jamais
-  mis à l'échelle) pour rester net à n'importe quelle taille de fenêtre,
-  contrairement à une image étirée. Les panneaux des colonnes (bandeau,
-  lignes d'étape, journal de bord — tous à fond opaque, `theme.py`) restent
-  donc lisibles par-dessus, quelle que soit la zone qu'ils recouvrent.
-  Assemblé par `screens.MainView`, qui l'envoie derrière (`lower()`) avant
-  d'ajouter les deux colonnes.
-
-Toutes deux : jamais cliquables (`WA_TransparentForMouseEvents`), et absentes
-sans lever d'exception si le fichier correspondant n'existe pas
-(`asset_paths.asset_path`, retourne `None` — l'interface s'affiche
-normalement sans elles, vérifié par test). `packaging/r36s_studio.spec`
-n'inclut chaque image dans le binaire empaqueté que si elle est présente au
-moment de la construction, même principe — vérifié de bout en bout sur le
-vrai binaire pour `console.png` (`sys._MEIPASS` résout bien `gui/assets/`
-une fois empaqueté, via le même mécanisme que l'horodatage de construction,
-§5 plus haut).
+**Console dessinée, plus de photo** : `screens.paint_r36s` peint une R36S
+de face (écran, croix, haut-parleur + FN, X/Y/A/B colorés, deux sticks,
+Select/Start) dans un repère 190 x 300 ; `render_r36s_pixmap` la rend en
+4x, `ConsoleArt` la réduit (opacité pleine). `_SCREEN_RECT_FRACTIONS`
+découle des constantes du dessin, le terminal couvre donc exactement le
+verre. `console.png` et `circuit.png` (et `WindowBackdrop`) ont été
+supprimés : fond uni partout. Ne pas redessiner un autre modèle de console
+(demande explicite : une R36S, pas une RG406V).
 
 **Retiré, ne pas réintroduire** : les animations de la console (`ConsoleHalo`, `ConsoleBasePlate`, `floatOffset`, minuteur de repeint à 30 im/s, réglage « Animations de la console ») — coût de 7-9 % d'un cœur au repos pour un agrément jamais utilisé. `ConsoleArt` est immobile, à opacité fixe (70 %).
 

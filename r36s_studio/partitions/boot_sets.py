@@ -27,6 +27,7 @@ dossier (point de montage du BOOT, ou dossier de test)."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -351,15 +352,30 @@ def _write_bytes_atomic(dest: Path, data: bytes) -> None:
     os.replace(tmp, dest)
 
 
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def _copy_atomic(source: Path, dest: Path) -> None:
-    """Copie complète puis remplacement : jamais de fichier de démarrage à
-    moitié écrit si la carte est retirée pendant la copie."""
+    """Copie complète, relue et comparée (SHA-256) puis remplacement :
+    jamais de fichier de démarrage à moitié écrit ou faux si la carte est
+    retirée ou défaillante pendant la copie (`OSError`, `dest` intact)."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + _TMP_SUFFIX)
     with open(source, "rb") as src, open(tmp, "wb") as out:
         shutil.copyfileobj(src, out)
         out.flush()
         os.fsync(out.fileno())
+    # ponytail: relecture sans doute servie par le cache du système, pas par
+    # la carte -- attrape une source changée ou une copie tronquée, pas une
+    # carte qui ment sur ce qu'elle a écrit.
+    if _sha256(tmp) != _sha256(source):
+        tmp.unlink()
+        raise OSError(f"Copie relue différente de la source : {source} -> {dest}")
     os.replace(tmp, dest)
 
 

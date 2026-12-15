@@ -354,7 +354,8 @@ sauvegarder, éjecter, aide) ; tout reste accessible en mode expert,
   `--eject-after`). Fin : `journey_flash_done_*` (allumer, et que faire si
   l'écran reste figé). Référence tapée journalisée (`[diagnostic]`).
 - `gui/boot_sets_ui.py` : écran « Choisir l'écran de la console » (voir
-  `partitions.md`), ouvert par « écran noir ou figé ».
+  `partitions.md`), ouvert par « écran noir ou figé ». Essayer l'écran
+  d'origine affiche d'abord `boot_sets_original_screen_warning`.
 - ArkOS-K36 n'est **pas** dans `FIRMWARE_CATALOG` (le mode expert reste
   inchangé) : URL dans `identify/releases.py::ARKOS_K36_RELEASES_URL`.
 

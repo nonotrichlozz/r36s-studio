@@ -291,7 +291,10 @@ Détail et bancs de test : `docs/claude/testing.md`.
   (`partitions/screen_backup.py`) : pose + renommage + application vérifiés
   sur une R36S noire avec dArkOSen (démarrage OK, 2026-10-14), à partir de
   fichiers copiés à la main ; la sauvegarde automatique avant flash, elle,
-  jamais lancée sur une vraie carte d'usine (`partitions.md`).
+  jamais lancée sur une vraie carte d'usine (`partitions.md`). Départage
+  par le `boot.ini` de la carte flashée et refus des `.dtb` abîmés
+  (2026-12-15) : vérifiés sur les vrais `boot.ini`/`.dtb` mis de côté, jamais
+  sur une carte ArkOS à deux `.dtb` noyau.
 - Lettre de lecteur donnée automatiquement à une EASYROMS qui n'en a pas
   (Windows, `partitions/drive_letter.py`, constaté après l'agrandissement par
   dArkOSen) : jamais lancée sur la vraie carte ; que la lettre reste après

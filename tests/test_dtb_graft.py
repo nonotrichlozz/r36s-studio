@@ -53,8 +53,15 @@ def build_dtb(tree: dict) -> bytes:
     return header + rsv + structure + bytes(strings)
 
 
+def tiny_dtb(label: str) -> bytes:
+    """Plus petit .dtb lisible : un `compatible` racine, comme tout vrai .dtb.
+    `label` distingue les fichiers dans les tests."""
+    return build_dtb({"compatible": f"rockchip,{label}\0".encode()})
+
+
 def knulli_like(model: bytes = b"Game Console R35S/R36S fix by lxc\0") -> dict:
     return {
+        "compatible": b"rockchip,rk3326-odroidgo3-linux\0",  # relevé sur les .dtb noyau R36S
         "model": model,
         "joypad": {"compatible": b"odroidgo3-joypad\0", "poll-interval": _u32(10)},
         "dsi@ff450000": {
@@ -74,6 +81,7 @@ def knulli_like(model: bytes = b"Game Console R35S/R36S fix by lxc\0") -> dict:
 
 def factory_like(init: bytes = b"\x39\x00\x04\xb9\xf1\x12\x83") -> dict:
     return {
+        "compatible": b"rockchip,rk3326-odroidgo3-linux\0",
         "model": b"Hardkernel ODROID-GO3\0",
         "joypad": {"compatible": b"odroidgo3-joypad\0", "poll-interval": _u32(99)},
         "dsi@ff450000": {

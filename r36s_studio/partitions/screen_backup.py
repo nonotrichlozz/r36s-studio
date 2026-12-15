@@ -34,7 +34,7 @@ import shutil
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 from . import dtb_graft
 from .boot_sets import (
@@ -43,6 +43,7 @@ from .boot_sets import (
     ORIGINALS_DIR,
     SCREEN_FILE_SUFFIX,
     STATE_DIR,
+    _copy_atomic,
     apply_set,
     is_kernel_screen_dtb,
     knulli_kernel_dtb,
@@ -64,6 +65,20 @@ def _root_files(boot_root: PathLike) -> List[Path]:
 
 def _screen_files(boot_root: PathLike) -> List[Path]:
     return [p for p in _root_files(boot_root) if p.suffix.lower() == SCREEN_FILE_SUFFIX]
+
+
+def _usable_screen_files(folder: PathLike) -> List[Path]:
+    """`.dtb` lisibles, avec un `compatible` racine : un fichier abîmé (carte
+    d'origine défaillante) n'est jamais posé sur la carte -- u-boot ou le
+    noyau ne démarreraient pas avec."""
+    usable = []
+    for path in _screen_files(folder):
+        try:
+            if dtb_graft.root_compatible(path.read_bytes()) is not None:
+                usable.append(path)
+        except OSError:
+            continue
+    return usable
 
 
 def _find_saved(backups_dir: Path, fingerprint: str) -> Optional[Path]:
@@ -169,13 +184,16 @@ def _model(name: str) -> str:
     return name.lower().split("-", 1)[0]  # « rg351mp » de rg351mp-kernel.dtb
 
 
-def target_names(saved: List[str], target: List[str]) -> Dict[str, str]:
+def target_names(saved: List[str], target: List[str], loaded: Sequence[str] = ()) -> Dict[str, str]:
     """Nom à donner à chaque `.dtb` sauvegardé sur la carte flashée : celui
     du `.dtb` de même rôle du firmware écrit, s'il y en a exactement un ;
     à plusieurs, celui du même modèle (dArkOSen a `rg351mp-uboot.dtb` pour
     les R36S **et** `rg351v-uboot.dtb` pour les clones, relevé le
-    2026-10-14 sur une vraie carte). Sinon le nom d'origine (jamais deux
-    fichiers vers le même nom)."""
+    2026-10-14 sur une vraie carte), puis celui que charge le `boot.ini` de
+    la carte (`loaded` : un BOOT ArkOS a `rk3326-r35s-linux.dtb` **et**
+    `rk3326-rg351mp-linux.dtb`, un seul est lu). Sinon le nom d'origine
+    (jamais deux fichiers vers le même nom)."""
+    loaded_lower = {name.lower() for name in loaded}
     by_family: Dict[str, List[str]] = {}
     for name in target:
         by_family.setdefault(_family(name), []).append(name)
@@ -188,28 +206,34 @@ def target_names(saved: List[str], target: List[str]) -> Dict[str, str]:
         candidates = by_family.get(family, [])
         if len(candidates) > 1:
             candidates = [c for c in candidates if _model(c) == _model(name)]
+        if len(candidates) > 1:
+            candidates = [c for c in candidates if c.lower() in loaded_lower]
         result[name] = candidates[0] if len(candidates) == 1 and saved_counts[family] == 1 else name
     return result
 
 
 def has_screen_files(folder: PathLike) -> bool:
-    """Le dossier choisi contient-il des `.dtb` à sa racine ? (import depuis
+    """Le dossier choisi contient-il des `.dtb` utilisables à sa racine ? (import depuis
     l'ordinateur : refus clair plutôt qu'un jeu vide)."""
     try:
-        return bool(_screen_files(folder))
+        return bool(_usable_screen_files(folder))
     except OSError:
         return False
 
 
 def _boot_ini_mentions(folder: Path, names: List[str]) -> List[str]:
-    """Noms parmi `names` que le `boot.ini` du dossier fait charger."""
+    """Noms parmi `names` que le `boot.ini` du dossier fait charger : nom
+    écrit en toutes lettres hors commentaire (`load mmc 1:1 ${dtb_loadaddr}
+    x.dtb`, ou `setenv` d'une variable lue ensuite). Un nom construit
+    (`rk3326-${modele}-linux.dtb`) n'est pas reconnu : aucun nom deviné."""
     ini = next((p for p in _root_files(folder) if p.name.lower() == BOOT_INI), None)
     if ini is None:
         return []
     try:
-        text = ini.read_text(encoding="utf-8", errors="replace").lower()
+        lines = ini.read_text(encoding="utf-8", errors="replace").lower().splitlines()
     except OSError:
         return []
+    text = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
     return [name for name in names if name.lower() in text]
 
 
@@ -222,7 +246,7 @@ def knulli_donor(folder: PathLike) -> Optional[str]:
        BOOT ArkOS d'usine a `rk3326-r35s-linux.dtb` **et**
        `rk3326-rg351mp-linux.dtb`, son `boot.ini` charge le premier)."""
     root = Path(folder)
-    saved = [p.name for p in _screen_files(root)]
+    saved = [p.name for p in _usable_screen_files(root)]
     candidates = [name for name in saved if is_kernel_screen_dtb(name)]
     if not candidates:
         candidates = [
@@ -239,7 +263,7 @@ def install_original_screen(saved_dir: PathLike, boot_root: PathLike) -> Optiona
     (ROCKNIX : écran par overlay, rien à remplacer), ou pour une carte
     KNULLI R36S sans exactement un .dtb noyau sauvegardé. Renvoie
     {nom d'origine: nom posé}."""
-    saved = [p.name for p in _screen_files(saved_dir)]
+    saved = [p.name for p in _usable_screen_files(saved_dir)]
     knulli = knulli_kernel_dtb(boot_root)
     if knulli is not None:
         # KNULLI R36S : seul le .dtb noyau d'origine est posé, sous le nom du
@@ -252,13 +276,26 @@ def install_original_screen(saved_dir: PathLike, boot_root: PathLike) -> Optiona
         target = [p.name for p in _screen_files(boot_root)]
         if not target or not saved:
             return None
-        names = target_names(saved, target)
+        names = target_names(saved, target, _boot_ini_mentions(Path(boot_root), target))
     folder = Path(boot_root) / ORIGINAL_SCREEN_DIR
     shutil.rmtree(folder, ignore_errors=True)  # un import précédent ne laisse aucun reste dans le jeu
     folder.mkdir()
     for original, placed in names.items():
-        shutil.copyfile(Path(saved_dir) / original, folder / placed)
+        _copy_atomic(Path(saved_dir) / original, folder / placed)
     return names
+
+
+def placement_lines(saved_dir: PathLike, names: Dict[str, str]) -> List[str]:
+    """Journal d'une pose : fichier choisi, `compatible` lu, nom posé."""
+    lines = []
+    for original, placed in names.items():
+        source = Path(saved_dir) / original
+        try:
+            compatible = dtb_graft.root_compatible(source.read_bytes())
+        except OSError:
+            compatible = None
+        lines.append(f"{source} (compatible {compatible or '?'}) -> {ORIGINAL_SCREEN_DIR}/{placed}")
+    return lines
 
 
 def apply_knulli_screen_if_safe(boot_root: PathLike) -> bool:
@@ -285,6 +322,7 @@ __all__ = [
     "has_screen_files",
     "install_original_screen",
     "knulli_donor",
+    "placement_lines",
     "save_original_screen",
     "target_names",
 ]

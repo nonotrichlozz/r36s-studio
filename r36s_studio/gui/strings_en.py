@@ -283,7 +283,7 @@ STRINGS_EN = {
     "wizard_create_image_size_hint": "Maximum size of the copy: about {size}.",
     "whole_card_title": "How should this system be installed?",
     "whole_card_instruction": (
-        "This file comes from an SF3000 console card, and your card is larger than it. "
+        "This file comes from a card with the console's original system (like the SF3000), and your card is larger than it. "
         "Choose how to use it."
     ),
     "whole_card_option_whole": "Use the whole card (recommended)",
@@ -299,7 +299,7 @@ STRINGS_EN = {
     "whole_card_verify": "Check every file after copying (recommended, about {minutes} minutes more)",
     "whole_card_continue": "Continue",
     "whole_card_wizard_log": (
-        "SF3000 console card: the whole card will be used (files copied one by one, then each "
+        "Card with the console's original system: the whole card will be used (files copied one by one, then each "
         "one checked). Estimated time: about {minutes} minutes."
     ),
     "whole_card_marker_found": (

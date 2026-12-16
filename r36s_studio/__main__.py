@@ -18,8 +18,8 @@
   partitions illisibles après des essais de firmware. Même confirmation
   explicite obligatoire que `flash` (règle §2 n°6).
 - `python -m r36s_studio clone-sf3000 --image X --device Y [--no-verify]`
-  -- carte SF3000 (Windows) : une seule partition exFAT sur toute la
-  carte, puis copie des fichiers de l'image un par un au lieu de
+  -- carte SF3000 (Windows) : une seule partition sur toute la carte
+  (exFAT ou FAT32, comme l'image), puis copie des fichiers de l'image un par un au lieu de
   l'écriture brute (`imaging/sf3000_clone.py`). Même confirmation que
   `flash`.
 - `python -m r36s_studio gui` (phase 4) — assistant graphique PySide6,
@@ -1003,8 +1003,8 @@ def cmd_reset_card(args: argparse.Namespace) -> int:
 
 def cmd_clone_sf3000(args: argparse.Namespace) -> int:
     """« Utiliser toute la carte » pour une image de carte SF3000
-    (`imaging/sf3000_clone.py`) : une seule partition exFAT sur toute la
-    carte, puis copie des fichiers un par un depuis l'image au lieu de
+    (`imaging/sf3000_clone.py`) : une seule partition sur toute la carte,
+    dans le système de fichiers de l'image (exFAT ou FAT32), puis copie des fichiers un par un depuis l'image au lieu de
     l'écriture brute. Tout ce qui peut être refusé (image non SF3000, nom
     de fichier impossible sous Windows, carte trop petite) l'est avant la
     première écriture. L'image n'est jamais que lue ; en cas d'échec après
@@ -1059,7 +1059,7 @@ def _clone_sf3000(args: argparse.Namespace, device: Device, image_f, volume) -> 
         return 1
 
     image_f.seek(0)
-    head = sf3000_clone.build_head(image_f.read(sf3000_clone.HEAD_BYTES), device)
+    head = sf3000_clone.build_head(image_f.read(sf3000_clone.HEAD_BYTES), device, volume.filesystem)
 
     if not args.worker and not _confirm_flash(device):
         emit_error("CONFIRMATION_REFUSED", "Écriture annulée : confirmation non reçue.")
@@ -1073,8 +1073,11 @@ def _clone_sf3000(args: argparse.Namespace, device: Device, image_f, volume) -> 
     emit_log(f"Préparation de {device.display} ({device.path}) : un seul espace sur toute la carte...")
     try:
         sf3000_clone.write_layout(device, head)
-        emit_log(f"Formatage exFAT (clusters de {sf3000_clone.CLUSTER_SIZE // 1024} Kio)...")
-        location = sf3000_clone.format_whole_card(device, volume.label)
+        if volume.filesystem == "fat32":
+            emit_log("Formatage FAT32, comme l'image (clusters de 32 Kio)...")
+        else:
+            emit_log(f"Formatage exFAT (clusters de {sf3000_clone.CLUSTER_SIZE // 1024} Kio)...")
+        location = sf3000_clone.format_whole_card(device, volume.label, volume.filesystem)
     except VolumeInUseError as exc:
         emit_error("VOLUME_IN_USE", str(exc))
         emit_done(False)

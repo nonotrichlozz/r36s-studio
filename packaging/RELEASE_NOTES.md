@@ -1,12 +1,13 @@
-## Nouveautés de la 0.1.36
+## Nouveautés de la 0.1.37
 
-- **Nouveau design « Atelier ».** Toute l'interface a été refaite : thème
-  clair, titres plus lisibles et une vraie R36S dessinée à droite.
-- **Mode assisté** : une question à la fois, avec ton avancée affichée sur
-  le côté, et trois grandes cartes pour choisir ta situation.
-- **Mode expert** : une barre latérale pour aller directement à « Ma
-  carte », « Par sécurité » ou « Outils », ta carte SD mise en avant en
-  haut, et les quatre étapes en cartes aux couleurs des boutons X, Y, A et B.
+- **Écran d'origine plus sûr.** Quand R36S Studio remet l'écran d'origine
+  de ta console, un fichier d'écran abîmé n'est plus jamais posé sur la
+  carte SD.
+- Sur une carte qui contient plusieurs fichiers d'écran, l'app choisit
+  celui que le système de la console utilise vraiment.
+- Chaque fichier copié sur la carte est relu, pour vérifier qu'il est
+  identique à l'original.
+- Un avertissement s'affiche avant d'essayer l'écran d'origine.
 
 ## Windows
 

@@ -120,6 +120,16 @@ STRINGS = {
     "no_info_title": "Aucune information trouvée",
     "no_info_message": "Le serveur n'a trouvé aucune information sur cette console.",
     "retry_button": "Réessayer",
+    "version_title": "Quelle version de {nom} as-tu ?",
+    "version_aide_r36sx": (
+        "Le numéro est écrit sur la carte électronique, à l'intérieur de la console "
+        "(par exemple « R36S-V2.7 »). Il peut aussi apparaître dans le menu Système "
+        "de la console, sur une ligne qui commence par « R36S- »."
+    ),
+    "version_sans_fiche": (
+        "La {nom} n'est pas encore prise en charge par R36S Studio. "
+        "N'installe pas les fichiers d'une autre version : ils ne lui conviennent pas."
+    ),
     # Aucune clé saisie : l'écran l'explique d'emblée plutôt que de rester
     # vide sous le champ de recherche -- sans bloquer (le catalogue vérifié
     # se consulte sans clé).

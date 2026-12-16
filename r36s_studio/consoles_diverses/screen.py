@@ -62,6 +62,7 @@ from .models import FicheConsole, Incompatible, OptionConsole
 from .procedures.fiche import NOMS_SYSTEMES, motif_desactivation, systeme_courant
 from .search_runner import ConsoleSearchRunner
 from .strings import friendly_error_message, tr
+from .variantes import ChoixVersion, Famille, famille_a_preciser
 
 MAX_REFERENCE_LENGTH = 64
 SLOW_SEARCH_WARNING_DELAY_MS = 15_000
@@ -518,13 +519,27 @@ class ConsolesDiversesScreen(Screen):
         no_licence_layout.addWidget(self._no_licence_button, alignment=Qt.AlignLeft)
         root.addWidget(self._no_licence_frame)
 
+        # Console qui existe en plusieurs versions (`variantes.py`, ex.
+        # « R36SX ») : on demande laquelle avant d'interroger le serveur.
+        self._version_frame = QWidget()
+        version_layout = QVBoxLayout(self._version_frame)
+        self._version_title = _plain_label("", role="title")
+        version_layout.addWidget(self._version_title)
+        self._version_help = _plain_label("", role="secondary", wrap=True)
+        version_layout.addWidget(self._version_help)
+        self._version_buttons_layout = QHBoxLayout()
+        version_layout.addLayout(self._version_buttons_layout)
+        self._version_no_fiche = _plain_label("", role="secondary", wrap=True)
+        version_layout.addWidget(self._version_no_fiche)
+        root.addWidget(self._version_frame)
+
         # Zones de message à leur hauteur naturelle, en haut : sans ça, tant
         # que la zone de résultat (seule extensible) est masquée, Qt étirait
         # chacune sur toute la hauteur -- titre, texte et boutons éparpillés
         # avec de grands vides entre eux (constaté au rendu). L'espace restant
         # va au ressort final, qui ne prend rien quand un résultat s'affiche
         # (facteur 0 contre 1 pour `_result_frame`).
-        for frame in (self._no_info_frame, self._error_frame, self._no_licence_frame):
+        for frame in (self._no_info_frame, self._error_frame, self._no_licence_frame, self._version_frame):
             frame.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         root.addStretch(0)
 
@@ -549,6 +564,7 @@ class ConsolesDiversesScreen(Screen):
         self._result_frame.setVisible(zone == "result")
         self._no_info_frame.setVisible(zone == "no_info")
         self._error_frame.setVisible(zone == "error")
+        self._version_frame.setVisible(zone == "version")
         # Logiciel gratuit depuis le 2026-11-05 : le serveur accepte la
         # recherche IA sans clé (mode « libre », quota par connexion). Le
         # cadre « Clé de licence » n'est donc plus jamais affiché ; une clé
@@ -565,6 +581,10 @@ class ConsolesDiversesScreen(Screen):
         reference = self._reference_edit.text().strip()
         if not reference:
             return
+        famille = famille_a_preciser(reference)
+        if famille is not None:
+            self._demander_version(famille)
+            return
         self._status_label.setText(tr("searching_status"))
         self._set_controls_enabled(False)
         self._show_zone("searching")
@@ -576,6 +596,30 @@ class ConsolesDiversesScreen(Screen):
         runner.finished.connect(runner.deleteLater)
         self._runner = runner
         runner.start()
+
+    def _demander_version(self, famille: Famille) -> None:
+        self._version_title.setText(tr("version_title").format(nom=famille.nom))
+        self._version_help.setText(tr(famille.aide_cle))
+        self._version_no_fiche.setVisible(False)
+        _clear_layout(self._version_buttons_layout)
+        for choix in famille.choix:
+            bouton = QPushButton(choix.libelle)
+            if choix.reference is not None:
+                bouton.setProperty("role", "primary")
+            bouton.clicked.connect(lambda _checked=False, c=choix: self._on_version_choisie(c))
+            self._version_buttons_layout.addWidget(bouton)
+        self._version_buttons_layout.addStretch()
+        self._show_zone("version")
+
+    def _on_version_choisie(self, choix: ChoixVersion) -> None:
+        if choix.reference is None:
+            self._version_no_fiche.setText(tr("version_sans_fiche").format(nom=choix.libelle))
+            self._version_no_fiche.setVisible(True)
+            return
+        # Le nom complet reste dans le champ : « Réessayer » relance la
+        # même version sans reposer la question.
+        self._reference_edit.setText(choix.reference)
+        self._lancer_recherche()
 
     def _on_slow_search_warning(self) -> None:
         self._status_label.setText(tr("searching_status_lente"))

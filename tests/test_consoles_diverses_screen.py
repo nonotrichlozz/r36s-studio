@@ -816,3 +816,63 @@ def test_header_shows_fabricant_line_when_known(qapp):
 
     labels = [label.text() for label in header.findChildren(QLabel)]
     assert "Fabricant Y" in labels
+
+
+# --- Console en plusieurs versions (R36SX) -----------------------------------
+
+
+def _version_buttons(screen) -> list:
+    return [b for b in screen._version_frame.findChildren(QPushButton) if not b.isHidden()]
+
+
+@pytest.mark.parametrize("saisie", ["R36SX", "r36sx", " R36 SX ", "R36-SX"])
+@patch("r36s_studio.consoles_diverses.screen.ConsoleSearchRunner")
+def test_r36sx_alone_asks_for_the_version_before_searching(mock_runner_cls, saisie, qapp):
+    screen = ConsolesDiversesScreen()
+    screen.show()
+    screen._reference_edit.setText(saisie)
+
+    screen._search_button.click()
+
+    mock_runner_cls.assert_not_called()
+    assert screen._version_frame.isVisible() is True
+    assert [b.text() for b in _version_buttons(screen)] == ["R36SX v2.6", "R36SX v2.7"]
+
+
+@patch("r36s_studio.consoles_diverses.screen.ConsoleSearchRunner")
+def test_choosing_r36sx_v27_searches_its_full_name(mock_runner_cls, qapp):
+    screen = ConsolesDiversesScreen()
+    screen._reference_edit.setText("R36SX")
+    screen._search_button.click()
+
+    next(b for b in _version_buttons(screen) if b.text() == "R36SX v2.7").click()
+
+    mock_runner_cls.assert_called_once()
+    assert mock_runner_cls.call_args[0][0] == "R36SX v2.7"
+    assert screen._reference_edit.text() == "R36SX v2.7"
+
+
+@patch("r36s_studio.consoles_diverses.screen.ConsoleSearchRunner")
+def test_choosing_r36sx_v26_says_not_supported_without_searching(mock_runner_cls, qapp):
+    screen = ConsolesDiversesScreen()
+    screen.show()
+    screen._reference_edit.setText("R36SX")
+    screen._search_button.click()
+
+    next(b for b in _version_buttons(screen) if b.text() == "R36SX v2.6").click()
+
+    mock_runner_cls.assert_not_called()
+    assert screen._version_no_fiche.isVisible() is True
+    assert "R36SX v2.6" in screen._version_no_fiche.text()
+
+
+@pytest.mark.parametrize("saisie", ["R36SX v2.7", "R36SX 2.7", "R36S"])
+@patch("r36s_studio.consoles_diverses.screen.ConsoleSearchRunner")
+def test_full_names_go_straight_to_the_server(mock_runner_cls, saisie, qapp):
+    screen = ConsolesDiversesScreen()
+    screen._reference_edit.setText(saisie)
+
+    screen._search_button.click()
+
+    mock_runner_cls.assert_called_once()
+    assert mock_runner_cls.call_args[0][0] == saisie

@@ -557,6 +557,8 @@ STRINGS_EN = {
     "file_back": "Back",
     "confirm_title": "Warning",
     "confirm_checkbox": "I understand that all the data on this card will be erased",
+    "confirm_typed_prompt": "To confirm, type the word {word}:",
+    "confirm_typed_word": "ERASE",
     "confirm_erase": "All the data on \"{display}\" ({size_go:.1f} GB) will be permanently erased.",
     "confirm_go": "Erase and write",
     "confirm_cancel": "Cancel",

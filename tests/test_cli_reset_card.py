@@ -329,3 +329,24 @@ def test_cmd_reset_card_worker_mode_skips_confirmation_prompt(mock_list, capsys)
         code = args.func(args)
 
     assert code == 0
+
+
+@patch("r36s_studio.__main__.eject_device")
+@patch("r36s_studio.__main__.format_reset_partition", return_value="K")
+@patch("r36s_studio.__main__.create_single_partition", return_value=ResetCardPlan(start_lba=2048, end_lba=4096))
+@patch("r36s_studio.__main__.erase_partition_table")
+@patch("r36s_studio.__main__.list_devices")
+def test_cmd_reset_card_no_eject_keeps_the_card_plugged(
+    mock_list, mock_erase, mock_create, mock_format, mock_eject, capsys
+):
+    """Installation de TreeFrogUI : la carte formatée reçoit ensuite des
+    fichiers, elle ne doit pas être éjectée."""
+    mock_list.return_value = [_make_device()]
+
+    args = _parse(["reset-card", "--device", "/dev/fake-disk-test-3", "--filesystem", "fat32", "--no-eject", "--worker"])
+    with patch("r36s_studio.__main__.check_fat32_feasible"):
+        code = args.func(args)
+
+    assert code == 0
+    mock_eject.assert_not_called()
+    assert '"ok": true' in capsys.readouterr().out

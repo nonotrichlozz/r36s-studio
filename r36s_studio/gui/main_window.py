@@ -57,7 +57,9 @@ from r36s_studio.consoles_diverses.screen import ConsolesDiversesScreen
 from r36s_studio.consoles_diverses.search_runner import ConsoleSearchRunner, FirmwareResolveRunner
 from r36s_studio.consoles_diverses.settings_dialog import ConsolesDiversesSettingsDialog
 from r36s_studio.consoles_diverses.strings import friendly_error_message as consoles_diverses_friendly_error_message
+from r36s_studio.consoles_diverses import treefrog as consoles_diverses_treefrog
 from r36s_studio.consoles_diverses.telechargement import Telechargement
+from r36s_studio.consoles_diverses.treefrog_screen import TreeFrogScreen
 from r36s_studio.detect import ARKOS_ONLY_STEPS, CardSystem, arkos_step_refusal, detect_card
 from r36s_studio.devices import Device, list_devices
 from r36s_studio.doublons import scan_cache as doublons_scan_cache
@@ -377,6 +379,28 @@ def _boot_sets_with_windows_elevation(
         return None, "ELEVATION_REFUSED"
     except OSError:
         return None, "IO_ERROR"
+
+
+def _treefrog_cards() -> List[consoles_diverses_treefrog.Carte]:
+    """Cartes proposées pour TreeFrogUI, hors du thread Qt : même filtre
+    `safety` que la fenêtre Choix de la carte (jamais un disque système),
+    sans ses effets de bord Qt. Racine : point de montage de l'unique
+    partition (une carte en plusieurs partitions n'est pas une carte HiChip)."""
+    cartes = []
+    for device in filter_devices(list_devices(), SafetyConfig()):
+        try:
+            partitions = list_partitions(device.path)
+        except Exception:  # PowerShell/diskutil/lsblk : carte simplement illisible
+            partitions = []
+        racine = partitions[0].mountpoint if len(partitions) == 1 else None
+        libre = None
+        if racine:
+            try:
+                libre = shutil.disk_usage(racine).free
+            except OSError:
+                racine = None
+        cartes.append(consoles_diverses_treefrog.Carte(device.path, device.display, device.size_bytes, racine, libre))
+    return cartes
 
 
 def _install_unisoc_drivers_with_elevation(zip_path: str, sha256: str, parent_hwnd: Optional[int]) -> tuple:
@@ -724,6 +748,11 @@ class MainWindow(QMainWindow):
         # elevation`), injecté, jamais appelé par le paquet lui-même.
         self._procedure_screen = ProcedureScreen()
         self._procedure_screen.set_installateur_pilotes(self._install_unisoc_drivers)
+        # Installation de TreeFrogUI sur la carte (`consoles_diverses/
+        # treefrog.py`) : même exception, liste des cartes (filtre `safety`),
+        # formatage FAT32 et éjection par le worker élevé, injectés.
+        self._treefrog_screen = TreeFrogScreen()
+        self._treefrog_screen.set_services(_treefrog_cards, self._treefrog_format, self._treefrog_eject)
         # Outil « Console Android » (android/, étape 1, docs/android-adb.md)
         # -- écran dédié, même principe que `_consoles_diverses_screen`
         # ci-dessus (pas un mode ad-hoc de `_main_view`) : détection en USB
@@ -774,6 +803,7 @@ class MainWindow(QMainWindow):
         self._root_stack.addWidget(self._fda_screen)
         self._root_stack.addWidget(self._consoles_diverses_screen)
         self._root_stack.addWidget(self._procedure_screen)
+        self._root_stack.addWidget(self._treefrog_screen)
         self._root_stack.addWidget(self._android_screen)
         self._root_stack.addWidget(self._doublons_folder_screen)
         self._root_stack.addWidget(self._doublons_scan_progress_screen)
@@ -942,6 +972,7 @@ class MainWindow(QMainWindow):
         self._consoles_diverses_screen.install_requested.connect(self._on_consoles_diverses_install_requested)
         self._consoles_diverses_screen.procedure_requested.connect(self._open_procedure)
         self._procedure_screen.back_requested.connect(self._open_consoles_diverses)
+        self._treefrog_screen.back_requested.connect(self._open_consoles_diverses)
         self._procedure_screen.android_requested.connect(self._open_android_screen)
         self._consoles_diverses_settings_dialog.settings_saved.connect(self._on_consoles_diverses_settings_saved)
 
@@ -3894,6 +3925,34 @@ class MainWindow(QMainWindow):
         self._procedure_screen.start(fiche_id, procedure, verifiee)
         self._root_stack.setCurrentWidget(self._procedure_screen)
 
+    def _open_treefrog(self, modele_id: str) -> None:
+        try:  # fenêtre parente des invites d'élévation, lue dans le thread Qt
+            self._treefrog_parent_hwnd: Optional[int] = int(self.winId())
+        except (RuntimeError, TypeError, ValueError):
+            self._treefrog_parent_hwnd = None
+        self._treefrog_screen.start(modele_id)
+        self._root_stack.setCurrentWidget(self._treefrog_screen)
+
+    def _treefrog_run_elevated(self, argv: List[str]) -> Tuple[bool, str]:
+        """Appelé depuis le thread `TreeFrogRunner` : bloque jusqu'à la fin
+        du worker élevé."""
+        print(f"[diagnostic] worker : {' '.join(argv)}", file=sys.stderr)
+        try:
+            ok, code = elevate.run_elevated_command(argv, getattr(self, "_treefrog_parent_hwnd", None))
+        except elevate.ElevationRefusedError:
+            return False, "ELEVATION_REFUSED"
+        except OSError:
+            return False, "ELEVATION_FAILED"
+        return ok, code or ""
+
+    def _treefrog_format(self, device_path: str) -> Tuple[bool, str]:
+        return self._treefrog_run_elevated(
+            ["reset-card", "--device", device_path, "--filesystem", "fat32", "--label", DEFAULT_RESET_LABEL, "--no-eject"]
+        )
+
+    def _treefrog_eject(self, device_path: str) -> Tuple[bool, str]:
+        return self._treefrog_run_elevated(["eject", "--device", device_path])
+
     def _install_unisoc_drivers(self, zip_path: str, sha256: str) -> tuple:
         """Appelé depuis le thread `PilotesRunner` : bloque jusqu'à la fin
         du worker élevé."""
@@ -4090,6 +4149,12 @@ class MainWindow(QMainWindow):
         fenêtre Confirmation habituelle (§2 n°6, jamais sautée). Le journal
         de bord est celui de `MainView`, dans l'habillage du mode courant
         (expert ou assisté, `ui_mode` jamais modifié)."""
+        treefrog_modele = getattr(option, "treefrog_modele", None)
+        if treefrog_modele:  # copie de fichiers sur la carte, pas un flash d'image
+            if getattr(option, "restriction_commerciale", False) and not _confirm_personal_use(self, option.nom):
+                return
+            self._open_treefrog(treefrog_modele)
+            return
         telechargement = getattr(option, "telechargement", None)
         if telechargement is None:
             return

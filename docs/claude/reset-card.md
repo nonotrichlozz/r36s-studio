@@ -78,6 +78,10 @@ cas où l'automontage ne s'en chargerait pas. La progression de ces quatre
 `{step_index, step_count, step_name}`) plutôt qu'une barre basée sur un
 débit — aucune estimation de temps n'a de sens pour un formatage.
 
+`--no-eject` (2026-12-16) : saute l'éjection, pour l'installation de
+TreeFrogUI qui copie ensuite des fichiers sur la carte formatée en FAT32
+(`consoles_diverses/treefrog.py`).
+
 ⚠️ **Point non vérifié à ce jour** : la branche Windows de ce mécanisme
 est confirmée sur du vrai matériel ; les branches macOS et Linux
 (y compris le montage best-effort) ne le sont pas, faute de matériel

@@ -268,12 +268,13 @@ def _build_option_widget(
         # GitHub »/« Ouvrir la page » selon l'URL (retouche visuelle).
         layout.addWidget(_link_widget(option.url), alignment=Qt.AlignLeft)
 
-    if on_install is not None and option.telechargement is not None:
-        # Téléchargement direct puis flash (`telechargement.py`) -- seulement
-        # pour une fiche vérifiée (`_build_options_section` ne passe
-        # `on_install` que dans ce cas) : une fiche IA ne propose jamais
-        # d'installation (docs/consoles-diverses-recherche.md).
-        install_button = QPushButton(tr("install_button"))
+    if on_install is not None and (option.telechargement is not None or option.treefrog_modele):
+        # Téléchargement direct puis flash (`telechargement.py`), ou copie de
+        # TreeFrogUI sur la carte (`treefrog.py`) -- seulement pour une fiche
+        # vérifiée (`_build_options_section` ne passe `on_install` que dans
+        # ce cas) : une fiche IA ne propose jamais d'installation
+        # (docs/consoles-diverses-recherche.md).
+        install_button = QPushButton(tr("treefrog_install_button" if option.treefrog_modele else "install_button"))
         install_button.setProperty("role", "primary")
         install_button.clicked.connect(lambda _checked=False, o=option: on_install(o))
         layout.addWidget(install_button, alignment=Qt.AlignLeft)

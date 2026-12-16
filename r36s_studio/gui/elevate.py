@@ -960,8 +960,18 @@ def run_elevated_install_unisoc_drivers(
     return result, (errors[0] if errors else None)
 
 
+def run_elevated_command(argv: List[str], parent_hwnd: Optional[int] = None) -> Tuple[bool, Optional[str]]:
+    """Commande du worker élevé lancée et attendue (installation de
+    TreeFrogUI : `reset-card --no-eject`, `eject`) : `(événement done
+    réussi, premier code d'erreur)`. Lève `ElevationRefusedError` si
+    l'invite est refusée."""
+    errors: List[str] = []
+    ok = _run_elevated_for_result(argv, "done", parent_hwnd, errors, field="ok")
+    return ok is True, (errors[0] if errors else None)
+
+
 def _run_elevated_for_result(
-    argv: List[str], event_type: str, parent_hwnd: Optional[int], errors: Optional[List[str]] = None
+    argv: List[str], event_type: str, parent_hwnd: Optional[int], errors: Optional[List[str]] = None, field: str = "result"
 ) -> Optional[dict]:
     fd, progress_path = tempfile.mkstemp(prefix="r36s_elevated_", suffix=".jsonl")
     os.close(fd)
@@ -977,7 +987,7 @@ def _run_elevated_for_result(
             if not isinstance(event, dict):
                 continue
             if event.get("type") == event_type and result is None:
-                result = event.get("result")
+                result = event.get(field)
             elif event.get("type") == "error" and errors is not None:
                 errors.append(str(event.get("code")))
         return result

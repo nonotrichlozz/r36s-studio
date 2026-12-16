@@ -803,6 +803,8 @@ STRINGS = {
     # Confirmation
     "confirm_title": "Attention",
     "confirm_checkbox": "Je comprends que toutes les données de cette carte seront effacées",
+    "confirm_typed_prompt": "Pour confirmer, tape le mot {word} :",
+    "confirm_typed_word": "EFFACER",
     "confirm_erase": "Toutes les données de « {display} » ({size_go:.1f} Go) seront définitivement effacées.",
     "confirm_go": "Effacer et écrire",
     "confirm_cancel": "Annuler",

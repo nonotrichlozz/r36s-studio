@@ -562,7 +562,7 @@ le paquet : `module_collection_mode` des trois `.spec`).
   réel : « Asterix (Europe) (En,Fr,De,Nl).chd » sur une console restée sur
   son système d'origine, menu cubegm des fausses R36S, qui lit
   `.img`/`.iso`/`.pbp` mais pas le `.chd`).
-  - **Quand** : case « Ma console ne lit pas les jeux PlayStation en
+  - **Quand** : sans rien cocher, tout `.chd` d'un dossier du menu d'origine (`filelist.csv` à côté, cas réel `D:\PS` : la case non cochée donnait « rien à convertir ») ; ailleurs, case « Ma console ne lit pas les jeux PlayStation en
     .chd… » de l'écran de choix (`build_convert_plan(chd_to_img=True)`),
     décochée par défaut, non mémorisée. Cochée : aucun disque n'est proposé
     en `.chd` (les deux sens s'annuleraient) ; `.7z` et 3DS inchangés.
@@ -581,6 +581,12 @@ le paquet : `module_collection_mode` des trois `.spec`).
     `.cue` ne cite que cette `.img` (chemin complet d'un ancien chdman
     ramené au nom seul). Puis `.img` et `.cue` renommés à côté, le `.chd`
     part dans `_originaux`.
+  - **Menu d'origine** (`filelist.csv`) : le menu n'affiche que les jeux de
+    cette liste. Virgules retirées du nom (`Asterix (Europe) (En Fr De Nl)`,
+    une virgule casserait la ligne) ; la ligne du `.chd` pointe vers l'`.img`,
+    ou une ligne `<img>,<titre>,<titre>` est ajoutée (UTF-8, BOM gardé, CRLF) ;
+    l'annulation la remet comme avant (`game_list` au journal). Un `.chd`
+    non coché ailleurs reste avec la raison `chd_box_unchecked`.
   - **Journal** : `created` = le `.cue`, `created_extras` = l'`.img` avec
     sa taille. Annulation : le `.chd` revient et les deux fichiers sont
     retirés, seulement s'ils ont gardé leur taille.

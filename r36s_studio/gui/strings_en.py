@@ -1210,7 +1210,13 @@ STRINGS_EN = {
         "Tick this for a console still on its original system (for example a fake R36S with its "
         "original games menu): it reads .img, .iso and .pbp files, but not .chd. Each .chd game "
         "becomes an .img file and a small .cue file, with the chdman tool. You can choose the "
-        "games folder, or the folder where your .chd file is."
+        "games folder, or the folder where your .chd file is. In the folder of an original games "
+        "menu (with a filelist.csv file), it's done even without ticking, and the game is added "
+        "to the menu's list."
+    ),
+    "tri_reason_chd_box_unchecked": (
+        "already a .chd: if your console can't read it, tick “My console can't read PlayStation "
+        "games in .chd” and try again"
     ),
     "tri_reason_img_exists": "an .img or .cue with the same name already exists",
     "tri_reason_chd_not_cd": "this .chd is not a PlayStation game disc (hard disk, Dreamcast…)",

@@ -108,6 +108,7 @@ __all__ = [
     "CHD_REASON",
     "IMG_REASON",
     "chd_kind",
+    "img_cue_target",
     "convert_chd_to_img",
     "CCI_REASON",
     "PS1_FOLDER_NAMES",
@@ -244,9 +245,18 @@ def build_convert_plan(
         else:
             plan.moves.append(move("convert"))
 
+    chd_files = [path for path in files if path.suffix.lower() == ".chd"]
     if chd_to_img:
-        _plan_chd_to_img(plan, [path for path in files if path.suffix.lower() == ".chd"], root_path, should_cancel)
+        _plan_chd_to_img(plan, chd_files, root_path, should_cancel)
     else:
+        # Menu d'origine (cubegm, `filelist.csv` à côté du jeu) : il ne lit
+        # jamais le `.chd`, la case n'a pas besoin d'être cochée (cas réel :
+        # dossier `PS` d'une fausse R36S, « rien à convertir »).
+        _plan_chd_to_img(plan, [path for path in chd_files if _in_cubegm_list(path)], root_path, should_cancel)
+        for path in chd_files:
+            if not _in_cubegm_list(path):
+                folder = path.parent.relative_to(root_path).as_posix()
+                plan.left_in_place.append(PlannedMove([path], None, folder, "chd_box_unchecked", "", _total_size([path])))
         _plan_discs(plan, [path for path in files if _in_ps1_folder(path)], root_path, should_cancel)
     _plan_3ds(plan, [path for path in files if _is_3ds_game(path)], root_path)
     return plan
@@ -311,6 +321,26 @@ def chd_kind(path: Path) -> Optional[str]:
     return "other"
 
 
+# Liste de jeux du menu d'origine des fausses R36S / SF3000 (cubegm) : un
+# `filelist.csv` dans le dossier de chaque console (`D:\PS\filelist.csv`).
+CUBEGM_LIST_NAME = "filelist.csv"
+
+
+def _in_cubegm_list(path: Path) -> bool:
+    return (path.parent / CUBEGM_LIST_NAME).is_file()
+
+
+def img_cue_target(source: Path) -> Path:
+    """Le `.cue` à écrire pour le `.chd` `source` (l'`.img` porte le même
+    nom). Dans un dossier du menu d'origine, les virgules du nom sont
+    retirées : une virgule couperait la ligne de `filelist.csv`
+    (« Asterix (Europe) (En,Fr,De,Nl) » → « Asterix (Europe) (En Fr De Nl) »)."""
+    stem = source.stem
+    if _in_cubegm_list(source):
+        stem = " ".join(stem.replace(",", " ").split())
+    return source.with_name(stem + ".cue")
+
+
 def _plan_chd_to_img(
     plan: SortPlan, files: List[Path], root_path: Path, should_cancel: Optional[Callable[[], bool]]
 ) -> None:
@@ -324,7 +354,7 @@ def _plan_chd_to_img(
             plan.left_in_place.append(move("chd_other_console"))
         elif chd_kind(path) != "cd":
             plan.left_in_place.append(move("chd_not_cd"))
-        elif path.with_suffix(".cue").exists() or path.with_suffix(".img").exists():
+        elif img_cue_target(path).exists() or img_cue_target(path).with_suffix(".img").exists():
             plan.left_in_place.append(move("img_exists"))
         else:
             plan.moves.append(move(IMG_REASON))
@@ -937,6 +967,7 @@ def _append_entry(
     created: Path,
     extras: Sequence[Tuple[Path, Path]] = (),
     created_extras: Sequence[Path] = (),
+    game_list: Optional[dict] = None,
 ) -> None:
     """`extras` : les autres fichiers du même jeu (pistes `.bin` d'un `.cue`)
     mis de côté avec lui -- remis ensemble, jamais l'un sans l'autre.
@@ -953,9 +984,71 @@ def _append_entry(
         record["extras"] = [{"source": str(extra_source), "destination": str(extra_dest)} for extra_source, extra_dest in extras]
     if created_extras:
         record["created_extras"] = [{"path": str(path), "size": path.stat().st_size} for path in created_extras]
+    if game_list:
+        record["game_list"] = game_list
     with open(journal, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(record, ensure_ascii=False) + "\n")
         handle.flush()
+
+
+def _read_cubegm_list(path: Path) -> Tuple[List[str], bool]:
+    """Lignes de `filelist.csv` (sans fin de ligne) et présence du BOM."""
+    raw = path.read_bytes()
+    bom = raw.startswith(b"\xef\xbb\xbf")
+    text = raw[3:].decode("utf-8", errors="replace") if bom else raw.decode("utf-8", errors="replace")
+    return [line for line in text.splitlines() if line.strip()], bom
+
+
+def _write_cubegm_list(path: Path, lines: List[str], bom: bool) -> None:
+    """Même format que le menu d'origine : UTF-8 (BOM gardé), CRLF."""
+    data = "".join(line + "\r\n" for line in lines).encode("utf-8")
+    temporary = path.with_name(path.name + ".r36s_tmp")
+    temporary.write_bytes((b"\xef\xbb\xbf" if bom else b"") + data)
+    os.replace(temporary, path)
+
+
+def _add_to_cubegm_list(chd: Path, img: Path) -> Optional[dict]:
+    """Le menu d'origine n'affiche que les jeux de `filelist.csv` : la ligne
+    du `.chd` (s'il y en avait une) pointe désormais vers l'`.img`, sinon une
+    ligne est ajoutée (`fichier,nom,nom`). Renvoie de quoi l'annuler
+    (`old`/`new`), ou `None` si la liste n'a pas pu être modifiée -- l'`.img`
+    reste, le jeu n'apparaît simplement pas dans le menu."""
+    path = chd.parent / CUBEGM_LIST_NAME
+    try:
+        lines, bom = _read_cubegm_list(path)
+        prefix = chd.name.lower() + ","
+        old = next((line for line in lines if line.lstrip("\ufeff").lower().startswith(prefix)), None)
+        title = img.stem.split(" (")[0].strip() or img.stem
+        if old is not None:
+            new = img.name + old.lstrip("\ufeff")[len(chd.name):]
+            lines[lines.index(old)] = new
+        else:
+            new = f"{img.name},{title},{title}"
+            lines.append(new)
+        _write_cubegm_list(path, lines, bom)
+    except OSError:
+        return None
+    return {"path": str(path), "old": old, "new": new}
+
+
+def _remove_from_cubegm_list(game_list: dict) -> None:
+    """Annulation : remet la ligne d'origine, ou retire celle ajoutée."""
+    path = Path(game_list["path"])
+    try:
+        lines, bom = _read_cubegm_list(path)
+    except OSError:
+        return
+    new, old = game_list.get("new"), game_list.get("old")
+    if new not in lines:
+        return
+    if old is not None:
+        lines[lines.index(new)] = old
+    else:
+        lines.remove(new)
+    try:
+        _write_cubegm_list(path, lines, bom)
+    except OSError:
+        pass
 
 
 def _set_aside(root: Path, members: Sequence[Path]) -> List[Tuple[Path, Path]]:
@@ -1009,7 +1102,10 @@ def apply_conversion(
             result.missing_sources.append(gone[0])
             continue
         source = move.members[0]
-        target = source.with_suffix(_TARGET_SUFFIX.get(move.reason, ".zip"))
+        if move.reason == IMG_REASON:
+            target = img_cue_target(source)
+        else:
+            target = source.with_suffix(_TARGET_SUFFIX.get(move.reason, ".zip"))
         also_created: List[Path] = [target.with_suffix(".img")] if move.reason == IMG_REASON else []
         if target.exists() or any(path.exists() for path in also_created):
             result.skipped_existing.append(move)
@@ -1045,7 +1141,10 @@ def apply_conversion(
                 return result
             continue
         consecutive_failures = 0
-        _append_entry(journal, source, moved[0][1], target, moved[1:], also_created)
+        game_list = None
+        if move.reason == IMG_REASON and _in_cubegm_list(source):
+            game_list = _add_to_cubegm_list(source, also_created[0])
+        _append_entry(journal, source, moved[0][1], target, moved[1:], also_created, game_list)
         result.moved_files += 1
         if on_progress is not None:
             on_progress(result.moved_files, total)
@@ -1092,6 +1191,8 @@ def undo_conversion(root: str, journal_name: str = CONVERT_JOURNAL_FILENAME) -> 
                     restored.append((pair_source, pair_original))
                 for made, _size in created_all:
                     made.unlink()
+                if entry.get("game_list"):
+                    _remove_from_cubegm_list(entry["game_list"])
             except OSError:
                 conflict = "move_failed"
                 for pair_source, pair_original in reversed(restored):  # tout ou rien

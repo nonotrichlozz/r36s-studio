@@ -1608,7 +1608,13 @@ STRINGS = {
         "À cocher pour une console restée sur son système d'origine (par exemple une fausse R36S "
         "au menu de jeux d'origine) : elle lit les .img, .iso et .pbp, mais pas les .chd. Chaque "
         "jeu .chd devient un fichier .img et un petit fichier .cue, avec l'outil chdman. Tu peux "
-        "choisir le dossier de jeux, ou celui où se trouve ton fichier .chd."
+        "choisir le dossier de jeux, ou celui où se trouve ton fichier .chd. Dans le dossier d'un "
+        "menu de jeux d'origine (avec un fichier filelist.csv), c'est fait même sans cocher, et le "
+        "jeu est ajouté à la liste du menu."
+    ),
+    "tri_reason_chd_box_unchecked": (
+        "déjà en .chd : si ta console ne le lit pas, coche la case « Ma console ne lit pas les jeux "
+        "PlayStation en .chd » et recommence"
     ),
     "tri_reason_img_exists": "un .img ou un .cue du même nom existe déjà",
     "tri_reason_chd_not_cd": "ce .chd n'est pas un disque de jeu PlayStation (disque dur, Dreamcast…)",

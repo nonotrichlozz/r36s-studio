@@ -209,3 +209,53 @@ def test_not_enough_space_stops_before_writing_anything(tmp_path, fake_chdman, m
     with pytest.raises(InsufficientDiskSpace):
         apply_conversion(plan)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["Game.chd"]
+
+
+def _cubegm_ps(tmp_path: Path, lines=("tekken3.img,Tekken 3,铁拳 3",)) -> Path:
+    """Dossier `PS` du menu d'origine (cas réel : D:\\PS d'une fausse R36S)."""
+    ps = tmp_path / "PS"
+    ps.mkdir()
+    (ps / "filelist.csv").write_bytes(b"\xef\xbb\xbf" + "".join(line + "\r\n" for line in lines).encode("utf-8"))
+    (ps / "tekken3.img").write_bytes(b"t")
+    _chd(ps / f"{ASTERIX}.chd")
+    return ps
+
+
+def test_in_the_original_menu_folder_the_chd_is_offered_without_the_box(tmp_path):
+    ps = _cubegm_ps(tmp_path)
+    plan = build_convert_plan(str(ps), "treefrogui")
+    assert [(m.members[0].name, m.reason) for m in plan.moves] == [(f"{ASTERIX}.chd", IMG_REASON)]
+
+
+def test_elsewhere_an_unchecked_box_explains_why_the_chd_is_left(tmp_path):
+    _chd(tmp_path / "jeux" / "Game.chd")
+    plan = build_convert_plan(str(tmp_path), "treefrogui")
+    assert plan.moves == []
+    assert [m.reason for m in plan.left_in_place] == ["chd_box_unchecked"]
+
+
+def test_original_menu_gets_a_name_without_commas_and_a_new_list_line(tmp_path, fake_chdman):
+    ps = _cubegm_ps(tmp_path)
+    apply_conversion(build_convert_plan(str(ps), "treefrogui"))
+
+    new = "Asterix (Europe) (En Fr De Nl)"
+    assert (ps / f"{new}.img").is_file() and (ps / f"{new}.cue").is_file()
+    assert f'FILE "{new}.img"' in (ps / f"{new}.cue").read_text()
+    raw = (ps / "filelist.csv").read_bytes()
+    assert raw.startswith(b"\xef\xbb\xbf") and raw.count(b"\r\n") == 2
+    assert raw.decode("utf-8-sig").splitlines() == ["tekken3.img,Tekken 3,铁拳 3", f"{new}.img,Asterix,Asterix"]
+
+    undo_conversion(str(ps))
+    assert (ps / "filelist.csv").read_bytes().decode("utf-8-sig").splitlines() == ["tekken3.img,Tekken 3,铁拳 3"]
+    assert (ps / f"{ASTERIX}.chd").is_file() and not (ps / f"{new}.img").exists()
+
+
+def test_an_existing_list_line_for_the_chd_now_points_to_the_img(tmp_path, fake_chdman):
+    ps = tmp_path / "PS"
+    ps.mkdir()
+    (ps / "filelist.csv").write_text("Game.chd,Super Game,超级\r\n", encoding="utf-8")
+    _chd(ps / "Game.chd")
+    apply_conversion(build_convert_plan(str(ps), "treefrogui"))
+    assert (ps / "filelist.csv").read_text(encoding="utf-8").splitlines() == ["Game.img,Super Game,超级"]
+    undo_conversion(str(ps))
+    assert (ps / "filelist.csv").read_text(encoding="utf-8").splitlines() == ["Game.chd,Super Game,超级"]

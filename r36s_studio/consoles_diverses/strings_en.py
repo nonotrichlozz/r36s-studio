@@ -107,6 +107,16 @@ STRINGS_EN = {
     "no_info_title": "No information found",
     "no_info_message": "The server found no information about this console.",
     "retry_button": "Try again",
+    "version_title": "Which {nom} version do you have?",
+    "version_aide_r36sx": (
+        "The number is printed on the circuit board, inside the console "
+        "(for example \"R36S-V2.7\"). It may also appear in the console's System menu, "
+        "on a line starting with \"R36S-\"."
+    ),
+    "version_sans_fiche": (
+        "The {nom} is not supported by R36S Studio yet. "
+        "Don't install the files made for another version: they don't suit it."
+    ),
     "no_licence_title": "License key",
     "no_licence_message": (
         "Consoles already in the catalog can be looked up without a key. To look up a console that is "

@@ -401,6 +401,22 @@ vérification dans un dossier de l'ordinateur. **Jamais lancé sur une vraie
 carte ni sur la console** : formatage FAT32 suivi de la copie, temps réel sur
 carte SD (18 397 fichiers avec `fsync`), démarrage sur TreeFrogUI.
 
+## Console en plusieurs versions : la question avant la recherche (2026-12-16)
+
+Le serveur ne trouve une fiche que sur le nom, l'id ou un alias **exact**
+(`r36s-studio-cloud`, `findInIndex` : casse, accents et espaces ignorés,
+rien d'autre) : « R36SX » seul ne trouvait pas « R36SX v2.7 ». L'alias
+« R36SX » n'est volontairement pas ajouté au catalogue : la sauvegarde et le
+réglage TreeFrogUI de cette fiche sont propres à la v2.7. `variantes.py::
+FAMILLES` liste les noms qui demandent une version (majuscules, espaces,
+tirets et points ignorés) : l'écran affiche « Quelle version… ? », une aide
+pour la trouver sur la console, un bouton par version. Une version avec
+`reference` lance la recherche de son nom complet (laissé dans le champ) ;
+une version sans fiche (R36SX v2.6) affiche « pas encore prise en charge »
+sans interroger le serveur (une fiche IA d'un modèle si proche pourrait
+proposer les fichiers de l'autre). Ajouter la v2.6 : sa fiche au catalogue
+et sa `reference` dans `FAMILLES`.
+
 ## Hors périmètre (étape 1)
 
 Analyse de carte SD (`detection_sd` du schéma non affiché), options sans

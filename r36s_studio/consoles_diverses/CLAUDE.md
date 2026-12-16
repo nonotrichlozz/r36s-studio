@@ -397,9 +397,11 @@ bouton). Première fiche : `r36sx-v27` (carte mère « R36S-V2.7
 
 **Vérifié** : sur les vrais fichiers (sauvegarde Drive et
 `TreeFrogUI_v2.0.0_f.zip`), restauration + installation + déplacement +
-vérification dans un dossier de l'ordinateur. **Jamais lancé sur une vraie
-carte ni sur la console** : formatage FAT32 suivi de la copie, temps réel sur
-carte SD (18 397 fichiers avec `fsync`), démarrage sur TreeFrogUI.
+vérification dans un dossier de l'ordinateur. **Vérifié sur la console
+(2026-12-16)** : installation lancée depuis l'app sur une vraie carte, la
+console démarre ; recherche « R36SX » puis choix de la version vus aussi.
+Non relevés : le parcours exact suivi (formatage FAT32 ou carte déjà prête),
+le temps réel de copie, la mise à jour par `update.zip`.
 
 ## Console en plusieurs versions : la question avant la recherche (2026-12-16)
 

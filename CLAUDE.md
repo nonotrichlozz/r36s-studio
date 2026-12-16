@@ -332,10 +332,10 @@ Détail et bancs de test : `docs/claude/testing.md`.
   sur carte ROCKNIX -- jamais lancés sur la console (`firmwares-flash.md`,
   `imaging.md`).
 - Installation de TreeFrogUI sur une R36SX v2.7 (Consoles diverses,
-  `consoles_diverses/treefrog.py`, 2026-12-16) : vérifiée sur les vrais
-  fichiers dans un dossier de l'ordinateur, jamais sur une vraie carte
-  (formatage FAT32 puis copie de la sauvegarde) ni au démarrage de la
-  console (`consoles_diverses/CLAUDE.md`).
+  `consoles_diverses/treefrog.py`) : installée depuis l'app sur une vraie
+  carte, la console démarre (2026-12-16) ; parcours exact (carte d'usine
+  formatée ou carte déjà prête, mise à jour par `update.zip`) non relevé
+  (`consoles_diverses/CLAUDE.md`).
 - Console Android, « Installer sur ma console » (`android/apk.py`, applications
   d'une fiche par `adb install -r`, 2026-11-15) : jamais lancé sur une console.
   Fiche Retroid Pocket Flip 2 / Recompa : lien de téléchargement non ouvert,

@@ -1,12 +1,14 @@
-## Nouveautés de la 0.1.38
+## Nouveautés de la 0.1.39
 
-- **TreeFrogUI sur la R36SX v2.7.** Dans « Consoles diverses », la fiche
-  de la R36SX v2.7 propose maintenant d'installer TreeFrogUI sur ta carte
-  SD. R36S Studio télécharge tout ce qu'il faut, vérifie chaque fichier
-  avant de toucher à la carte, puis te guide jusqu'au premier démarrage.
-- Si ta carte contient déjà TreeFrogUI, l'app propose de le mettre à jour.
-- Rappel de la 0.1.37 : l'écran d'origine de la console est remis plus
-  sûrement (fichier abîmé jamais posé, copie relue).
+- **Trouver la R36SX plus facilement.** Dans « Consoles diverses », il
+  suffit maintenant de taper « R36SX ». L'app te demande ensuite quelle
+  version tu as (v2.6 ou v2.7) et t'explique où lire le numéro sur ta
+  console.
+- La R36SX v2.7 mène directement à sa fiche, avec l'installation de
+  TreeFrogUI. La v2.6 n'est pas encore prise en charge : l'app le dit,
+  pour éviter d'installer des fichiers qui ne lui conviennent pas.
+- Rappel de la 0.1.38 : installation de TreeFrogUI sur la carte SD de la
+  R36SX v2.7, testée jusqu'au démarrage de la console.
 
 ## Windows
 

@@ -558,6 +558,34 @@ le paquet : `module_collection_mode` des trois `.spec`).
     n'est touché, l'entrée reste).
   - Vérifié avec un `chdman` simulé (tests) et un faux `chdman` en script ;
     **pas encore avec le vrai `chdman` sur un vrai jeu PS1**.
+- **`.chd` → `.img` + `.cue`, sens inverse** (ajouté le 2026-12-16, cas
+  réel : « Asterix (Europe) (En,Fr,De,Nl).chd » sur une console restée sur
+  son système d'origine, menu cubegm des fausses R36S, qui lit
+  `.img`/`.iso`/`.pbp` mais pas le `.chd`).
+  - **Quand** : case « Ma console ne lit pas les jeux PlayStation en
+    .chd… » de l'écran de choix (`build_convert_plan(chd_to_img=True)`),
+    décochée par défaut, non mémorisée. Cochée : aucun disque n'est proposé
+    en `.chd` (les deux sens s'annuleraient) ; `.7z` et 3DS inchangés.
+  - **Où** : tout `.chd` du dossier choisi, quel que soit le nom du dossier
+    (le cas réel était posé hors de tout dossier `psx`), **si son en-tête
+    dit CD** (`chd_kind` : métadonnées `CHT2`/`CHTR`/`CHCD` ; v3 à v5).
+    Laissés tels quels : disque dur d'arcade (`GDDD`), GD-ROM Dreamcast,
+    DVD (`chd_not_cd`) ; `.chd` dans un dossier d'une autre console à CD ou
+    d'arcade (`_OTHER_CD_FOLDER_NAMES` : `segacd`, `saturn`, `mame`…,
+    `chd_other_console`) ; `.img` ou `.cue` du même nom déjà là
+    (`img_exists`).
+  - **Conversion** : place vérifiée (taille logique du `.chd`) ; `chdman
+    verify -i X.chd` d'abord (un `.chd` abîmé n'est jamais extrait), puis
+    `chdman extractcd -i X.chd -o <caché>/X.cue -ob <caché>/X.img` (une
+    seule `.img` pour toutes les pistes). Contrôlé : `.img` non vide, le
+    `.cue` ne cite que cette `.img` (chemin complet d'un ancien chdman
+    ramené au nom seul). Puis `.img` et `.cue` renommés à côté, le `.chd`
+    part dans `_originaux`.
+  - **Journal** : `created` = le `.cue`, `created_extras` = l'`.img` avec
+    sa taille. Annulation : le `.chd` revient et les deux fichiers sont
+    retirés, seulement s'ils ont gardé leur taille.
+  - Vérifié avec un `chdman` simulé ; **pas encore avec le vrai `chdman`
+    ni sur la console**.
 - **Jeux 3DS → `.cci` décrypté** (ajouté le 2026-12-14, cas réel : un
   `.cia` crypté installé dans Azahar sur une Anbernic RG406V apparaît dans
   la liste mais ne démarre pas ; Azahar affiche « Les fichiers cryptés et

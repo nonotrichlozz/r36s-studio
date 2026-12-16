@@ -692,6 +692,13 @@ class ConvertScreen(TriScreen):
 
     def _build_choose_options(self, root: QVBoxLayout) -> None:
         self._add_firmware_row(root)
+        # Sens inverse : .chd → .img + .cue, pour une console restée sur son
+        # système d'origine (fausses R36S au menu cubegm), qui ne lit pas le .chd.
+        self._chd_to_img_check = QCheckBox(self._t("chd_to_img_check"))
+        root.addWidget(self._chd_to_img_check)
+        chd_to_img_hint = _secondary()
+        chd_to_img_hint.setText(self._t("chd_to_img_hint"))
+        root.addWidget(chd_to_img_hint)
         # Disques PlayStation → .chd : l'outil chdman (MAME) doit être sur
         # l'ordinateur. Dit clairement s'il y est, sinon explique quoi faire
         # et ouvre la page de téléchargement.
@@ -805,7 +812,13 @@ class ConvertScreen(TriScreen):
         self._update_rom_converto_status()
 
     def _plan_builder(self, path: str):
-        return partial(build_convert_plan, path, self.selected_firmware(), DEFAULT_DOUBLONS_IGNORED_FOLDERS)
+        return partial(
+            build_convert_plan,
+            path,
+            self.selected_firmware(),
+            DEFAULT_DOUBLONS_IGNORED_FOLDERS,
+            chd_to_img=self._chd_to_img_check.isChecked(),
+        )
 
     def _preview_summary(self, plan: SortPlan) -> str:
         if not plan.moves:

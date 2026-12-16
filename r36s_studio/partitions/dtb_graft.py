@@ -117,6 +117,19 @@ def properties(data: bytes) -> Dict[Tuple[str, str], bytes]:
     return {(path, name): value for token, path, name, value, _s, _e in _walk(data) if token == FDT_PROP}
 
 
+def root_compatible(data: bytes) -> Optional[str]:
+    """Premier `compatible` du nœud racine (identifiant de carte mère),
+    `None` si le fichier n'est pas un .dtb lisible ou n'en a pas -- ex.
+    fichier abîmé lu sur une carte d'origine défaillante."""
+    try:
+        value = properties(data).get(("", "compatible"))
+    except InvalidDtb:
+        return None
+    if not value:
+        return None
+    return value.split(b"\0", 1)[0].decode("ascii", errors="replace") or None
+
+
 def panel_node(props: Dict[Tuple[str, str], bytes]) -> Optional[str]:
     """Chemin du nœud de l'écran (`…/panel@…` portant `panel-init-sequence`),
     `None` s'il n'y en a pas exactement un."""
@@ -183,4 +196,4 @@ def graft_panel(base: bytes, donor: bytes) -> Optional[bytes]:
     return header + base[HEADER_SIZE:off_struct] + bytes(out) + strings
 
 
-__all__ = ["InvalidDtb", "graft_panel", "has_panel", "panel_node", "properties"]
+__all__ = ["InvalidDtb", "graft_panel", "has_panel", "panel_node", "properties", "root_compatible"]

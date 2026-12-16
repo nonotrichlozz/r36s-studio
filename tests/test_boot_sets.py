@@ -14,6 +14,7 @@ from r36s_studio import config
 from r36s_studio.devices import Device
 from r36s_studio.partitions import boot_sets
 from r36s_studio.partitions.locate import PartitionInfo
+from tests.test_dtb_graft import tiny_dtb
 
 
 def _boot(tmp_path):
@@ -260,14 +261,14 @@ def test_cli_import_from_computer_folder(tmp_path, capsys):
         (root / name).write_bytes(b"darkosen")
     saved = tmp_path / "sd original"
     saved.mkdir()
-    (saved / "rg351mp-kernel.dtb").write_bytes(b"usine-uboot")
-    (saved / "rk3326-r35s-linux.dtb").write_bytes(b"usine-noyau")
+    (saved / "rg351mp-kernel.dtb").write_bytes(tiny_dtb("usine-uboot"))
+    (saved / "rk3326-r35s-linux.dtb").write_bytes(tiny_dtb("usine-noyau"))
     (saved / "._rg351mp-kernel.dtb").write_bytes(b"macos")
 
     assert _run_cli(["--import", str(saved)], root) == 0
     result = _result(capsys.readouterr().out)
     assert result["sets"][0]["set_id"] == boot_sets.ORIGINAL_SCREEN_DIR
-    assert (root / "ecran-d-origine" / "rg351mp-uboot.dtb").read_bytes() == b"usine-uboot"
+    assert (root / "ecran-d-origine" / "rg351mp-uboot.dtb").read_bytes() == tiny_dtb("usine-uboot")
     assert sorted(p.name for p in (root / "ecran-d-origine").iterdir()) == ["rg351mp-uboot.dtb", "rk3326-r36s-linux.dtb"]
 
     empty = tmp_path / "vide"

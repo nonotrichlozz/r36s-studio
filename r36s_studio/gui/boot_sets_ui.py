@@ -111,8 +111,10 @@ class BootSetsRunner(QThread):
             folder = self._action[1]
             if not screen_backup.has_screen_files(folder):
                 raise _ImportRefused("import_no_dtb")  # dossier vérifié avant le BOOT : jamais d'élévation pour rien
-            if screen_backup.install_original_screen(folder, root) is None:
+            names = screen_backup.install_original_screen(folder, root)
+            if names is None:
                 raise _ImportRefused("import_unsupported")
+            return {**boot_sets.describe(root), "placed": screen_backup.placement_lines(folder, names)}
         return boot_sets.describe(root)
 
 
@@ -277,7 +279,10 @@ class BootSetsDialog(Dialog):
 
     def _on_try(self) -> None:
         self._pending_set, self._restore_pending = self._selected(), False
-        self._confirm_text.setText(tr("boot_sets_confirm_text", name=self._name(self._pending_set)))
+        text = tr("boot_sets_confirm_text", name=self._name(self._pending_set))
+        if self._pending_set == boot_sets.ORIGINAL_SCREEN_DIR:
+            text += "\n\n" + tr("boot_sets_original_screen_warning")
+        self._confirm_text.setText(text)
         self._message.setText("")
         self._pages.setCurrentWidget(self._confirm_page)
 

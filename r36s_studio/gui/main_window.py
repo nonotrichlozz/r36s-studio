@@ -3108,6 +3108,8 @@ class MainWindow(QMainWindow):
         elif action[:1] == ["--import"]:
             self._log_panel.append_log(tr("boot_sets_imported_log"))
             self._log_panel.append_log(action[1])
+            for line in result.get("placed", []):
+                self._log_panel.append_log(line)
         trials = self._app_config.boot_set_trials.get(card_id, []) if card_id else []
         self._boot_sets_dialog.set_result(result, trials, just_applied=just_applied)
         if action[:1] == ["--import"]:

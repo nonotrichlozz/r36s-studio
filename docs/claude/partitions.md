@@ -388,6 +388,37 @@ seul un démarrage réel le dit.
   `boot_set_trials` tant que le jeu n'est pas appliqué. Limite connue : un
   essai déjà noté sur `ecran-d-origine` reste attaché à ce nom si un autre
   dossier est importé ensuite.
+- **Compléments du 2026-12-15** (demande « Récupérer l'écran d'origine ») :
+  - **`.dtb` abîmés jamais posés** : seuls les `.dtb` lisibles avec un
+    `compatible` racine (`dtb_graft.root_compatible`) sont posés ou choisis
+    (`_usable_screen_files` : `install_original_screen`, `knulli_donor`,
+    `has_screen_files`). Tous abîmés : `IMPORT_NO_DTB` (« aucun fichier
+    d'écran utilisable »). La sauvegarde avant flash, elle, garde tout tel
+    quel. Les 9 `.dtb` réels de `Ecrans d'origine/` passent.
+  - **Départage par le `boot.ini` de la carte flashée** (`target_names`,
+    3e critère après le rôle et le modèle) : un BOOT ArkOS a deux `.dtb`
+    noyau `rk3326-*`, seul celui écrit en toutes lettres dans son
+    `boot.ini` (hors `#`, `load … ${dtb_loadaddr}`/`${fdt_addr_r}` ou
+    `setenv`) est retenu. Nom construit (`${model}`) ou `boot.ini` absent :
+    rien n'est deviné, nom d'origine gardé (pas de refus : dArkOSen, vérifié
+    sur console, se passe du `boot.ini`). Le `.dtb` d'u-boot n'est jamais
+    dans le `boot.ini` : rôle et modèle seulement.
+  - **Copie relue** : `boot_sets._copy_atomic` compare le SHA-256 du
+    fichier écrit à la source avant `os.replace` ; écart = `OSError`
+    (`IO_ERROR`), fichier de la carte intact. Aussi pour la pose dans
+    `ecran-d-origine/` (avant : `shutil.copyfile` sans `fsync`). Relecture
+    probablement servie par le cache du système, pas par la carte.
+  - **Journal** : `screen_backup.placement_lines` (chemin source,
+    `compatible` lu, nom posé), émis par le worker et renvoyé dans
+    `boot_sets_result["placed"]` (le journal de la fenêtre ne voit pas les
+    lignes d'un worker élevé).
+  - **Avertissement** avant d'essayer l'écran d'origine
+    (`boot_sets_original_screen_warning`, page de confirmation) : écran et
+    boutons devraient marcher, certaines fonctions du nouveau système
+    (« R36S Control » de dArkOSRE) peut-être plus ; seulement si la console
+    n'est pas dans la liste des modèles du système.
+  - Pas de `.bak` à côté du fichier : le retour en arrière reste
+    `r36s-studio/origine/` + « Revenir à l'écran d'origine » (jamais écrasé).
 
 
 ## Carte KNULLI R36S (`boot_sets.knulli_kernel_dtb`, 2026-10-19)

@@ -618,8 +618,8 @@ def _install_original_screen_after_flash(device: Device, saved_dir: str, rocknix
         emit_log(f"Fichiers gardés sur l'ordinateur : {saved_dir}")
         return
     emit_log("Écran d'origine reposé sur la carte : proposé en premier dans « Choisir l'écran de la console ».")
-    for original, placed in names.items():
-        emit_log(f"{original} -> {screen_backup.ORIGINAL_SCREEN_DIR}/{placed}")
+    for line in screen_backup.placement_lines(saved_dir, names):
+        emit_log(line)
     if applied:
         emit_log("Écran de ta console appliqué sur la carte KNULLI : l'image doit s'afficher dès le premier démarrage.")
 
@@ -1421,6 +1421,7 @@ def _run_boot_sets(args: argparse.Namespace) -> int:
         return 1
 
     root = partition.mountpoint
+    placed: List[str] = []
     try:
         if args.apply:
             emit_log(f"Essai du jeu « {args.apply} » sur le BOOT de {device.display}")
@@ -1437,9 +1438,12 @@ def _run_boot_sets(args: argparse.Namespace) -> int:
             if names is None:
                 emit_error("IMPORT_UNSUPPORTED", f"Aucun .dtb à la racine du BOOT de {device.display}")
                 return 1
-            for original, placed in names.items():
-                emit_log(f"{original} -> {screen_backup.ORIGINAL_SCREEN_DIR}/{placed}")
+            placed = screen_backup.placement_lines(args.import_dir, names)
+            for line in placed:
+                emit_log(line)
         result = boot_sets.describe(root)
+        if placed:
+            result["placed"] = placed  # journal de la fenêtre : les lignes du worker élevé n'y vont pas
     except (boot_sets.UnknownBootSet, boot_sets.OriginalsMissing) as exc:
         emit_error("SOURCE_NOT_FOUND", str(exc))
         return 1

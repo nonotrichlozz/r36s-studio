@@ -7351,3 +7351,41 @@ def test_failed_download_after_a_click_falls_back_to_the_release_page(mock_list,
     with patch("r36s_studio.gui.main_window.webbrowser.open") as mock_open:
         window._on_update_download_failed("réseau coupé")
     mock_open.assert_called_once_with(update_check.STORE_URL)
+
+
+@patch("r36s_studio.gui.main_window.app_config.save_config")
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=_EXPERT_MODE_CONFIG)
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_treefrogui_option_opens_its_screen_and_formats_fat32_without_eject(
+    mock_list, mock_filter, mock_load, mock_save, qapp
+):
+    """Option TreeFrogUI d'une fiche (copie de fichiers, pas un flash) :
+    usage personnel accepté, puis son propre écran ; le formatage passe par
+    le worker élevé, en FAT32, carte laissée branchée."""
+    from r36s_studio.consoles_diverses.models import OptionConsole
+
+    option = OptionConsole(
+        nom="TreeFrogUI",
+        description="d",
+        source_url="https://github.com/tzubertowski/TreeFrogUI",
+        restriction_commerciale=True,
+        treefrog_modele="r36sx-v2.7",
+    )
+    window = MainWindow()
+    with patch.object(window._treefrog_screen, "_rafraichir"), patch(
+        "r36s_studio.gui.main_window._confirm_personal_use", return_value=True
+    ) as accord:
+        window._on_consoles_diverses_install_requested(option, "R36SX v2.7")
+    accord.assert_called_once_with(window, "TreeFrogUI")
+    assert window._root_stack.currentWidget() is window._treefrog_screen
+
+    with patch("r36s_studio.gui.main_window.elevate.run_elevated_command", return_value=(True, None)) as run:
+        assert window._treefrog_format("\\\\.\\PhysicalDrive9902") == (True, "")
+    argv = run.call_args.args[0]
+    assert argv[:3] == ["reset-card", "--device", "\\\\.\\PhysicalDrive9902"]
+    assert argv[argv.index("--filesystem") + 1] == "fat32" and "--no-eject" in argv
+    with patch(
+        "r36s_studio.gui.main_window.elevate.run_elevated_command", side_effect=elevate.ElevationRefusedError()
+    ):
+        assert window._treefrog_eject("\\\\.\\PhysicalDrive9902") == (False, "ELEVATION_REFUSED")

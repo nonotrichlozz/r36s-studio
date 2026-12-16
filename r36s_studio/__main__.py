@@ -979,14 +979,19 @@ def cmd_reset_card(args: argparse.Namespace) -> int:
             # qu'elle était parfaitement formatée.
             emit_log(f"La carte est disponible sous {drive_letter}:.")
 
-        emit_step_progress(3, _RESET_CARD_STEP_COUNT, "Éjection de la carte…")
-        emit_log("Éjection automatique de la carte...")
-        try:
-            eject_device(device.path)
-        except Exception as exc:
-            emit_log(f"Éjection automatique impossible : {exc}", level="warning")
+        if args.no_eject:
+            # Installation de TreeFrogUI (`consoles_diverses/treefrog.py`) :
+            # la carte reçoit ensuite des fichiers, elle doit rester là.
+            emit_log("Carte laissée branchée : des fichiers vont y être copiés.")
         else:
-            emit_log(f"{device.display} peut maintenant être retirée en toute sécurité.")
+            emit_step_progress(3, _RESET_CARD_STEP_COUNT, "Éjection de la carte…")
+            emit_log("Éjection automatique de la carte...")
+            try:
+                eject_device(device.path)
+            except Exception as exc:
+                emit_log(f"Éjection automatique impossible : {exc}", level="warning")
+            else:
+                emit_log(f"{device.display} peut maintenant être retirée en toute sécurité.")
 
         emit_step_progress(_RESET_CARD_STEP_COUNT, _RESET_CARD_STEP_COUNT, "Terminé.")
         emit_done(True)
@@ -1727,6 +1732,11 @@ def build_parser() -> argparse.ArgumentParser:
             "Système de fichiers du volume créé (défaut : exfat) -- fat32 quand le "
             "système de la console l'exige (ex. consoles anciennes sans exFAT)"
         ),
+    )
+    reset_card_parser.add_argument(
+        "--no-eject",
+        action="store_true",
+        help="Laisse la carte branchée à la fin (des fichiers vont y être copiés)",
     )
     reset_card_parser.add_argument(
         "--max-size",

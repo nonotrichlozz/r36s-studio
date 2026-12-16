@@ -37,6 +37,7 @@ from typing import Any, Dict, List, NoReturn, Optional
 from r36s_studio.gui import logs as gui_logs
 
 from .procedures.fiche import Procedure, procedures_depuis_json
+from . import treefrog
 from .telechargement import Telechargement, telechargement_depuis_json
 
 
@@ -56,6 +57,9 @@ class OptionConsole:
     # Téléchargement direct (`telechargement.py`) -- `None` quand la fiche
     # ne décrit aucune image téléchargeable pour cette option.
     telechargement: Optional[Telechargement] = None
+    # Installation de TreeFrogUI sur la carte (`treefrog.py`) : identifiant
+    # d'un modèle actif de `treefrog.MODELES`, sinon `None`.
+    treefrog_modele: Optional[str] = None
 
 
 @dataclass
@@ -145,6 +149,17 @@ def _telechargement_de_l_option(data: dict) -> Optional[Telechargement]:
     return telechargement_depuis_json(data.get("telechargement"))
 
 
+def _treefrog_de_l_option(data: dict) -> Optional[str]:
+    """`installation: {"source": "treefrogui", "modele": "<id>"}` -- source
+    inconnue des versions antérieures (`telechargement_depuis_json` rend
+    `None`) : elles n'affichent aucun bouton."""
+    installation = data.get("installation")
+    if not isinstance(installation, dict) or installation.get("source") != "treefrogui":
+        return None
+    modele = treefrog.modele_actif(installation.get("modele"))
+    return modele.id if modele is not None else None
+
+
 def _option_depuis_json(data: Any) -> Optional[OptionConsole]:
     if not isinstance(data, dict):
         return None
@@ -160,6 +175,7 @@ def _option_depuis_json(data: Any) -> Optional[OptionConsole]:
         licence_a_verifier=bool(data.get("licence_a_verifier", False)),
         restriction_commerciale=bool(data.get("restriction_commerciale", False)),
         telechargement=_telechargement_de_l_option(data),
+        treefrog_modele=_treefrog_de_l_option(data),
     )
 
 

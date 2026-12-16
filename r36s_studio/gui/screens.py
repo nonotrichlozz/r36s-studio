@@ -2264,6 +2264,16 @@ class ConfirmDialog(Dialog):
         self._checkbox = QCheckBox(tr("confirm_checkbox"))
         self._checkbox.stateChanged.connect(self._update_go_enabled)
         layout.addWidget(self._checkbox)
+        # Mot à taper en plus de la case (installation de TreeFrogUI : la
+        # carte est formatée), absent des autres flux.
+        self._typed_word: Optional[str] = None
+        self._typed_label = QLabel()
+        self._typed_label.setWordWrap(True)
+        self._typed_label.setProperty("role", "dangerMessage")
+        self._typed = QLineEdit()
+        self._typed.textChanged.connect(self._update_go_enabled)
+        layout.addWidget(self._typed_label)
+        layout.addWidget(self._typed)
         layout.addStretch()
 
         buttons = QHBoxLayout()
@@ -2280,14 +2290,25 @@ class ConfirmDialog(Dialog):
         self.resize(440, 300)
 
     def set_device(self, device: Device, notice: Optional[str] = None) -> None:
-        size_go = _capacity_go(device.size_bytes)
-        self._message.setText(tr("confirm_erase", display=device.display, size_go=size_go))
+        self.set_card(device.display, device.size_bytes, notice)
+
+    def set_card(
+        self, display: str, size_bytes: int, notice: Optional[str] = None, typed_word: Optional[str] = None
+    ) -> None:
+        self._message.setText(tr("confirm_erase", display=display, size_go=_capacity_go(size_bytes)))
         self._notice.setText(tr("first_boot_note_log", consigne=notice) if notice else "")
         self._notice_frame.setVisible(bool(notice))
+        self._typed_word = typed_word
+        self._typed_label.setText(tr("confirm_typed_prompt", word=typed_word) if typed_word else "")
+        self._typed.clear()
+        self._typed_label.setVisible(bool(typed_word))
+        self._typed.setVisible(bool(typed_word))
         self._checkbox.setChecked(False)
+        self._update_go_enabled()
 
     def _update_go_enabled(self) -> None:
-        self._go_button.setEnabled(self._checkbox.isChecked())
+        typed_ok = not self._typed_word or self._typed.text().strip().upper() == self._typed_word.upper()
+        self._go_button.setEnabled(self._checkbox.isChecked() and typed_ok)
 
 
 class SameCardUnverifiedDialog(Dialog):

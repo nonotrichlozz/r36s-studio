@@ -1191,3 +1191,32 @@ def test_run_elevated_identify_lets_a_refused_uac_prompt_through():
     with patch("r36s_studio.gui.elevate.launch_elevated_worker", side_effect=elevate.ElevationRefusedError("refus")):
         with pytest.raises(elevate.ElevationRefusedError):
             elevate.run_elevated_identify("I:\\")
+
+
+# --- run_elevated_command (installation de TreeFrogUI) --------------------------
+
+
+@pytest.mark.parametrize(
+    "events, attendu",
+    [
+        ([{"type": "done", "ok": True}], (True, None)),
+        ([{"type": "error", "code": "RESET_CARD_FAILED", "msg": "x"}, {"type": "done", "ok": False}], (False, "RESET_CARD_FAILED")),
+        ([{"type": "error", "code": "RESET_CARD_FAILED", "msg": "FAT32 impossible"}], (False, "RESET_CARD_FAILED")),
+        ([], (False, None)),
+    ],
+)
+def test_run_elevated_command_reads_done_and_the_first_error(events, attendu):
+    import json
+
+    class _Process:
+        def wait(self):
+            return 0
+
+    def fake_launch(argv, parent_hwnd=None, **kwargs):
+        with open(argv[argv.index("--progress-file") + 1], "a", encoding="utf-8") as f:
+            for event in events:
+                f.write(json.dumps(event) + "\n")
+        return _Process()
+
+    with patch("r36s_studio.gui.elevate.launch_elevated_worker", side_effect=fake_launch):
+        assert elevate.run_elevated_command(["eject", "--device", "\\\\.\\PhysicalDrive9902"]) == attendu

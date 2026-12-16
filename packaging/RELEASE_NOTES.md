@@ -1,13 +1,12 @@
-## Nouveautés de la 0.1.37
+## Nouveautés de la 0.1.38
 
-- **Écran d'origine plus sûr.** Quand R36S Studio remet l'écran d'origine
-  de ta console, un fichier d'écran abîmé n'est plus jamais posé sur la
-  carte SD.
-- Sur une carte qui contient plusieurs fichiers d'écran, l'app choisit
-  celui que le système de la console utilise vraiment.
-- Chaque fichier copié sur la carte est relu, pour vérifier qu'il est
-  identique à l'original.
-- Un avertissement s'affiche avant d'essayer l'écran d'origine.
+- **TreeFrogUI sur la R36SX v2.7.** Dans « Consoles diverses », la fiche
+  de la R36SX v2.7 propose maintenant d'installer TreeFrogUI sur ta carte
+  SD. R36S Studio télécharge tout ce qu'il faut, vérifie chaque fichier
+  avant de toucher à la carte, puis te guide jusqu'au premier démarrage.
+- Si ta carte contient déjà TreeFrogUI, l'app propose de le mettre à jour.
+- Rappel de la 0.1.37 : l'écran d'origine de la console est remis plus
+  sûrement (fichier abîmé jamais posé, copie relue).
 
 ## Windows
 

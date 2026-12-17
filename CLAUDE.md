@@ -259,8 +259,9 @@ Détail et bancs de test : `docs/claude/testing.md`.
 - « Utiliser toute la carte » (`clone-sf3000`, carte SF3000, Windows et
   macOS) : jamais lancé depuis l'app sur une vraie carte ; durées estimées à
   recaler au premier essai. Image FAT32 (carte au menu d'origine
-  reformatée, 2026-12-16 : FAT32 écrit par l'app sur toute la carte)
-  jamais lancée non plus. macOS (`newfs_exfat`) vu de bout en bout
+  reformatée, FAT32 écrit par l'app sur toute la carte) : testée avec
+  succès sur une vraie carte de 128 Go sous Windows (2026-12-17, image
+  de 16 Go). macOS (`newfs_exfat`) vu de bout en bout
   seulement sur une carte virtuelle d'un Mac de la CI (`imaging.md`).
 - **macOS (2026-12-11)** : `.dmg` Apple Silicon et Intel construits et
   contrôlés en CI (signature ad hoc, `--version` depuis l'image montée),

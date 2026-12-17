@@ -1,14 +1,12 @@
-## Nouveautés de la 0.1.39
+## Nouveautés de la 0.1.40
 
-- **Trouver la R36SX plus facilement.** Dans « Consoles diverses », il
-  suffit maintenant de taper « R36SX ». L'app te demande ensuite quelle
-  version tu as (v2.6 ou v2.7) et t'explique où lire le numéro sur ta
-  console.
-- La R36SX v2.7 mène directement à sa fiche, avec l'installation de
-  TreeFrogUI. La v2.6 n'est pas encore prise en charge : l'app le dit,
-  pour éviter d'installer des fichiers qui ne lui conviennent pas.
-- Rappel de la 0.1.38 : installation de TreeFrogUI sur la carte SD de la
-  R36SX v2.7, testée jusqu'au démarrage de la console.
+- **Toute la place d'une carte plus grande, aussi en FAT32.** Quand tu
+  installes la sauvegarde d'une carte au système d'origine de la console
+  (comme la SF3000) sur une carte plus grande, l'app propose « Utiliser
+  toute la carte » même si la carte d'origine était en FAT32. Avant, elle
+  recopiait l'image telle quelle et le reste de la carte était perdu.
+- Rappel de la 0.1.39 : taper « R36SX » dans « Consoles diverses » demande
+  la version de ta console (v2.6 ou v2.7).
 
 ## Windows
 

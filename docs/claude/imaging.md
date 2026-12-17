@@ -355,7 +355,8 @@ le lit déjà) : entrée MBR `0x0C`, puis sous Windows `fat32.py::
 format_fat32` (clusters de 32 Kio ; `Format-Volume` refuse le FAT32
 au-delà de 32 Go) et lettre par `reset_card.
 _windows_assign_drive_letter_after_raw_format` ; sous macOS `newfs_msdos
--F 32 -c 64`. **Jamais lancé sur une vraie carte.**
+-F 32 -c 64`. Testé avec succès sous Windows sur une vraie carte de
+128 Go (2026-12-17, image de 16 Go) ; macOS jamais lancé.
 Étapes :
 1. Avant toute écriture : image exFAT avec `cubegm/rkgame`
    (`NOT_SF3000_IMAGE`), inventaire complet, noms impossibles sous

@@ -449,7 +449,7 @@ STRINGS = {
     # expert) : la durée en plus et l'espace perdu, annoncés avant de choisir.
     "whole_card_title": "Comment installer ce système ?",
     "whole_card_instruction": (
-        "Ce fichier vient d'une carte de console SF3000, et ta carte est plus grande que lui. "
+        "Ce fichier vient d'une carte au système d'origine de la console (comme la SF3000), et ta carte est plus grande que lui. "
         "Choisis comment l'utiliser."
     ),
     "whole_card_option_whole": "Utiliser toute la carte (recommandé)",
@@ -466,7 +466,7 @@ STRINGS = {
     "whole_card_verify": "Vérifier chaque fichier après la copie (recommandé, environ {minutes} minutes de plus)",
     "whole_card_continue": "Continuer",
     "whole_card_wizard_log": (
-        "Carte de console SF3000 : toute la carte sera utilisée (copie des fichiers un par un, "
+        "Carte au système d'origine de la console : toute la carte sera utilisée (copie des fichiers un par un, "
         "puis vérification de chacun). Durée estimée : environ {minutes} minutes."
     ),
     "whole_card_marker_found": (

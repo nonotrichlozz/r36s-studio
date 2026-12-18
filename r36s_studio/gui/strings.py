@@ -105,6 +105,19 @@ STRINGS = {
     "file_firmware_archr_clone_title": "Arch R (clones R36S)",
     "file_firmware_archr_clone_desc": "Le même système Arch R, version pour les consoles clones de la R36S. Pas encore essayé avec R36S Studio.",
     "archr_first_boot_note": "Laisse le premier démarrage se terminer sans éteindre la console : Arch R agrandit la carte et crée l'espace pour les jeux. Ensuite seulement, remets la carte dans l'ordinateur pour copier tes jeux. Si l'écran reste noir, génère le fichier d'écran de ta console sur arch-r.io/overlay-generator.",
+    "home_tile_archr_update": "Mettre à jour Arch R",
+    "home_tile_archr_update_desc": "Télécharge la dernière mise à jour d'Arch R et la pose sur ta carte. Tu l'installes ensuite depuis la console, sans Wi-Fi.",
+    "assisted_archr_update_button": "Mettre Arch R à jour sur cette carte",
+    "execute_title_archr_update": "Mise à jour d'Arch R",
+    "archr_update_not_archr": "Cette option sert aux cartes qui ont déjà Arch R. Branche la carte de ta console Arch R, ou installe Arch R avec « Installer un système sur la carte ».",
+    "archr_update_found_log": "Dernière mise à jour d'Arch R : {version}.",
+    "archr_update_fallback_log": "Le serveur des mises à jour d'Arch R ne répond pas : R36S Studio prend la mise à jour {version}, la plus récente qu'il connaît.",
+    "archr_update_copy_log": "Copie de la mise à jour sur ta carte, puis relecture pour vérifier qu'elle est intacte…",
+    "archr_update_previous_log": "Déjà sur ta carte : {names}. La console proposera la plus récente.",
+    "archr_update_success": "La mise à jour {version} d'Arch R est sur ta carte. Éjecte la carte, remets-la dans la console, puis va dans Paramètres › Système › Mises à jour › Mettre à jour depuis la carte. La console vérifie le fichier avant de l'installer, puis le supprime.",
+    "archr_update_old_version_note": "Si ta console est encore en Arch R 3.0 ou 3.0.1 et ne s'est jamais mise à jour en Wi-Fi, elle refusera ce fichier sans rien abîmer : il faudra alors réinstaller Arch R (« Installer un système sur la carte »).",
+    "error_archr_update_no_space": "Il n'y a pas assez de place libre sur ta carte pour la mise à jour (environ 1 Go). Libère un peu de place, puis réessaie.",
+    "error_archr_update_copy_mismatch": "La copie sur ta carte ne correspond pas au fichier téléchargé : elle a été effacée, rien d'autre n'a été touché. Vérifie la carte, puis réessaie.",
     "knulli_copy_games_refused": (
         "Ta carte contient KNULLI : ses jeux ne se copient pas depuis l'ordinateur sur la carte. Rien n'a été modifié. Trois façons de les ajouter :\n"
         "1. Par le Wi-Fi : la console connectée au réseau, ouvre \\\\KNULLI\\share dans l'Explorateur de fichiers (active d'abord le partage SAMBA dans Paramètres système → Services).\n"
@@ -1864,6 +1877,9 @@ _ERROR_MESSAGE_KEYS = {
     "CARD_SYSTEM_INCOMPATIBLE": "error_card_system_incompatible",
     "PARTIAL_MOVE_COMPLETED": "error_partial_move_completed",
     "FAT_FILE_SIZE_LIMIT": "error_fat_file_size_limit",
+    "ARCHR_GAMES_PARTITION_MISSING": "archr_games_partition_missing",
+    "ARCHR_UPDATE_NO_SPACE": "error_archr_update_no_space",
+    "ARCHR_UPDATE_COPY_MISMATCH": "error_archr_update_copy_mismatch",
 }
 
 

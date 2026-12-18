@@ -99,7 +99,7 @@ demandé une fois) ; Windows/Linux redemandent l'élévation à chaque worker.
 | `imaging/reset_card.py`, `cmd_reset_card`, `_format_windows` | `docs/claude/reset-card.md` |
 | `partitions/` : localisation/montage, copie, archives, éjection, jeux d'écran, écran d'origine mis de côté | `docs/claude/partitions.md` |
 | `detect/` : badges de statut des étapes du mode expert | `docs/claude/detect.md` |
-| Opérations du mode expert, catalogue de firmwares, ROCKNIX, clones, avertissements après flash | `docs/claude/firmwares-flash.md` |
+| Opérations du mode expert, catalogue de firmwares, ROCKNIX, clones, avertissements après flash, « Mettre à jour Arch R » (`identify/archr_update.py`) | `docs/claude/firmwares-flash.md` |
 | `gui/screens.py`, `gui/theme.py`, `gui/strings.py`/`strings_en.py`, `i18n.py`, `LogPanel`, mode expert | `docs/claude/interface.md` |
 | Mode assisté : accueil, parcours de clonage, empreinte de carte, sondage | `docs/claude/assisted-wizard.md` |
 | `packaging/`, `.spec`, CI, releases, `config.json` | `docs/claude/packaging.md` |
@@ -339,6 +339,10 @@ Détail et bancs de test : `docs/claude/testing.md`.
   carte, la console démarre (2026-12-16) ; parcours exact (carte d'usine
   formatée ou carte déjà prête, mise à jour par `update.zip`) non relevé
   (`consoles_diverses/CLAUDE.md`).
+- « Mettre à jour Arch R » (fichier hors ligne posé dans `update/` de
+  `ARCHR_ROMS`, 2026-12-18) : jamais lancé sur une vraie carte ni installé
+  depuis la console ; pagination des assets de la release `offline`
+  supposée, non vue sur la vraie API (`firmwares-flash.md`).
 - Console Android, « Installer sur ma console » (`android/apk.py`, applications
   d'une fiche par `adb install -r`, 2026-11-15) : jamais lancé sur une console.
   Fiche Retroid Pocket Flip 2 / Recompa : lien de téléchargement non ouvert,

@@ -495,6 +495,31 @@ contrôler au premier essai.
   pose pas : la consigne de premier démarrage renvoie vers le générateur si
   l'écran reste noir. Piste : le générer depuis le .dtb d'origine sauvegardé.
 
+**Arch R 3.3.0 et « Mettre à jour Arch R » (2026-12-18).** Arch R (qui se
+présente désormais comme « ArcherOS ») 3.3.0 publiée le 2026-12-17 : noms
+des images inchangés (`ArchR-R36S.aarch64-20261217-{original,clone}.img.gz`),
+donc toujours trouvées par le motif ; repli `url_directe` passé de la 2.1.1
+à la 3.3.0, sommes recalculées sur les fichiers téléchargés (gzip intègre).
+Nouvelle tuile **« Mettre à jour Arch R »** (outils du mode expert) et
+bouton sous la pastille de l'accueil assisté, visibles seulement quand la
+carte branchée est reconnue Arch R (`detect.CardSystem.ARCHR`) :
+`identify/archr_update.py` prend le fichier de mise à jour hors ligne
+**complet** le plus récent (`archr-update-<AAAAMMJJ>.<n>.tar`, release
+`offline` de `archr-linux/archr-repo`, `digest` GitHub ; jamais un delta
+`-from-` : la version installée vit sur `STORAGE`, ext4, illisible depuis
+Windows/macOS), le télécharge dans `Firmwares/` (réutilisé s'il y est déjà,
+somme vérifiée), puis le copie dans `update/` sur `ARCHR_ROMS` (nom
+`.partiel` pendant la copie, que la console ignore), le relit et compare la
+SHA-256 avant de le renommer. Copie de fichier sur une partition montée :
+pas d'élévation, pas de fenêtre rouge. L'installation se fait sur la console
+(Paramètres › Système › Mises à jour › Mettre à jour depuis la carte), qui
+vérifie la signature et supprime le fichier ensuite. Repli si l'API ne
+répond pas : `archr-update-20261218.1.tar` (673 Mo), somme publiée sur
+arch-r.io/update/ et recalculée. Limite : une console en 3.0/3.0.1 jamais
+mise à jour en Wi-Fi refuse le fichier (il faut reflasher) -- dit dans le
+journal. Jamais lancé sur une vraie console (copie vérifiée avec le vrai
+fichier de 705 249 280 octets dans un dossier).
+
 **dArkOSen : téléchargement automatique et archives 7-Zip (2026-12-08).**
 dArkOSen publie son image en archive 7-Zip découpée sur ses releases
 GitHub (`dArkOSen_R36_11112026.7z.001` + `.002`, 2,7 Go, noms relevés sur

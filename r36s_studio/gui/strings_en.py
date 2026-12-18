@@ -64,6 +64,19 @@ STRINGS_EN = {
     "file_firmware_archr_clone_title": "Arch R (R36S clones)",
     "file_firmware_archr_clone_desc": "The same Arch R system, built for R36S clone consoles. Not yet tried with R36S Studio.",
     "archr_first_boot_note": "Let the first start finish without turning the console off: Arch R grows the card and creates the games area. Only then put the card back in the computer to copy your games. If the screen stays black, generate your console's screen file at arch-r.io/overlay-generator.",
+    "home_tile_archr_update": "Update Arch R",
+    "home_tile_archr_update_desc": "Downloads the latest Arch R update and puts it on your card. You then install it from the console, without Wi-Fi.",
+    "assisted_archr_update_button": "Update Arch R on this card",
+    "execute_title_archr_update": "Arch R update",
+    "archr_update_not_archr": "This option is for cards that already have Arch R. Plug in your Arch R console's card, or install Arch R with \"Install a system on the card\".",
+    "archr_update_found_log": "Latest Arch R update: {version}.",
+    "archr_update_fallback_log": "The Arch R update server isn't answering: R36S Studio uses update {version}, the newest it knows.",
+    "archr_update_copy_log": "Copying the update to your card, then reading it back to check it's intact…",
+    "archr_update_previous_log": "Already on your card: {names}. The console will offer the newest one.",
+    "archr_update_success": "Arch R update {version} is on your card. Eject the card, put it back in the console, then go to Settings › System › Updates › Update from the card. The console checks the file before installing it, then deletes it.",
+    "archr_update_old_version_note": "If your console is still on Arch R 3.0 or 3.0.1 and never updated over Wi-Fi, it will refuse this file without breaking anything: you'll then need to reinstall Arch R (\"Install a system on the card\").",
+    "error_archr_update_no_space": "There isn't enough free space on your card for the update (about 1 GB). Free up some space, then try again.",
+    "error_archr_update_copy_mismatch": "The copy on your card doesn't match the downloaded file: it was deleted, nothing else was touched. Check the card, then try again.",
     "knulli_copy_games_refused": (
         "Your card has KNULLI: its games aren't copied onto the card from the computer. Nothing was changed. Three ways to add them:\n"
         "1. Over Wi-Fi: with the console on your network, open \\\\KNULLI\\share in the file explorer (first turn on SAMBA sharing in System settings → Services).\n"

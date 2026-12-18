@@ -37,7 +37,7 @@ from r36s_studio.identify.rocknix import (
     download_asset,
     resolve_latest_r36s_assets,
 )
-from r36s_studio.identify import rocknix_r36s
+from r36s_studio.identify import archr_update, rocknix_r36s
 from r36s_studio.imaging import archive_7z
 from r36s_studio.imaging.copy import PROGRESS_INTERVAL, OperationCancelled, ProgressEvent
 from r36s_studio.imaging.system_backup import GamesPartitionNotFound, estimate_system_backup_size_unprivileged
@@ -463,6 +463,84 @@ class GamesDriveLetterRunner(QThread):
             self.finished_letters.emit(self._device_path, None)
             return
         self.finished_letters.emit(self._device_path, self._assign(self._device_path))
+
+
+class ArchrUpdateResolveRunner(QThread):
+    """Recherche du fichier de mise à jour hors ligne Arch R le plus récent
+    (`identify/archr_update.py`, appel à l'API GitHub) hors du thread Qt.
+    Ne lève jamais : repli figé quand l'API ne répond pas."""
+
+    resolved = Signal(object)  # archr_update.ArchrUpdate
+
+    def cancel(self) -> None:
+        """Bouton Annuler du journal : la recherche dure au plus quelques
+        secondes, le téléchargement qui suit est annulable."""
+
+    def run(self) -> None:
+        self.resolved.emit(archr_update.resolve_latest_update())
+
+
+class ArchrUpdateCopyRunner(QThread):
+    """Copie du fichier de mise à jour Arch R téléchargé dans `roms/update/`
+    de la partition de jeux (`ARCHR_ROMS`), puis relecture et contrôle de
+    la SHA-256 -- une copie de fichier sur une partition montée, sans
+    élévation ni écriture brute (même principe que `PartitionJobRunner`)."""
+
+    progress = Signal("qint64", "qint64", float)  # done, total, speed
+    error = Signal(str, str)  # code, msg
+    finished_copy = Signal(bool, str)  # ok, chemin sur la carte ("" si échec)
+    games_partition = Signal(str)  # point de montage trouvé (journal)
+    previous_updates = Signal(object)  # list[str] déjà dans roms/update/
+
+    def __init__(self, device: Device, source_path: str, expected_sha256: str, parent=None):
+        super().__init__(parent)
+        self._device = device
+        self._source_path = source_path
+        self._expected_sha256 = expected_sha256
+        self._cancelled = False
+
+    def cancel(self) -> None:
+        self._cancelled = True
+
+    def run(self) -> None:
+        try:
+            partition = locate_mounted(self._device.path, EASYROMS_LABEL)
+        except PartitionNotFound as exc:
+            self.error.emit("ARCHR_GAMES_PARTITION_MISSING", str(exc))
+            self.finished_copy.emit(False, "")
+            return
+        except PartitionNotMounted as exc:
+            self.error.emit("PARTITION_NOT_MOUNTED", str(exc))
+            self.finished_copy.emit(False, "")
+            return
+        self.games_partition.emit(str(partition.mountpoint))
+        self.previous_updates.emit(archr_update.updates_already_on_card(partition.mountpoint))
+        try:
+            copied = archr_update.copy_update_to_card(
+                Path(self._source_path),
+                partition.mountpoint,
+                expected_sha256=self._expected_sha256,
+                on_progress=lambda done, total, speed: self.progress.emit(done, total, speed),
+                should_cancel=lambda: self._cancelled,
+            )
+        except archr_update.ArchrUpdateCancelled:
+            self.error.emit("CANCELLED", "copie de la mise à jour annulée")
+            self.finished_copy.emit(False, "")
+            return
+        except archr_update.ArchrUpdateNoSpace as exc:
+            self.error.emit("ARCHR_UPDATE_NO_SPACE", str(exc))
+            self.finished_copy.emit(False, "")
+            return
+        except archr_update.ArchrUpdateCopyMismatch as exc:
+            self.error.emit("ARCHR_UPDATE_COPY_MISMATCH", str(exc))
+            self.finished_copy.emit(False, "")
+            return
+        except OSError as exc:
+            self.error.emit("IO_ERROR", str(exc))
+            self.finished_copy.emit(False, "")
+            return
+        unmount_forced(partition)
+        self.finished_copy.emit(True, str(copied))
 
 
 class IdentifyRunner(QThread):

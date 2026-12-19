@@ -91,18 +91,23 @@ KNULLI_R36S_DOWNLOAD = AutoDownload(
 # (`-original`) et une pour les clones (`-clone`), nommage stable depuis la
 # 2.0 RC-2 : `ArchR-R36S.aarch64-AAAAMMJJ-{original,clone}.img.gz`. La SHA-256
 # vient du `digest` GitHub de l'asset ; `url_directe` (repli si l'API ne
-# répond pas) pointe vers la 2.1.1, dont les sommes sont publiées dans ses
-# notes de version -- relevées le 2026-11-05. La 3.0 exige un flash neuf ; sa
-# partition de jeux exFAT (ARCHR_ROMS) n'apparaît qu'au premier démarrage.
+# répond pas) pointe vers la 3.3.0 (2026-12-17, lecteur multimédia Archer
+# Player, cœur 3DS Azahar...), dont les sommes ont été recalculées sur les
+# fichiers téléchargés le 2026-12-18 (gzip intègre). Nommage inchangé en
+# 3.3.0 (le projet se présente désormais comme « ArcherOS », les fichiers
+# gardent `ArchR-R36S`). La 3.0 exigeait un flash neuf ; depuis, une carte
+# déjà sous Arch R se met à jour sans reflasher (`identify/archr_update.py`,
+# « Mettre à jour Arch R »). Sa partition de jeux exFAT (ARCHR_ROMS)
+# n'apparaît qu'au premier démarrage.
 # L'écran : un overlay de dalle (mipi-panel.dtbo) se génère sur
 # arch-r.io/overlay-generator si l'écran reste noir -- R36S Studio ne le
 # pose pas lui-même (pas encore vérifié sur du vrai matériel).
 ARCHR_RELEASES_URL = "https://github.com/archr-linux/Arch-R/releases"
-ARCHR_FALLBACK_TAG = "v2.1.1"
-ARCHR_R36S_FILE = "ArchR-R36S.aarch64-20260709-original.img.gz"
-ARCHR_R36S_SHA256 = "035b58c446e0ffc7f6e23d1c8ef574fd0970307af6c3a41817abe82239aaf577"
-ARCHR_CLONE_FILE = "ArchR-R36S.aarch64-20260709-clone.img.gz"
-ARCHR_CLONE_SHA256 = "3ea0b970595e0086bd7478e0d17acf71adf1368499b45f1bba21ef6ab63660e2"
+ARCHR_FALLBACK_TAG = "v3.3.0"
+ARCHR_R36S_FILE = "ArchR-R36S.aarch64-20261217-original.img.gz"
+ARCHR_R36S_SHA256 = "506ee6215b3a04780b5e5c6900e35333b90706181ddc68b651df483c4895f83d"
+ARCHR_CLONE_FILE = "ArchR-R36S.aarch64-20261217-clone.img.gz"
+ARCHR_CLONE_SHA256 = "bf1305bc3118dbe9a1c987ebba96df38bb8b246a205b8b01a113c8ab2c47b36c"
 
 ARCHR_R36S_DOWNLOAD = AutoDownload(
     depot="archr-linux/Arch-R",

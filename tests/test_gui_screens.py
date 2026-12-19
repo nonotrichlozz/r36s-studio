@@ -3332,3 +3332,45 @@ def test_identify_result_dialog_explains_windows_permission_never_a_bad_card(qap
         assert "carte n" in text  # « Ta carte n'est pas en cause » / « n'a rien d'anormal »
         assert "flashée" not in text and "Débranche" not in text
     assert "Windows" in dialog._message.text()
+
+
+# --- Mettre à jour Arch R (identify/archr_update.py) ------------------------
+
+
+def test_archr_update_tile_only_for_an_archr_card(qapp):
+    screen = HomeScreen()
+    screen.show()
+    assert screen._archr_update_row.isVisible() is False
+
+    screen.set_status({}, _make_device(), has_device=True, card_system=CardSystem.ARCHR)
+    assert screen._archr_update_row.isVisible() is True
+
+    screen.set_status({}, _make_device(), has_device=True, card_system=CardSystem.KNULLI)
+    assert screen._archr_update_row.isVisible() is False
+
+    screen.set_status({}, None, has_device=False, card_system=CardSystem.ARCHR)
+    assert screen._archr_update_row.isVisible() is False
+
+
+def test_archr_update_tile_emits_signal_and_follows_busy(qapp):
+    screen = HomeScreen()
+    received = []
+    screen.archr_update_requested.connect(lambda: received.append(True))
+    screen._archr_update_row.clicked.emit()
+    assert received == [True]
+    screen.set_busy(True)
+    assert screen._archr_update_row.isEnabled() is False
+
+
+def test_assisted_landing_archr_update_button_only_for_an_archr_card(qapp):
+    screen = AssistedLandingScreen()
+    screen.show()
+    assert screen._archr_update_button.isVisible() is False
+    screen.set_status({}, _make_device(), has_device=True, card_system=CardSystem.ARCHR)
+    assert screen._archr_update_button.isVisible() is True
+    received = []
+    screen.archr_update_requested.connect(lambda: received.append(True))
+    screen._archr_update_button.click()
+    assert received == [True]
+    screen.set_status({}, _make_device(), has_device=True, card_system=CardSystem.ARKOS)
+    assert screen._archr_update_button.isVisible() is False

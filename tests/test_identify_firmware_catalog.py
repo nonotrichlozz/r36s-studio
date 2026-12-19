@@ -165,4 +165,4 @@ def test_zyperos_entry_downloads_the_r36s_image_only():
     assert re.search(download.motif_fichier, fallback)
     assert dict(download.sha256_connus)[fallback] == "e6916c12ea87da2cdeead47744815531a896af1338d3362a8f237d6e009e3b9b"
     note = tr(entry.first_boot_note_key)
-    assert "r36s-boot.txt" in note and "R36SBOOT" in note and "ZYPEROS" in note
+    assert "ZYPEROS" in note and "r36s-boot.txt" not in note  # écran réglé par l'app, jamais à la main

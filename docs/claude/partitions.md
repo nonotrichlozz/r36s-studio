@@ -482,6 +482,37 @@ d'initialisation, délais, fréquences, marges) sont remplacées par celles du
 - **Non vérifié** : la greffe sur un clone (carte mère différente, autre
   manette ou autres régulateurs que l'écran : la greffe ne les touche pas).
 
+## Carte ZyperOS (`screen_backup.install_zyperos_screen`, 2026-12-19)
+
+Reconnue à `r36s-boot.txt` à la racine du BOOT (lecteur `R36SBOOT`).
+ZyperOS (noyau ROCKNIX) ne lit pas l'écran dans un .dtb de la racine : son
+`boot.scr` pose un overlay `rocknix,generic-dsi` -- `overlays/panel-<zy_panel>.dtbo`
+si `r36s-boot.txt` nomme un `zy_panel`, sinon `overlays/mipi-panel.dtbo`
+s'il existe, sinon le panneau 4. Demande d'Arétro : ne jamais faire éditer
+`r36s-boot.txt` à l'utilisateur.
+- `install_original_screen` (après le flash et import depuis l'ordinateur)
+  écrit `overlays/mipi-panel.dtbo`, construit à partir du .dtb d'origine
+  choisi comme pour KNULLI (`knulli_donor`) : `dtb_graft.panel_description`
+  (lignes G/M/I : séquence d'initialisation, mode le plus proche de 60 Hz,
+  délais et drapeau 0x400 de tous les overlays R36S de ZyperOS) puis
+  `zyperos_panel_overlay` (FDT écrit sans `dtc`). Format seulement relevé
+  dans leur `plastron/scripts/r36s-panel.py` (GPL : rien de recopié).
+  `r36s-boot.txt` jamais touché ; un `zy_panel` décommenté par
+  l'utilisateur garde la priorité.
+- **Vérifié** : depuis le `rk3326-r36s-linux.dtb` d'une carte dArkOSen
+  (mis de côté le 2026-10-15), fichier identique octet pour octet à
+  `overlays/panel-0.dtbo` de l'image ZyperOS 1.1.2. La carte d'usine de la
+  R36S noire (2026-10-14) donne un panneau 0 aux réglages légèrement
+  différents (VCOM `b6`, `c1`, attente de `29`) : aucun `panel-*.dtbo` de
+  ZyperOS ne lui correspond exactement.
+- `list_sets` renvoie `[]` sur une carte ZyperOS (son dossier `a/`, qui
+  contient ses propres .dtb, passait pour un jeu d'écran).
+- **Limites** : ZyperOS reflashé sur une carte déjà ZyperOS -- rien n'est mis
+  de côté (aucun .dtb à la racine), l'overlay n'est pas recopié ; pas de
+  cas particulier pour les panneaux 4v22 (attente d'activation nulle chez
+  ZyperOS) ni pour les tailles corrigées de la R36S Plus/R46H. Jamais vu
+  démarrer sur la console.
+
 **Bug corrigé, sauvegarde de l'écran restée en `.partiel` (Windows).**
 Trois sauvegardes sur quatre dans `Ecrans d'origine/` (14-17/10) : le
 renommage final du dossier échouait (`PermissionError`, fichier encore ouvert

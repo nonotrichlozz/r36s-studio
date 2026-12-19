@@ -149,8 +149,10 @@ Y02, R36XX-V21, HL-R36H, RK3326-D3 et dit que les clones (G80CA-MB, K36…) et
 la R36S Plus ne le sont pas ; la page d'accueil de ZyperOS annonce au
 contraire des clones depuis la 1.1.2 : contradiction non tranchée, on suit le
 guide, plus prudent. L'écran est choisi dans l'installateur officiel
-(étape « Board ») ; avec l'image brute, il se règle après coup dans
-`r36s-boot.txt` du lecteur `R36SBOOT` (consigne `zyperos_first_boot_note`).
+(étape « Board ») ; avec l'image brute, R36S Studio le règle lui-même
+(2026-12-19) : l'écran d'origine mis de côté avant le flash est converti en
+`overlays/mipi-panel.dtbo` (`partitions.md`, « Carte ZyperOS ») ;
+`r36s-boot.txt` n'est jamais modifié ni à modifier.
 Partition de jeux : lecteur `ZYPEROS`, **non reconnu** par R36S Studio pour
 « Copier des jeux » (dossiers de ROMs propres à ZyperOS, aucun test) : les
 jeux se copient à la main pour l'instant. Jamais flashé sur une vraie R36S

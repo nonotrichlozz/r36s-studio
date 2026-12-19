@@ -105,6 +105,11 @@ class BootSetState:
 def list_sets(boot_root: PathLike) -> List[BootFileSet]:
     root = Path(boot_root)
     os.listdir(root)  # BOOT illisible (EFI sous Windows) : PermissionError, jamais « aucun jeu »
+    if is_zyperos_boot(root):
+        # ZyperOS : écran par overlay (`screen_backup.install_zyperos_screen`,
+        # import depuis l'ordinateur) ; son dossier `a/` (ses propres .dtb)
+        # n'est pas un jeu d'écran.
+        return []
     knulli = knulli_kernel_dtb(root)
     if knulli is not None:
         sets = _knulli_sets(root, knulli)
@@ -123,6 +128,11 @@ def _find(root: Path, parts: Tuple[str, ...]) -> Optional[Path]:
         except (OSError, StopIteration):
             return None
     return current
+
+
+def is_zyperos_boot(boot_root: PathLike) -> bool:
+    """BOOT d'une carte ZyperOS (lecteur R36SBOOT) : `r36s-boot.txt` à la racine."""
+    return (Path(boot_root) / "r36s-boot.txt").is_file()
 
 
 def knulli_kernel_dtb(boot_root: PathLike) -> Optional[str]:
@@ -388,6 +398,7 @@ __all__ = [
     "apply_set",
     "describe",
     "is_kernel_screen_dtb",
+    "is_zyperos_boot",
     "knulli_kernel_dtb",
     "list_sets",
     "read_state",

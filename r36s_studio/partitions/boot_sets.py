@@ -105,6 +105,9 @@ class BootSetState:
 def list_sets(boot_root: PathLike) -> List[BootFileSet]:
     root = Path(boot_root)
     os.listdir(root)  # BOOT illisible (EFI sous Windows) : PermissionError, jamais « aucun jeu »
+    if is_zyperos_boot(root):
+        # ZyperOS : son dossier `a/` (ses propres .dtb) n'est pas un jeu d'écran.
+        return _zyperos_panel_sets(root)
     knulli = knulli_kernel_dtb(root)
     if knulli is not None:
         sets = _knulli_sets(root, knulli)
@@ -123,6 +126,11 @@ def _find(root: Path, parts: Tuple[str, ...]) -> Optional[Path]:
         except (OSError, StopIteration):
             return None
     return current
+
+
+def is_zyperos_boot(boot_root: PathLike) -> bool:
+    """BOOT d'une carte ZyperOS (lecteur R36SBOOT) : `r36s-boot.txt` à la racine."""
+    return (Path(boot_root) / "r36s-boot.txt").is_file()
 
 
 def knulli_kernel_dtb(boot_root: PathLike) -> Optional[str]:
@@ -194,6 +202,34 @@ def _rocknix_overlay_sets(root: Path) -> List[BootFileSet]:
         for path in sorted(folder.iterdir())
         if path.is_file() and path.name.startswith(ROCKNIX_PANEL_PREFIX) and len(path.name) > len(ROCKNIX_PANEL_PREFIX)
     ]
+
+
+# ZyperOS (2026-12-19) : écrans de la vraie R36S fournis sur son BOOT
+# (`overlays/panel-*.dtbo`), proposés par carte mère, dans l'ordre d'essai de
+# son `r36s-boot.txt` (panneau 4 d'abord : celui de la plupart des cartes,
+# puis 0, 4v22, 2, 3, 1). Un jeu copie le fichier choisi en
+# `overlays/mipi-panel.dtbo`, que `boot.scr` applique quand `r36s-boot.txt`
+# ne nomme aucun `zy_panel` : ce fichier n'est jamais modifié.
+# ponytail: clones (`zy_clone`, autre .dtb) non proposés -- ZyperOS ne les
+# prend pas en charge d'après son guide R36S ; il faudrait écrire leur ligne
+# dans `r36s-boot.txt`.
+ZYPEROS_PANELS = (
+    ("4", "R36S-V12, V20, V21, V22 · Panel 4"),
+    ("0", "R36S-V12 · Panel 0"),
+    ("4v22", "R36S-V21, V22, R36H-V21 · Panel 4 (type 2)"),
+    ("2", "R36S · Panel 2"),
+    ("3", "R36S · Panel 3"),
+    ("1", "R36S · Panel 1"),
+)
+
+
+def _zyperos_panel_sets(root: Path) -> List[BootFileSet]:
+    sets = []
+    for panel, name in ZYPEROS_PANELS:
+        source = f"overlays/panel-{panel}.dtbo"
+        if (root / source).is_file():
+            sets.append(BootFileSet(source, name, ((source, ROCKNIX_PANEL_TARGET),)))
+    return sets
 
 
 def read_state(boot_root: PathLike) -> BootSetState:
@@ -388,6 +424,7 @@ __all__ = [
     "apply_set",
     "describe",
     "is_kernel_screen_dtb",
+    "is_zyperos_boot",
     "knulli_kernel_dtb",
     "list_sets",
     "read_state",

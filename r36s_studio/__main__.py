@@ -617,7 +617,10 @@ def _install_original_screen_after_flash(device: Device, saved_dir: str, rocknix
         emit_log("Écran d'origine non reposé : ce système n'a pas de fichier d'écran à remplacer.")
         emit_log(f"Fichiers gardés sur l'ordinateur : {saved_dir}")
         return
-    emit_log("Écran d'origine reposé sur la carte : proposé en premier dans « Choisir l'écran de la console ».")
+    if screen_backup.ZYPEROS_PANEL_OVERLAY in names.values():
+        emit_log("Écran de ta console réglé sur la carte ZyperOS : l'image doit s'afficher dès le premier démarrage.")
+    else:
+        emit_log("Écran d'origine reposé sur la carte : proposé en premier dans « Choisir l'écran de la console ».")
     for line in screen_backup.placement_lines(saved_dir, names):
         emit_log(line)
     if applied:

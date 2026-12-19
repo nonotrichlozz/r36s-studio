@@ -29,7 +29,20 @@ object RomStore {
         sizeBytes = 52008,
     )
 
-    /** Dossier des ports de l'espace de jeux (ArkOS, dArkOS, Arch R…), quelle que soit sa casse. */
-    fun findPortsFolder(root: List<FsEntry>): FsEntry? =
+    /** Emplacement du dossier des ports dans l'espace de jeux : son chemin depuis la racine, et son entrée. */
+    class PortsLocation(val path: List<String>, val entry: FsEntry)
+
+    /**
+     * Dossier des ports de l'espace de jeux, quelle que soit sa casse :
+     * `ports` à la racine (ArkOS, dArkOS, Arch R…), sinon `Roms/Ports`
+     * (ZyperOS : la racine de sa carte contient Roms, Bios, Saves et ZyperOS,
+     * relevé sur une vraie carte le 2026-12-19). `list` lit un sous-dossier.
+     */
+    fun findPortsFolder(root: List<FsEntry>, list: (FsEntry) -> List<FsEntry>): PortsLocation? {
         root.firstOrNull { it.isDirectory && it.name.equals("ports", ignoreCase = true) }
+            ?.let { return PortsLocation(listOf(it.name), it) }
+        val roms = root.firstOrNull { it.isDirectory && it.name.equals("roms", ignoreCase = true) } ?: return null
+        val ports = list(roms).firstOrNull { it.isDirectory && it.name.equals("ports", ignoreCase = true) } ?: return null
+        return PortsLocation(listOf(roms.name, ports.name), ports)
+    }
 }

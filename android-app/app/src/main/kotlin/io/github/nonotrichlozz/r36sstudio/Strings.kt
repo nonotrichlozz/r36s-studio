@@ -52,15 +52,15 @@ object Strings {
         "Ajoute à ta carte une boutique gratuite qui s'ouvre dans Ports : jeux, BIOS et thèmes s'installent ensuite depuis la console, en Wi-Fi."
     const val CONFIRM_ROM_STORE_TITLE = "Installer R36S ROM STORE ?"
     const val CONFIRM_ROM_STORE_TEXT =
-        "L'appli télécharge l'installateur officiel de R36S ROM STORE (version ${RomStore.VERSION}) et le dépose dans le dossier « ports » de ta carte. Rien n'est effacé."
+        "L'appli télécharge l'installateur officiel de R36S ROM STORE (version ${RomStore.VERSION}) et le dépose dans le dossier des ports de ta carte (« ports », ou « Roms/Ports » avec ZyperOS). Rien n'est effacé."
     const val CONFIRM_ROM_STORE_NOTE =
         "Ensuite, sur la console : connecte le Wi-Fi, va dans Ports et lance INSTALAR_R36S_ROM_STORE. Appli communautaire en version d'essai (de JammesPark), en anglais, portugais, espagnol ou russe. N'y prends que des jeux que tu as le droit d'avoir."
     const val CONFIRM_ROM_STORE_GO = "Installer"
     const val OP_ROM_STORE = "Installation de R36S ROM STORE"
     const val PHASE_ROM_STORE_FIND = "Recherche du dossier des ports"
     const val ERROR_ROM_STORE_NO_PORTS =
-        "Le dossier « ports » est introuvable sur cette carte. Rien n'a été écrit. Démarre une fois la console avec la carte (ArkOS, dArkOS ou Arch R), puis réessaie."
-    const val LOG_ROM_STORE_DONE = "Installateur de R36S ROM STORE déposé dans « ports » et vérifié. Tu peux débrancher la carte."
+        "Le dossier « ports » est introuvable sur cette carte. Rien n'a été écrit. Démarre une fois la console avec la carte (ArkOS, dArkOS, Arch R ou ZyperOS), puis réessaie."
+    const val LOG_ROM_STORE_DONE = "Installateur de R36S ROM STORE déposé dans le dossier des ports et vérifié. Tu peux débrancher la carte."
     const val LOG_ROM_STORE_NEXT =
         "Sur la console : connecte le Wi-Fi, ouvre Ports et lance INSTALAR_R36S_ROM_STORE. R36S ROM STORE apparaîtra ensuite dans Ports."
     const val SECTION_WEB = "Mes pages web"

@@ -762,24 +762,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val block = acquire(ready.device).block
             val readOnly = ReadOnlyBlockDevice(block)
             var target: PartitionInfo? = null
-            var ports: FsEntry? = null
+            var ports: RomStore.PortsLocation? = null
+            val otherFilesystems = mutableListOf<String>()
             for (p in PartitionList.read(readOnly)) {
                 val volume = try {
                     Filesystems.open(VolumeReader(readOnly, p.startBytes, p.sizeBytes))
                 } catch (e: IOException) {
                     continue
                 }
-                if (volume !is ExFatVolume) continue
-                val found = RomStore.findPortsFolder(volume.listRoot()) ?: continue
+                if (volume !is ExFatVolume) {
+                    otherFilesystems += "espace ${p.number} : ${volume.fsName}"
+                    continue
+                }
+                val found = RomStore.findPortsFolder(volume.listRoot()) { volume.list(it) } ?: continue
                 target = p
                 ports = found
                 break
             }
             if (target == null || ports == null) {
+                if (otherFilesystems.isNotEmpty()) {
+                    log(Strings.logDetail("espaces lus mais pas en exFAT : " + otherFilesystems.joinToString(", ")), LogKind.DETAIL)
+                }
                 log(Strings.ERROR_ROM_STORE_NO_PORTS, LogKind.ERROR)
                 return@startOperation
             }
-            log(Strings.logDetail("espace ${target.number} : début à l'octet ${target.startBytes}, dossier ${ports.name}"), LogKind.DETAIL)
+            log(Strings.logDetail("espace ${target.number} : début à l'octet ${target.startBytes}, dossier ${ports.path.joinToString("/")}"), LogKind.DETAIL)
 
             // 3. Copie + relecture, comme une copie de jeu (remplace une ancienne version du même installateur).
             setPhase(Strings.PHASE_COPY)
@@ -787,7 +794,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val meter = ProgressMeter(progressListener)
             val progress = CopyProgress { done, total, work -> meter.update(done, total, work, force = done == total) }
             log(Strings.LOG_COPY_WRITE)
-            val added = writer.copyFile(listOf(ports.name), RomStore.FILE_NAME, file.length(), { FileInputStream(file) }, token, progress, replace = true)
+            val added = writer.copyFile(ports.path, RomStore.FILE_NAME, file.length(), { FileInputStream(file) }, token, progress, replace = true)
             log(Strings.logDetail(writer.lastPlanDescription), LogKind.DETAIL)
             log(Strings.LOG_COPY_VERIFY)
             setPhase(Strings.PHASE_VERIFY)

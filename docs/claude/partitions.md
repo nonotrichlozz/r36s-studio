@@ -505,8 +505,15 @@ s'il existe, sinon le panneau 4. Demande d'Arétro : ne jamais faire éditer
   R36S noire (2026-10-14) donne un panneau 0 aux réglages légèrement
   différents (VCOM `b6`, `c1`, attente de `29`) : aucun `panel-*.dtbo` de
   ZyperOS ne lui correspond exactement.
-- `list_sets` renvoie `[]` sur une carte ZyperOS (son dossier `a/`, qui
-  contient ses propres .dtb, passait pour un jeu d'écran).
+- **Sans carte d'origine** (carte neuve, originale déjà effacée) : « Choisir
+  l'écran de la console » (mode assisté, « Ma console ne démarre plus » →
+  « l'écran reste noir ou figé ») propose les écrans de vraie R36S fournis
+  par ZyperOS, **par carte mère** (`boot_sets.ZYPEROS_PANELS`, ordre
+  d'essai de `r36s-boot.txt` : 4, 0, 4v22, 2, 3, 1). Un jeu copie
+  `overlays/panel-N.dtbo` en `overlays/mipi-panel.dtbo` ; essais barrés,
+  « Revenir à l'écran d'origine » et sauvegarde `r36s-studio/origine/` comme
+  pour ROCKNIX. Le dossier `a/` (les .dtb de ZyperOS) n'est jamais un jeu.
+  Clones (`zy_clone`, autre .dtb) non proposés.
 - **Limites** : ZyperOS reflashé sur une carte déjà ZyperOS -- rien n'est mis
   de côté (aucun .dtb à la racine), l'overlay n'est pas recopié ; pas de
   cas particulier pour les panneaux 4v22 (attente d'activation nulle chez

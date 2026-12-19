@@ -87,6 +87,36 @@ def test_install_on_zyperos_boot(tmp_path):
     assert boot_sets.list_sets(boot) == []
 
 
+def test_choose_screen_by_motherboard_on_zyperos(tmp_path):
+    """Carte ZyperOS sans carte d'origine : écrans proposés par carte mère,
+    appliqués en `overlays/mipi-panel.dtbo`, retour possible ; `r36s-boot.txt`
+    jamais touché."""
+    boot = tmp_path / "R36SBOOT"
+    (boot / "overlays").mkdir(parents=True)
+    (boot / "a").mkdir()
+    (boot / "a" / "rk3326-gameconsole-r36s.dtb").write_bytes(b"zyperos")
+    (boot / "r36s-boot.txt").write_text("#zy_panel=0\n", encoding="ascii")
+    for panel in ("0", "1", "4", "4v22", "plus"):
+        (boot / "overlays" / f"panel-{panel}.dtbo").write_bytes(panel.encode())
+
+    sets = boot_sets.list_sets(boot)
+    assert [s.set_id for s in sets] == [
+        "overlays/panel-4.dtbo",
+        "overlays/panel-0.dtbo",
+        "overlays/panel-4v22.dtbo",
+        "overlays/panel-1.dtbo",
+    ]
+    assert sets[1].name == "R36S-V12 · Panel 0"
+
+    boot_sets.apply_set(boot, "overlays/panel-0.dtbo")
+    assert (boot / "overlays" / "mipi-panel.dtbo").read_bytes() == b"0"
+    boot_sets.apply_set(boot, "overlays/panel-4v22.dtbo")  # écran suivant
+    assert (boot / "overlays" / "mipi-panel.dtbo").read_bytes() == b"4v22"
+    boot_sets.restore_original(boot)
+    assert not (boot / "overlays" / "mipi-panel.dtbo").exists()
+    assert (boot / "r36s-boot.txt").read_text(encoding="ascii") == "#zy_panel=0\n"
+
+
 def test_install_without_usable_screen_writes_nothing(tmp_path):
     saved = tmp_path / "saved"
     saved.mkdir()

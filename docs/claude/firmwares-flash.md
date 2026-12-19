@@ -151,7 +151,8 @@ contraire des clones depuis la 1.1.2 : contradiction non tranchée, on suit le
 guide, plus prudent. L'écran est choisi dans l'installateur officiel
 (étape « Board ») ; avec l'image brute, R36S Studio le règle lui-même
 (2026-12-19) : l'écran d'origine mis de côté avant le flash est converti en
-`overlays/mipi-panel.dtbo` (`partitions.md`, « Carte ZyperOS ») ;
+`overlays/mipi-panel.dtbo` ; sans carte d'origine, « Choisir l'écran de la
+console » propose ses écrans par carte mère (`partitions.md`, « Carte ZyperOS ») ;
 `r36s-boot.txt` n'est jamais modifié ni à modifier.
 Partition de jeux : lecteur `ZYPEROS`, **non reconnu** par R36S Studio pour
 « Copier des jeux » (dossiers de ROMs propres à ZyperOS, aucun test) : les

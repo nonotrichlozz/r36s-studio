@@ -105,6 +105,9 @@ STRINGS = {
     "file_firmware_archr_clone_title": "Arch R (clones R36S)",
     "file_firmware_archr_clone_desc": "Le même système Arch R, version pour les consoles clones de la R36S. Pas encore essayé avec R36S Studio.",
     "archr_first_boot_note": "Laisse le premier démarrage se terminer sans éteindre la console : Arch R agrandit la carte et crée l'espace pour les jeux. Ensuite seulement, remets la carte dans l'ordinateur pour copier tes jeux. Si l'écran reste noir, génère le fichier d'écran de ta console sur arch-r.io/overlay-generator.",
+    "file_firmware_zyperos_title": "ZyperOS (R36S d'origine)",
+    "file_firmware_zyperos_desc": "Système libre et récent, avec son propre menu, 45 consoles émulées, jaquettes, reprise instantanée et RetroAchievements. Image pour la vraie R36S (pas pour les clones). Pas encore essayé avec R36S Studio.",
+    "zyperos_first_boot_note": "Laisse le premier démarrage se terminer sans éteindre la console (environ une minute), puis suis le tutoriel à l'écran. Mets la carte dans l'emplacement TF1 (système) et laisse TF2 vide : les jeux vont sur la même carte, dans le grand espace nommé ZYPEROS. Si Windows propose de formater des disques, clique sur Annuler. Si l'écran reste noir ou mal affiché, remets la carte dans l'ordinateur et ouvre le fichier r36s-boot.txt du petit lecteur R36SBOOT : ses premières lignes expliquent comment choisir l'écran de ta console.",
     "knulli_copy_games_refused": (
         "Ta carte contient KNULLI : ses jeux ne se copient pas depuis l'ordinateur sur la carte. Rien n'a été modifié. Trois façons de les ajouter :\n"
         "1. Par le Wi-Fi : la console connectée au réseau, ouvre \\\\KNULLI\\share dans l'Explorateur de fichiers (active d'abord le partage SAMBA dans Paramètres système → Services).\n"

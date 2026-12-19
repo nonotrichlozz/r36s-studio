@@ -1,12 +1,17 @@
-## Nouveautés de la 0.1.40
+## Nouveautés de la 0.1.41
 
-- **Toute la place d'une carte plus grande, aussi en FAT32.** Quand tu
-  installes la sauvegarde d'une carte au système d'origine de la console
-  (comme la SF3000) sur une carte plus grande, l'app propose « Utiliser
-  toute la carte » même si la carte d'origine était en FAT32. Avant, elle
-  recopiait l'image telle quelle et le reste de la carte était perdu.
-- Rappel de la 0.1.39 : taper « R36SX » dans « Consoles diverses » demande
-  la version de ta console (v2.6 ou v2.7).
+- **ZyperOS pour la R36S.** Nouveau choix dans la liste des systèmes
+  (mode expert, « Installer un système ») : ZyperOS, un système libre et
+  récent avec son propre menu, 45 consoles émulées, jaquettes, reprise
+  instantanée et RetroAchievements. L'app le télécharge toute seule depuis
+  GitHub, vérifie sa somme de contrôle, puis l'écrit sur ta carte. Pour la
+  vraie R36S seulement (pas les clones). **Pas encore essayé sur une vraie
+  console** : dis-moi ce que ça donne. Si l'écran reste noir, le fichier
+  `r36s-boot.txt` du petit lecteur R36SBOOT explique comment choisir
+  l'écran. Copier des jeux se fait à la main dans le grand lecteur ZYPEROS
+  pour l'instant.
+- Rappel de la 0.1.40 : « Utiliser toute la carte » accepte les images
+  FAT32.
 
 ## Windows
 

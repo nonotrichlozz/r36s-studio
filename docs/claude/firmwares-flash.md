@@ -134,6 +134,28 @@ repatchés en 60 Hz. Croisé avec `identify/hardware_table.py` : Panel 4 y
 était déjà (R36S), 2537 et HL-R50S-V30 ajoutés en famille R36S (dArkOSen
 ne vise que les consoles d'origine).
 
+**ZyperOS** (`tarikbc/ZyperOS`, ajouté le 2026-12-19, v0.1.41) : firmware libre
+(GPL-3.0), fork de TortOS, 45 systèmes émulés. Image R36S attachée aux
+releases GitHub en `.img.xz` (`ZyperOS-v1.1.2-r36s.img.xz`, 383 381 564 octets,
+1104 Mio décompressée, flux xz valide ; partitions dont `R36SBOOT` en FAT16),
+`SHA256SUMS` publié dans la release (SHA-256 de l'image R36S relevée et
+recalculée sur le fichier téléchargé : `e6916c12…`, voir
+`identify/firmware_catalog.py::ZYPEROS_R36S_FILE`). Téléchargement automatique
+(`auto_download`), motif limité au `-r36s.img.xz` (les autres consoles et les
+`.zpk` de mise à jour sont ignorés). **Vraie R36S seulement** (`r36s_only`) :
+le guide officiel (zyperos.com/blog/install-custom-firmware-r36s/) liste
+comme cartes mères prises en charge R36S-V12 (panneau 0/4), V21, V22, V30,
+Y02, R36XX-V21, HL-R36H, RK3326-D3 et dit que les clones (G80CA-MB, K36…) et
+la R36S Plus ne le sont pas ; la page d'accueil de ZyperOS annonce au
+contraire des clones depuis la 1.1.2 : contradiction non tranchée, on suit le
+guide, plus prudent. L'écran est choisi dans l'installateur officiel
+(étape « Board ») ; avec l'image brute, il se règle après coup dans
+`r36s-boot.txt` du lecteur `R36SBOOT` (consigne `zyperos_first_boot_note`).
+Partition de jeux : lecteur `ZYPEROS`, **non reconnu** par R36S Studio pour
+« Copier des jeux » (dossiers de ROMs propres à ZyperOS, aucun test) : les
+jeux se copient à la main pour l'instant. Jamais flashé sur une vraie R36S
+depuis l'app.
+
 Les deux dépôts ne se prêtent pas au même traitement, ce qui explique la
 dissymétrie entre les deux options :
 - **dArkOS** (`identify/releases.py`) : les images ne sont pas hébergées

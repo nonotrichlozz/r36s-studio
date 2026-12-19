@@ -1,17 +1,16 @@
-## Nouveautés de la 0.1.41
+## Nouveautés de la 0.1.42
 
-- **ZyperOS pour la R36S.** Nouveau choix dans la liste des systèmes
-  (mode expert, « Installer un système ») : ZyperOS, un système libre et
-  récent avec son propre menu, 45 consoles émulées, jaquettes, reprise
-  instantanée et RetroAchievements. L'app le télécharge toute seule depuis
-  GitHub, vérifie sa somme de contrôle, puis l'écrit sur ta carte. Pour la
-  vraie R36S seulement (pas les clones). **Pas encore essayé sur une vraie
-  console** : dis-moi ce que ça donne. Si l'écran reste noir, le fichier
-  `r36s-boot.txt` du petit lecteur R36SBOOT explique comment choisir
-  l'écran. Copier des jeux se fait à la main dans le grand lecteur ZYPEROS
-  pour l'instant.
-- Rappel de la 0.1.40 : « Utiliser toute la carte » accepte les images
-  FAT32.
+- **ZyperOS : l'écran se règle sans ouvrir de fichier.** Si tu installes
+  ZyperOS sur la carte d'origine de ta console, l'app met son écran de côté
+  avant d'effacer et le règle toute seule après l'installation. Avec une
+  carte neuve, si l'écran reste figé ou mal affiché : remets la carte dans
+  l'ordinateur, mode assisté, « Ma console ne démarre plus » → « l'écran
+  reste noir ou figé », puis clique sur la référence écrite sur la carte
+  mère de ta console (par exemple « R36S-V12 · Panel 0 ») et « Essayer cet
+  écran ». Si ce n'est pas le bon, essaie le suivant : ceux déjà essayés
+  sont barrés. Plus besoin d'ouvrir `r36s-boot.txt`.
+- Rappel de la 0.1.41 : ZyperOS pour la R36S, téléchargé et vérifié par
+  l'app.
 
 ## Windows
 

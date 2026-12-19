@@ -66,6 +66,7 @@ class NotEnoughSpaceException(val neededBytes: Long) : IOException("Pas assez de
 
 object Firmwares {
     private const val ARCHR_RELEASES = "https://github.com/archr-linux/Arch-R/releases"
+    private const val ZYPEROS_RELEASES = "https://github.com/tarikbc/ZyperOS/releases"
     private const val KNULLI_RELEASES = "https://github.com/knulli-cfw/knulli-linux/releases"
 
     /** Dossier des photos, rempli par `android-app/photos/` (voir son LISEZMOI). */
@@ -111,6 +112,24 @@ object Firmwares {
                 fallbackName = "ArchR-R36S.aarch64-20260709-clone.img.gz",
                 fallbackUrl = "$ARCHR_RELEASES/download/v2.1.1/ArchR-R36S.aarch64-20260709-clone.img.gz",
                 fallbackSha256 = "3ea0b970595e0086bd7478e0d17acf71adf1368499b45f1bba21ef6ab63660e2",
+            ),
+        ),
+        Firmware(
+            id = "zyperos",
+            title = "ZyperOS",
+            tagline = Strings.FW_ZYPEROS_TAGLINE,
+            description = Strings.FW_ZYPEROS_DESC,
+            audience = Audience.ORIGINAL,
+            status = FirmwareStatus.EXPERIMENTAL,
+            pageUrl = ZYPEROS_RELEASES,
+            note = Strings.FW_ZYPEROS_NOTE,
+            // Même source et même somme de repli que `firmware_catalog.py` (ZYPEROS_R36S_*).
+            download = DirectDownload(
+                repo = "tarikbc/ZyperOS",
+                pattern = Regex("^ZyperOS-v\\d+\\.\\d+\\.\\d+-r36s\\.img\\.xz$"),
+                fallbackName = "ZyperOS-v1.1.2-r36s.img.xz",
+                fallbackUrl = "$ZYPEROS_RELEASES/download/v1.1.2/ZyperOS-v1.1.2-r36s.img.xz",
+                fallbackSha256 = "e6916c12ea87da2cdeead47744815531a896af1338d3362a8f237d6e009e3b9b",
             ),
         ),
         Firmware(

@@ -77,6 +77,9 @@ STRINGS_EN = {
     "archr_update_old_version_note": "If your console is still on Arch R 3.0 or 3.0.1 and never updated over Wi-Fi, it will refuse this file without breaking anything: you'll then need to reinstall Arch R (\"Install a system on the card\").",
     "error_archr_update_no_space": "There isn't enough free space on your card for the update (about 1 GB). Free up some space, then try again.",
     "error_archr_update_copy_mismatch": "The copy on your card doesn't match the downloaded file: it was deleted, nothing else was touched. Check the card, then try again.",
+    "file_firmware_zyperos_title": "ZyperOS (genuine R36S)",
+    "file_firmware_zyperos_desc": "A free, recent system with its own menu, 45 emulated systems, game art, instant resume and RetroAchievements. Image for the genuine R36S (not for clones). Not yet tried with R36S Studio.",
+    "zyperos_first_boot_note": "Let the first start finish without turning the console off (about a minute), then follow the tutorial on screen. Put the card in slot TF1 (system) and leave TF2 empty: games go on the same card, in the large area named ZYPEROS. If Windows offers to format drives, click Cancel. If the screen stays black or looks wrong, put the card back in the computer and open the r36s-boot.txt file on the small R36SBOOT drive: its first lines explain how to choose your console's screen.",
     "knulli_copy_games_refused": (
         "Your card has KNULLI: its games aren't copied onto the card from the computer. Nothing was changed. Three ways to add them:\n"
         "1. Over Wi-Fi: with the console on your network, open \\\\KNULLI\\share in the file explorer (first turn on SAMBA sharing in System settings → Services).\n"

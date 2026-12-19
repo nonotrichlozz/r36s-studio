@@ -343,6 +343,11 @@ Détail et bancs de test : `docs/claude/testing.md`.
   `ARCHR_ROMS`, 2026-12-18) : jamais lancé sur une vraie carte ni installé
   depuis la console ; pagination des assets de la release `offline`
   supposée, non vue sur la vraie API (`firmwares-flash.md`).
+- ZyperOS sur R36S (catalogue de firmwares, `firmware_catalog.py`, 2026-12-19) :
+  image `.img.xz` téléchargée et SHA-256 vérifiées sur GitHub, jamais flashée
+  sur une vraie R36S depuis l'app ; choix de l'écran par `r36s-boot.txt`
+  (lecteur `R36SBOOT`) jamais essayé ; « Copier des jeux » ne reconnaît pas la
+  partition `ZYPEROS` (`firmwares-flash.md`).
 - Console Android, « Installer sur ma console » (`android/apk.py`, applications
   d'une fiche par `adb install -r`, 2026-11-15) : jamais lancé sur une console.
   Fiche Retroid Pocket Flip 2 / Recompa : lien de téléchargement non ouvert,

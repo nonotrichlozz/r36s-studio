@@ -123,6 +123,30 @@ ARCHR_CLONE_DOWNLOAD = AutoDownload(
 )
 
 
+# ZyperOS (2026-12-19) : firmware libre (GPL-3.0), fork de TortOS, image pour
+# la R36S attachée aux releases GitHub (`tarikbc/ZyperOS`) en `.img.xz`, avec un
+# fichier `SHA256SUMS` publié. Relevé le 2026-12-19 sur la v1.1.2 :
+# `ZyperOS-v1.1.2-r36s.img.xz` (383 381 564 octets). Seule l'image « r36s »
+# est visée par le motif (les autres consoles ont chacune la leur). Le guide
+# officiel R36S ne liste comme cartes mères que les vraies R36S (V12, V21,
+# V22, V30, Y02, R36XX-V21, R36H, RK3326-D3) et dit que les clones ne sont pas
+# pris en charge, d'où `r36s_only`. Le réglage de l'écran se fait dans leur
+# installateur ; avec l'image brute il se change après coup dans le fichier
+# `r36s-boot.txt` du lecteur R36SBOOT. Jamais flashée sur une vraie R36S
+# depuis R36S Studio.
+ZYPEROS_RELEASES_URL = "https://github.com/tarikbc/ZyperOS/releases"
+ZYPEROS_FALLBACK_TAG = "v1.1.2"
+ZYPEROS_R36S_FILE = "ZyperOS-v1.1.2-r36s.img.xz"
+ZYPEROS_R36S_SHA256 = "e6916c12ea87da2cdeead47744815531a896af1338d3362a8f237d6e009e3b9b"
+
+ZYPEROS_R36S_DOWNLOAD = AutoDownload(
+    depot="tarikbc/ZyperOS",
+    motif_fichier=r"^ZyperOS-v\d+\.\d+\.\d+-r36s\.img\.xz$",
+    url_directe=f"{ZYPEROS_RELEASES_URL}/download/{ZYPEROS_FALLBACK_TAG}/{ZYPEROS_R36S_FILE}",
+    sha256_connus=((ZYPEROS_R36S_FILE, ZYPEROS_R36S_SHA256),),
+)
+
+
 # dArkOSen (2026-12-08) : image publiée sur les releases GitHub en archive
 # 7-Zip découpée (`dArkOSen_R36_11112026.7z.001` + `.002`, 2,7 Go en tout,
 # nom relevé sur les fichiers téléchargés par Arétro). La release la plus
@@ -251,6 +275,18 @@ FIRMWARE_CATALOG: Tuple[FirmwareEntry, ...] = (
         auto_download=ARCHR_CLONE_DOWNLOAD,
         first_boot_note_key="archr_first_boot_note",
     ),
+    # ZyperOS (2026-12-19) : expérimental tant qu'il n'a pas été flashé sur une
+    # vraie R36S avec R36S Studio. Vraie R36S seulement (guide officiel).
+    FirmwareEntry(
+        "zyperos",
+        "file_firmware_zyperos_title",
+        "file_firmware_zyperos_desc",
+        status="experimental",
+        releases_url=None,
+        auto_download=ZYPEROS_R36S_DOWNLOAD,
+        r36s_only=True,
+        first_boot_note_key="zyperos_first_boot_note",
+    ),
     FirmwareEntry(
         "emuelec",
         "file_firmware_emuelec_title",
@@ -294,6 +330,7 @@ FIRMWARE_CATALOG: Tuple[FirmwareEntry, ...] = (
 FIRMWARE_BY_ID: Dict[str, FirmwareEntry] = {entry.id: entry for entry in FIRMWARE_CATALOG}
 
 __all__ = [
+    "ZYPEROS_R36S_DOWNLOAD",
     "DARKOSEN_R36S_DOWNLOAD",
     "ARCHR_CLONE_DOWNLOAD",
     "ARCHR_R36S_DOWNLOAD",

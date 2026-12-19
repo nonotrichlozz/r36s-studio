@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Détection de l'état de la carte SD insérée (§4.5) — le module qui rend

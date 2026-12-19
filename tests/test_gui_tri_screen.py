@@ -4,6 +4,7 @@ annulation du rangement."""
 
 from __future__ import annotations
 
+import pytest
 from unittest.mock import patch
 
 from PySide6.QtCore import QCoreApplication
@@ -307,14 +308,14 @@ def test_convert_screen_end_to_end_then_undo(qapp, tmp_path):
     _wait(screen._plan_runner)
 
     assert screen.current_page() == ConvertScreen.PAGE_PREVIEW
-    assert "1 jeu(x) en .7z à convertir en .zip" in screen._preview_summary_label.text()
+    assert "1 jeu(x) à convertir" in screen._preview_summary_label.text()
     assert screen._sort_button.text() == "Convertir"
     screen._sort_button.click()
     assert screen.current_page() == ConvertScreen.PAGE_CONFIRM
     screen._confirm_button.click()
     _wait(screen._apply_runner)
 
-    assert "1 jeu(x) converti(s) en .zip." in screen._result_label.text()
+    assert "1 jeu(x) converti(s)." in screen._result_label.text()
     assert (folder / "Sonic.zip").exists() and (tmp_path / "_originaux/md/Sonic.7z").exists()
     assert screen._undo_button.text() == "Annuler la conversion"
     screen._undo_button.click()
@@ -334,3 +335,134 @@ def test_convert_row_of_expert_home_opens_its_screen_with_the_flash_firmware(moc
     assert window._convert_screen.selected_firmware() == "treefrogui"
     window._convert_screen.back_requested.emit()
     assert window._root_stack.currentWidget() is not window._convert_screen
+
+
+@pytest.mark.parametrize(
+    "system, expected_text, url_name",
+    [("win32", "chdman.exe", "CHDMAN_DOWNLOAD_URL"), ("darwin", "Homebrew", "CHDMAN_DOWNLOAD_URL_MAC")],
+)
+def test_convert_screen_explains_how_to_get_chdman_and_opens_the_download_page(qapp, system, expected_text, url_name):
+    """Sous macOS : ni chdman.exe ni MAME pour Mac, la formule Homebrew."""
+    from r36s_studio.gui import strings, tri_screen
+    from r36s_studio.gui.tri_screen import ConvertScreen
+
+    with patch("r36s_studio.gui.tri_screen.find_chdman", return_value=None), patch.object(
+        tri_screen.sys, "platform", system
+    ), patch.object(strings, "MAC_TEXTS", system == "darwin"):
+        screen = ConvertScreen()
+        screen._update_chdman_status()
+        assert expected_text in screen._chdman_label.text()
+        assert (".exe" in screen._chdman_choose_button.text()) == (system == "win32")
+        assert not screen._chdman_download_button.isHidden()
+        with patch("r36s_studio.gui.tri_screen.webbrowser.open") as opened:
+            screen._chdman_download_button.click()
+        opened.assert_called_once_with(getattr(tri_screen, url_name))
+
+    with patch("r36s_studio.gui.tri_screen.find_chdman", return_value="C:/tools/chdman.exe"):
+        screen._chdman_recheck_button.click()
+        assert "C:/tools/chdman.exe" in screen._chdman_label.text()
+        assert screen._chdman_download_button.isHidden()
+
+
+def _chdman_file(folder, name="chdman.exe"):
+    folder.mkdir(parents=True, exist_ok=True)
+    tool = folder / name
+    tool.write_bytes(b"")
+    return tool
+
+
+def test_choosing_chdman_updates_the_screen_at_once(qapp, tmp_path, monkeypatch):
+    from r36s_studio.gui.tri_screen import ConvertScreen
+    from r36s_studio.tri import convert as convert_module
+
+    monkeypatch.setattr(convert_module, "_preferred_chdman", None)
+    with patch("r36s_studio.gui.tri_screen.find_chdman", return_value=None):
+        screen = ConvertScreen()
+    assert not screen._chdman_choose_button.isHidden() and screen._chdman_change_button.isHidden()
+    chosen = _chdman_file(tmp_path / "Téléchargements" / "mame")
+    remembered = []
+    screen.chdman_path_changed.connect(remembered.append)
+
+    with patch("r36s_studio.gui.tri_screen.QFileDialog.getOpenFileName", return_value=(str(chosen), "")):
+        screen._chdman_choose_button.click()
+
+    assert remembered == [str(chosen)]
+    assert str(chosen) in screen._chdman_label.text()
+    # Trouvé : seul le petit bouton « Changer… » reste, pour corriger plus tard.
+    assert screen._chdman_choose_button.isHidden() and not screen._chdman_change_button.isHidden()
+    assert screen._chdman_change_button.text() == "Changer…"
+    assert screen._chdman_download_button.isHidden()
+
+
+def test_a_file_that_is_not_chdman_is_refused_with_a_clear_message(qapp, tmp_path, monkeypatch):
+    from r36s_studio.gui.tri_screen import ConvertScreen
+    from r36s_studio.tri import convert as convert_module
+
+    monkeypatch.setattr(convert_module, "_preferred_chdman", None)
+    other = _chdman_file(tmp_path, "notepad.exe")
+    with patch("r36s_studio.gui.tri_screen.find_chdman", return_value=None):
+        screen = ConvertScreen()
+        remembered = []
+        screen.chdman_path_changed.connect(remembered.append)
+        with patch("r36s_studio.gui.tri_screen.QFileDialog.getOpenFileName", return_value=(str(other), "")):
+            screen._chdman_choose_button.click()
+
+    assert remembered == [] and convert_module._preferred_chdman is None
+    assert not screen._choose_error_frame.isHidden()
+    assert "notepad.exe" in screen._choose_error_label.text()
+    assert not screen._chdman_choose_button.isHidden()
+
+
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_the_chosen_chdman_is_saved_and_found_again_at_next_launch(mock_list, mock_filter, qapp, tmp_path, monkeypatch):
+    from r36s_studio import config as app_config
+    from r36s_studio.tri import convert as convert_module
+
+    monkeypatch.setattr(convert_module, "_preferred_chdman", None)
+    chosen = _chdman_file(tmp_path / "mame")
+    window = MainWindow()
+    window._convert_screen.chdman_path_changed.emit(str(chosen))
+    assert app_config.load_config().chdman_path == str(chosen)
+
+    convert_module.set_preferred_chdman(None)
+    MainWindow()  # lancement suivant
+
+    assert convert_module.find_chdman() == chosen
+
+
+def test_convert_screen_offers_to_download_rom_converto_for_3ds_games(qapp, tmp_path, monkeypatch):
+    """Jeux 3DS : sans rom-converto, le bouton ouvre le lien direct du
+    fichier ; un fichier choisi est retenu ; une fois trouvé, seul « Changer… »
+    reste."""
+    from r36s_studio.gui.tri_screen import ConvertScreen
+    from r36s_studio.tri import convert as convert_module
+
+    monkeypatch.setattr(convert_module, "_preferred_rom_converto", None)
+    with patch("r36s_studio.gui.tri_screen.find_rom_converto", return_value=None):
+        screen = ConvertScreen()
+        assert "rom-converto" in screen._rom_converto_label.text()
+        assert not screen._rom_converto_download_button.isHidden()
+        assert screen._rom_converto_change_button.isHidden()
+        with patch("r36s_studio.gui.tri_screen.webbrowser.open") as opened:
+            screen._rom_converto_download_button.click()
+        assert "github.com/DevYukine/rom-converto/releases/latest" in opened.call_args[0][0]
+
+        wrong = tmp_path / "rom-converto-gui-windows-x64.exe"
+        wrong.write_bytes(b"")
+        with patch("r36s_studio.gui.tri_screen.QFileDialog.getOpenFileName", return_value=(str(wrong), "")):
+            screen._rom_converto_choose_button.click()
+        assert "gui" in screen._choose_error_label.text()
+
+    chosen = tmp_path / "rom-converto-cli-windows-x64.exe"
+    chosen.write_bytes(b"")
+    remembered = []
+    screen.rom_converto_path_changed.connect(remembered.append)
+    with patch("r36s_studio.gui.tri_screen.QFileDialog.getOpenFileName", return_value=(str(chosen), "")), patch(
+        "r36s_studio.gui.tri_screen.find_rom_converto", return_value=chosen
+    ):
+        screen._rom_converto_choose_button.click()
+
+    assert remembered == [str(chosen)]
+    assert str(chosen) in screen._rom_converto_label.text()
+    assert screen._rom_converto_download_button.isHidden() and not screen._rom_converto_change_button.isHidden()

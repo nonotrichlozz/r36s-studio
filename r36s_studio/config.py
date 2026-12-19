@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Configuration utilisateur persistée (§6) : `~/.config/r36s-studio/
@@ -162,6 +162,14 @@ class AppConfig:
     # `QMainWindow.saveGeometry()` en base64 : taille et position choisies
     # par l'utilisateur, retrouvées au lancement suivant ("" = taille d'ouverture).
     window_geometry: str = ""
+    # chdman.exe choisi par l'utilisateur (« Convertir des jeux », bouton
+    # « Choisir chdman.exe… ») : essayé avant tout le reste par
+    # `tri/convert.py::find_chdman`, ignoré s'il n'existe plus. "" = aucun.
+    chdman_path: str = ""
+    # rom-converto choisi par l'utilisateur (« Convertir des jeux », jeux
+    # 3DS, bouton « Choisir rom-converto… ») : essayé avant tout le reste par
+    # `tri/convert.py::find_rom_converto`, ignoré s'il n'existe plus. "" = aucun.
+    rom_converto_path: str = ""
 
 
 def config_dir() -> Path:
@@ -183,6 +191,8 @@ def load_config() -> AppConfig:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
+        return AppConfig()
+    if not isinstance(raw, dict):  # JSON valide mais pas un objet (modifié à la main)
         return AppConfig()
 
     ui_mode = raw.get("ui_mode")
@@ -259,6 +269,10 @@ def load_config() -> AppConfig:
         source_stall_timeout_seconds=source_stall_timeout_seconds,
         boot_set_trials=_valid_boot_set_trials(raw.get("boot_set_trials")),
         window_geometry=window_geometry if isinstance(window_geometry := raw.get("window_geometry"), str) else "",
+        chdman_path=chdman_path if isinstance(chdman_path := raw.get("chdman_path"), str) else "",
+        rom_converto_path=(
+            rom_converto_path if isinstance(rom_converto_path := raw.get("rom_converto_path"), str) else ""
+        ),
     )
 
 

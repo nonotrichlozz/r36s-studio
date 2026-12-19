@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Fenêtre principale (§5, refonte navigation) : une seule vue permanente
@@ -42,8 +42,9 @@ from PySide6.QtWidgets import (
 )
 
 from r36s_studio import config as app_config
-from r36s_studio import update_check
+from r36s_studio import APP_VERSION, update_check
 from r36s_studio.android import adb as android_adb
+from r36s_studio.android import apk as android_apk
 from r36s_studio.android import emulators as android_emulators
 from r36s_studio.android import platform_tools as android_platform_tools
 from r36s_studio.android.models import DetectionResult
@@ -56,7 +57,9 @@ from r36s_studio.consoles_diverses.screen import ConsolesDiversesScreen
 from r36s_studio.consoles_diverses.search_runner import ConsoleSearchRunner, FirmwareResolveRunner
 from r36s_studio.consoles_diverses.settings_dialog import ConsolesDiversesSettingsDialog
 from r36s_studio.consoles_diverses.strings import friendly_error_message as consoles_diverses_friendly_error_message
+from r36s_studio.consoles_diverses import treefrog as consoles_diverses_treefrog
 from r36s_studio.consoles_diverses.telechargement import Telechargement
+from r36s_studio.consoles_diverses.treefrog_screen import TreeFrogScreen
 from r36s_studio.detect import ARKOS_ONLY_STEPS, CardSystem, arkos_step_refusal, detect_card
 from r36s_studio.devices import Device, list_devices
 from r36s_studio.doublons import scan_cache as doublons_scan_cache
@@ -90,23 +93,32 @@ from r36s_studio.imaging import (
     check_image_format,
     estimate_total_bytes,
 )
-from r36s_studio.imaging import sf3000_clone
+from r36s_studio.imaging import archive_7z, sf3000_clone
 from r36s_studio.imaging.fat32 import Fat32VolumeTooSmall
 from r36s_studio.imaging.image_source import is_unstable_image
 from r36s_studio.imaging.source_verify import ImageModified, check_sidecar_matches_size
 from r36s_studio.partitions import EASYROMS_LABEL, GAMES_PARTITION_LABELS, archives, list_partitions, set_privileged_mount_hook
 from r36s_studio.safety import SafetyConfig, describe_rejection, filter_devices
 from r36s_studio.safety.card_fingerprint import is_same_card, size_proves_different_card
+from r36s_studio.tri.convert import set_preferred_chdman, set_preferred_rom_converto
 
 from . import elevate
 from . import logs as gui_logs
-from .android_runner import AndroidDetectRunner, AndroidPlatformToolsDownloadRunner, AndroidPlatformToolsSizeRunner
+from .android_runner import (
+    AndroidApkInstallRunner,
+    AndroidDetectRunner,
+    AndroidPlatformToolsDownloadRunner,
+    AndroidPlatformToolsSizeRunner,
+)
+from r36s_studio import rom_store
+from .rom_store_runner import RomStorePrepareRunner
 from .doublons_runner import DoublonsMoveRunner, DoublonsResumeRunner, DoublonsScanRunner, DoublonsUndoRunner
 from .partition_runner import (
     GamesDriveLetterRunner,
     IdentifyRunner,
     OriginalScreenSaveRunner,
     PartitionJobRunner,
+    ArchiveExtractRunner,
     RocknixDownloadRunner,
     RocknixPanelDownloadRunner,
     RocknixListRunner,
@@ -120,6 +132,8 @@ from .reveal import reveal
 from .boot_sets_ui import BootSetsDialog, BootSetsRunner, action_argv
 from .journey_ui import ConsoleJourneyDialog
 from .screens import (
+    ASSISTED_MIN_HEIGHT,
+    ASSISTED_MIN_WIDTH,
     AboutDialog,
     AndroidScreen,
     AssistedLandingScreen,
@@ -147,10 +161,6 @@ from .screens import (
     SameCardUnverifiedDialog,
     UpdateDialog,
     WizardStepPanel,
-    _ASSISTED_CONTENT_SPACING,
-    _ASSISTED_GRID_TOTAL_HEIGHT,
-    _ASSISTED_GRID_TOTAL_WIDTH,
-    _ASSISTED_PANEL_WIDTH,
     _OPERATION_TITLE_KEYS,
     _format_size,
     build_console_stage,
@@ -273,37 +283,23 @@ _ASSISTED_AD_HOC_DONE_STRINGS = {
 }
 
 
-# Accueil assisté (§5, refonte menu de tuiles, correctif visuel) : la
-# fenêtre doit toujours pouvoir afficher les trois rangées de la grille
-# sans défiler (le `QScrollArea` de `AssistedLandingScreen` reste un
-# filet de sécurité, pas le chemin normal), y compris sur un écran réel
-# de 1366x768 -- barre de titre/tâches comprises, donc sans marge de
-# confort inutile. `_ASSISTED_GRID_TOTAL_*`/`_ASSISTED_CONTENT_SPACING`/
-# `_ASSISTED_PANEL_WIDTH` sont calculées une fois dans `screens.py`
-# (taille/nombre de tuiles, gouttière, largeur du panneau), jamais
-# dupliquées ici. Le supplément (96) correspond exactement à l'habillage
-# resserré au-dessus de la grille dans `AssistedLandingScreen.__init__`
-# (marges 10 haut/bas, en-tête, étiquette de section, gouttières) --
-# mesuré directement sur l'écran construit, pas une estimation à la
-# louche : un ancien supplément de 160 (jamais revérifié contre le
-# contenu réel) ouvrait la fenêtre plus haute que nécessaire, plus haute
-# même que l'écran de test 1366x768 une fois la barre de titre ajoutée --
-# cause du bug signalé (dernière rangée coupée).
-#
-# Deuxième correctif (arithmétique, pas de réglage de marges) : même
-# resserré, l'habillage ci-dessus plus trois rangées de tuiles à 200
-# (`Tile.SIZE`, screens.py) ne tenait structurellement pas sur un écran
-# réel 1366x728/768 -- 96 + 3*200 + 2*12 = 720, déjà supérieur à la zone
-# client observée (~720-728). `Tile.SIZE` réduit à 160 (624 -> 504 pour
-# `_ASSISTED_GRID_TOTAL_HEIGHT`, recalculé automatiquement ci-dessous) :
-# 96 + 504 = 600, marge confortable cette fois. Le supplément de 96
-# lui-même n'a pas changé -- lui n'a jamais été le problème, seule la
-# taille des tuiles l'était.
-_ASSISTED_MIN_WIDTH = _ASSISTED_GRID_TOTAL_WIDTH + _ASSISTED_CONTENT_SPACING + _ASSISTED_PANEL_WIDTH + 60
-_ASSISTED_MIN_HEIGHT = _ASSISTED_GRID_TOTAL_HEIGHT + 96
+# Accueil assisté « Atelier » : taille minimale décidée par l'écran lui-même
+# (`screens.ASSISTED_MIN_WIDTH`/`ASSISTED_MIN_HEIGHT`), jamais dupliquée ici.
+# Doit tenir dans un écran réel 1366x768, barre de titre et des tâches
+# comprises.
+_ASSISTED_MIN_WIDTH = ASSISTED_MIN_WIDTH
+_ASSISTED_MIN_HEIGHT = ASSISTED_MIN_HEIGHT
 # Taille d'ouverture au premier lancement (bornée à 90 % de l'écran, jamais
 # sous le minimum) : de quoi lire le journal sans agrandir à la main.
 _OPENING_WIDTH, _OPENING_HEIGHT = 1440, 900
+
+
+# Un message par code d'`android.apk.ApkError` ; un code inconnu retombe sur
+# le message générique.
+_ANDROID_APK_ERROR_KEYS = frozenset(
+    f"android_apk_error_{code}"
+    for code in ("url", "reseau", "trop_gros", "pas_un_apk", "empreinte", "annule", "adb", "refuse", "absent")
+)
 
 
 def _android_catalog_search_url(server_url: str) -> str:
@@ -385,6 +381,28 @@ def _boot_sets_with_windows_elevation(
         return None, "IO_ERROR"
 
 
+def _treefrog_cards() -> List[consoles_diverses_treefrog.Carte]:
+    """Cartes proposées pour TreeFrogUI, hors du thread Qt : même filtre
+    `safety` que la fenêtre Choix de la carte (jamais un disque système),
+    sans ses effets de bord Qt. Racine : point de montage de l'unique
+    partition (une carte en plusieurs partitions n'est pas une carte HiChip)."""
+    cartes = []
+    for device in filter_devices(list_devices(), SafetyConfig()):
+        try:
+            partitions = list_partitions(device.path)
+        except Exception:  # PowerShell/diskutil/lsblk : carte simplement illisible
+            partitions = []
+        racine = partitions[0].mountpoint if len(partitions) == 1 else None
+        libre = None
+        if racine:
+            try:
+                libre = shutil.disk_usage(racine).free
+            except OSError:
+                racine = None
+        cartes.append(consoles_diverses_treefrog.Carte(device.path, device.display, device.size_bytes, racine, libre))
+    return cartes
+
+
 def _install_unisoc_drivers_with_elevation(zip_path: str, sha256: str, parent_hwnd: Optional[int]) -> tuple:
     """Pilotes USB UniSoc par le worker élevé (installation guidée d'une
     console, `consoles_diverses/procedure_screen.py`) : `(installés,
@@ -416,6 +434,47 @@ def _assign_letter_with_windows_elevation(device_path: str, parent_hwnd: Optiona
 # Délai minimal entre deux vérifications (sans élévation) de la même carte :
 # le sondage du mode assisté liste les cartes toutes les 1,5 s.
 _DRIVE_LETTER_RECHECK_SECONDS = 20.0
+
+def _confirm_android_apk_install(parent, plan, console: str) -> bool:
+    """Accord explicite avant d'installer des applications sur la console
+    branchée (étape 2, `android/apk.py`) : ce qui sera installé et d'où ça
+    vient. Rien n'est effacé, donc pas de fenêtre rouge (§5)."""
+    lignes = "\n".join(f"• {fichier.nom}\n   {fichier.url}" for fichier in plan.fichiers)
+    texte = tr("android_apk_confirm_text", console=console, fichiers=lignes)
+    if plan.sans_empreinte():
+        texte += "\n\n" + tr("android_apk_no_hash_notice")
+    box = QMessageBox(parent)
+    box.setIcon(QMessageBox.Question)
+    box.setWindowTitle(tr("android_apk_confirm_title"))
+    box.setTextFormat(Qt.PlainText)
+    box.setText(texte)
+    bouton = box.addButton(tr("android_apk_install_button"), QMessageBox.AcceptRole)
+    box.addButton(QMessageBox.Cancel)
+    box.exec()
+    return box.clickedButton() is bouton
+
+
+def _journaliser_android_installation(serial_model: str, resultat) -> None:
+    """Empreinte de chaque application installée (à reporter dans la fiche
+    quand elle n'en publie pas) et détail brut d'un échec -- même journal
+    que la recherche, best-effort."""
+    try:
+        chemin = gui_logs.android_log_path()
+        horodatage = datetime.now().isoformat(timespec="seconds")
+        with open(chemin, "a", encoding="utf-8") as fichier:
+            for installe in resultat.installes:
+                fichier.write(
+                    f"{horodatage} installation : console={serial_model!r}, fichier={installe.nom!r}, "
+                    f"paquet={installe.paquet!r}, sha256={installe.sha256}\n"
+                )
+            if not resultat.ok:
+                fichier.write(
+                    f"{horodatage} installation échouée : console={serial_model!r}, fichier={resultat.echec_nom!r}, "
+                    f"code={resultat.echec_code!r}, detail={resultat.echec_detail!r}\n"
+                )
+    except OSError:
+        pass
+
 
 def _confirm_personal_use(parent, firmware: str) -> bool:
     """Fenêtre « Usage personnel uniquement » avant le téléchargement d'un
@@ -472,6 +531,11 @@ class MainWindow(QMainWindow):
         # jamais utilisée en dehors de `self._mode == "reset_card"`.
         self._reset_card_label: str = DEFAULT_RESET_LABEL
         self._runner: Optional[object] = None  # WorkerRunner | PartitionJobRunner
+        # Outil « Installer R36S ROM STORE » (rom_store.py) : dossier préparé
+        # (racine contenant ports/) copié ensuite par le job copy_games habituel.
+        self._rom_store_source: Optional[str] = None
+        self._rom_store_copy_active = False
+        self._rom_store_runner: Optional[RomStorePrepareRunner] = None
         # Éjection (étape F/bouton du journal/automatique en mode assisté,
         # §4.4/§4.5) -- toujours un `WorkerRunner` dédié, distinct de
         # `self._runner` ci-dessus pour ne jamais interférer avec le
@@ -512,6 +576,13 @@ class MainWindow(QMainWindow):
         # une carte avec cette sauvegarde ».
         self._catalogue_flash_active = False
         self._catalogue_firmware_name = ""
+        # (image, archive) : dernière image décompressée d'une archive 7-Zip
+        # (dArkOSen), pour reconnaître le firmware à son archive d'origine.
+        self._extracted_image: Optional[tuple] = None
+        # Morceaux d'archive restant à télécharger / déjà téléchargés.
+        self._auto_parts_pending: list = []
+        self._auto_parts_done: list = []
+        self._auto_parts_total = 0
         self._catalogue_page_url: Optional[str] = None  # « Ouvrir la page » si le téléchargement échoue
         # Copies après flash de la fiche (`Telechargement.apres_flash`),
         # transmises au worker seulement si `_catalogue_flash_active`.
@@ -677,6 +748,11 @@ class MainWindow(QMainWindow):
         # elevation`), injecté, jamais appelé par le paquet lui-même.
         self._procedure_screen = ProcedureScreen()
         self._procedure_screen.set_installateur_pilotes(self._install_unisoc_drivers)
+        # Installation de TreeFrogUI sur la carte (`consoles_diverses/
+        # treefrog.py`) : même exception, liste des cartes (filtre `safety`),
+        # formatage FAT32 et éjection par le worker élevé, injectés.
+        self._treefrog_screen = TreeFrogScreen()
+        self._treefrog_screen.set_services(_treefrog_cards, self._treefrog_format, self._treefrog_eject)
         # Outil « Console Android » (android/, étape 1, docs/android-adb.md)
         # -- écran dédié, même principe que `_consoles_diverses_screen`
         # ci-dessus (pas un mode ad-hoc de `_main_view`) : détection en USB
@@ -695,6 +771,10 @@ class MainWindow(QMainWindow):
         # gère lui-même ses pages et ses threads : un seul point d'entrée ici.
         self._tri_screen = TriScreen()
         self._filter_screen = FilterScreen()
+        # chdman.exe choisi lors d'un lancement précédent : posé avant que
+        # l'écran n'affiche s'il est trouvé.
+        set_preferred_chdman(self._app_config.chdman_path)
+        set_preferred_rom_converto(self._app_config.rom_converto_path)
         self._convert_screen = ConvertScreen()
         # « Copier des jeux sur ma console (USB) », KNULLI en ADB
         # (docs/knulli-adb.md) : ouvert depuis l'écran Console Android.
@@ -702,6 +782,7 @@ class MainWindow(QMainWindow):
         self._android_last_detection: Optional[DetectionResult] = None
         self._android_download_runner: Optional[AndroidPlatformToolsDownloadRunner] = None
         self._android_search_runner: Optional[ConsoleSearchRunner] = None
+        self._android_apk_runner: Optional[AndroidApkInstallRunner] = None
         # URL de la dernière recherche lancée depuis cet écran -- retenue
         # uniquement pour le diagnostic (`_journaliser_android_erreur_
         # recherche`, signal `error` du runner ne porte que code/message,
@@ -722,6 +803,7 @@ class MainWindow(QMainWindow):
         self._root_stack.addWidget(self._fda_screen)
         self._root_stack.addWidget(self._consoles_diverses_screen)
         self._root_stack.addWidget(self._procedure_screen)
+        self._root_stack.addWidget(self._treefrog_screen)
         self._root_stack.addWidget(self._android_screen)
         self._root_stack.addWidget(self._doublons_folder_screen)
         self._root_stack.addWidget(self._doublons_scan_progress_screen)
@@ -890,6 +972,7 @@ class MainWindow(QMainWindow):
         self._consoles_diverses_screen.install_requested.connect(self._on_consoles_diverses_install_requested)
         self._consoles_diverses_screen.procedure_requested.connect(self._open_procedure)
         self._procedure_screen.back_requested.connect(self._open_consoles_diverses)
+        self._treefrog_screen.back_requested.connect(self._open_consoles_diverses)
         self._procedure_screen.android_requested.connect(self._open_android_screen)
         self._consoles_diverses_settings_dialog.settings_saved.connect(self._on_consoles_diverses_settings_saved)
 
@@ -902,6 +985,8 @@ class MainWindow(QMainWindow):
         self._android_screen.cancel_download_requested.connect(self._on_android_cancel_download_requested)
         self._android_screen.search_catalog_requested.connect(self._on_android_search_catalog_requested)
         self._android_screen.knulli_copy_requested.connect(self._open_knulli_screen)
+        self._android_screen.apk_install_requested.connect(self._on_android_apk_install_requested)
+        self._android_screen.apk_install_cancel_requested.connect(self._on_android_apk_install_cancel_requested)
         self._knulli_screen.back_requested.connect(self._open_android_screen)
         self._knulli_screen.last_folder_changed.connect(self._on_last_games_folder_changed)
 
@@ -947,6 +1032,7 @@ class MainWindow(QMainWindow):
         self._journey_dialog.open_url_requested.connect(lambda url: QDesktopServices.openUrl(QUrl(url)))
         self._journey_dialog.image_chosen.connect(self._on_journey_image_chosen)
         self._home.find_duplicates_requested.connect(self._start_doublons_tool)
+        self._home.rom_store_requested.connect(self._start_rom_store)
         self._home.sort_games_requested.connect(self._open_tri_screen)
         self._home.filter_games_requested.connect(self._open_filter_screen)
         self._home.convert_games_requested.connect(self._open_convert_screen)
@@ -955,6 +1041,8 @@ class MainWindow(QMainWindow):
         self._tri_screen.back_requested.connect(self._show_startup_screen)
         self._filter_screen.back_requested.connect(self._show_startup_screen)
         self._convert_screen.back_requested.connect(self._show_startup_screen)
+        self._convert_screen.chdman_path_changed.connect(self._on_chdman_path_changed)
+        self._convert_screen.rom_converto_path_changed.connect(self._on_rom_converto_path_changed)
         self._assisted_landing.eject_requested.connect(lambda: self._start_assisted_ad_hoc_job("eject"))
         self._assisted_landing.help_requested.connect(self._on_assisted_help_requested)
         self._assisted_backup_kind_dialog.full_copy_requested.connect(
@@ -1020,6 +1108,11 @@ class MainWindow(QMainWindow):
         # (`UpdateDownloadRunner`), fenêtre ouverte d'elle-même une fois.
         self._update_installer: Optional[Path] = None
         self._update_download_runner: Optional[UpdateDownloadRunner] = None
+        # Dernière Release vue en ligne, et clic sur « Installer » arrivé
+        # avant la fin du téléchargement (2026-12-12) : installation dès
+        # que l'installeur est prêt, au lieu d'ouvrir la page GitHub.
+        self._latest_release = None
+        self._install_when_ready = False
         self._update_dialog_auto_shown = False
         if update_check.is_newer(self._app_config.latest_update_tag):
             self._pending_update = (self._app_config.latest_update_tag, self._app_config.latest_update_notes)
@@ -1154,6 +1247,8 @@ class MainWindow(QMainWindow):
 
     def _start_flow(self, mode: str) -> None:
         self._catalogue_flash_active = False
+        self._rom_store_source = None
+        self._rom_store_copy_active = False
         self._mode = mode
         self._device = None
         self._file_path = None
@@ -1183,6 +1278,17 @@ class MainWindow(QMainWindow):
         self._device_dialog.close()
 
         if self._mode in ARKOS_ONLY_STEPS and self._refuse_non_arkos_card(device, self._mode):
+            return
+
+        if self._mode == "copy_games" and self._rom_store_source:
+            # « Installer R36S ROM STORE » : le dossier à copier est déjà
+            # préparé (ports/INSTALAR_R36S_ROM_STORE.sh), pas de fenêtre
+            # Choix du fichier. Ajout d'un fichier, rien d'effacé : pas de
+            # fenêtre rouge, comme une copie de jeux.
+            self._file_path = self._rom_store_source
+            self._rom_store_source = None
+            self._rom_store_copy_active = True
+            self._start_worker()
             return
 
         if self._mode == "flash" and self._skip_file_dialog_for_flash:
@@ -1449,6 +1555,12 @@ class MainWindow(QMainWindow):
         # octets d'en-tête (`check_image_format`), pas seulement
         # l'extension -- un fichier .7z renommé en .img serait sinon
         # écrit tel quel sur la carte sans la moindre erreur.
+        # Archive 7-Zip, entière ou en morceaux (dArkOSen) : l'image est
+        # d'abord décompressée sur l'ordinateur, puis on revient ici avec le
+        # .img -- rien n'est écrit sur la carte avant la Confirmation.
+        if self._file_path and archive_7z.is_seven_zip_archive(self._file_path):
+            self._start_archive_extraction(self._file_path)
+            return
         try:
             check_image_format(self._file_path)
         except SevenZipArchiveError:
@@ -1507,7 +1619,13 @@ class MainWindow(QMainWindow):
         entry = FIRMWARE_BY_ID.get(self._app_config.firmware)
         if entry is None or entry.auto_download is None or not self._file_path:
             return None
-        return entry if re.search(entry.auto_download.motif_fichier, Path(self._file_path).name) else None
+        names = [Path(self._file_path).name]
+        # Image sortie d'une archive (dArkOSen) : c'est l'archive qui porte
+        # le nom reconnaissable, pas l'image qu'elle contenait.
+        if self._extracted_image is not None and self._extracted_image[0] == self._file_path:
+            names.append(Path(self._extracted_image[1]).name)
+        motif = entry.auto_download.motif_fichier
+        return entry if any(re.search(motif, name) for name in names) else None
 
     def _auto_firmware_title(self) -> str:
         """Nom du firmware coché (KNULLI, Arch R...) pour les messages
@@ -2075,6 +2193,36 @@ class MainWindow(QMainWindow):
         seconde éjection ferait double emploi."""
         return self._mode == "flash" and not self._wizard_active
 
+    def _start_rom_store(self) -> None:
+        """Outil « Installer R36S ROM STORE » (rom_store.py, docs/tutos/
+        r36s-rom-store.md) : explication, téléchargement vérifié de
+        l'installateur hors du thread principal, puis choix de la carte et
+        copie dans ports/ par le job copy_games."""
+        if self._rom_store_runner is not None and self._rom_store_runner.isRunning():
+            return
+        answer = QMessageBox.question(
+            self,
+            tr("home_tile_rom_store"),
+            tr("rom_store_confirm", version=rom_store.VERSION),
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+        )
+        if answer != QMessageBox.StandardButton.Ok:
+            return
+        self._log_panel.append_log(tr("rom_store_downloading_log"))
+        runner = RomStorePrepareRunner(parent=self)
+        runner.finished_prepare.connect(self._on_rom_store_prepared)
+        self._rom_store_runner = runner
+        runner.start()
+
+    def _on_rom_store_prepared(self, ok: bool, root: str, detail: str) -> None:
+        if not ok:
+            self._log_panel.append_log(f"[diagnostic] rom-store : {detail}")
+            QMessageBox.warning(self, tr("app_title"), tr("rom_store_failed"))
+            return
+        self._log_panel.append_log(tr("rom_store_ready_log"))
+        self._start_flow("copy_games")
+        self._rom_store_source = root
+
     def _success_message(self) -> str:
         if self._mode == "backup":
             return tr("success_backup", display=self._device.display, path=self._file_path)
@@ -2082,6 +2230,9 @@ class MainWindow(QMainWindow):
             return tr("success_backup_system", display=self._device.display, path=self._file_path)
         if self._mode == "extract_easyroms":
             return tr("success_extract_easyroms")
+        if self._mode == "copy_games" and self._rom_store_copy_active:
+            self._rom_store_copy_active = False
+            return tr("rom_store_done_log")
         if self._mode == "copy_games":
             return tr("success_copy_games", display=self._device.display)
         if self._mode == "reset_card":
@@ -2490,9 +2641,10 @@ class MainWindow(QMainWindow):
         telechargement = Telechargement(
             depot=download.depot,
             motif_fichier=download.motif_fichier,
-            url_directe=download.url_directe,
+            url_directe=download.url_directe or None,
             sha256_connus=download.sha256_connus,
             exiger_sha256=True,
+            archive_morceaux=download.archive_morceaux,
         )
         self._log_panel.start_operation(tr("execute_title_download_firmware", firmware=title))
         self._set_catalogue_install_busy(True)
@@ -2508,6 +2660,14 @@ class MainWindow(QMainWindow):
         self._log_panel.finish_error(friendly_error_message(code), details=error_log_detail(code, msg))
 
     def _on_auto_download_resolved(self, fichier) -> None:
+        if isinstance(fichier, tuple):
+            # Archive 7-Zip en morceaux (dArkOSen) : un téléchargement par
+            # morceau, puis la décompression, puis la Confirmation.
+            self._auto_parts_pending = list(fichier)
+            self._auto_parts_done = []
+            self._auto_parts_total = len(fichier)
+            self._download_next_auto_part()
+            return
         self._log_panel.append_log(tr("catalogue_install_file_log", name=fichier.nom))
         # Croisement avec le tableau des notes de version : journal seulement.
         if fichier.appareil_notes:
@@ -2520,6 +2680,70 @@ class MainWindow(QMainWindow):
         self._runner.error.connect(self._on_worker_error)
         self._runner.finished_download.connect(self._on_auto_download_finished)
         self._runner.start()
+
+    def _download_next_auto_part(self) -> None:
+        fichier = self._auto_parts_pending.pop(0)
+        index = self._auto_parts_total - len(self._auto_parts_pending)
+        self._log_panel.append_log(tr("archive_part_download_log", index=index, count=self._auto_parts_total, name=fichier.nom))
+        asset = RocknixAsset(name=fichier.nom, download_url=fichier.url, size_bytes=fichier.taille)
+        self._runner = RocknixDownloadRunner(asset, fichier.sha256, parent=self, reuse_existing=True)
+        self._runner.progress.connect(self._on_progress)
+        self._runner.error.connect(self._on_worker_error)
+        self._runner.reused.connect(lambda name: self._log_panel.append_log(tr("archive_part_reused_log", name=name)))
+        self._runner.finished_download.connect(self._on_auto_part_finished)
+        self._runner.start()
+
+    @Slot(bool, str)
+    def _on_auto_part_finished(self, ok: bool, path: str) -> None:
+        if not ok:
+            self._auto_parts_pending = []
+            self._set_catalogue_install_busy(False)
+            friendly = friendly_error_message(self._last_error_code or "")
+            self._log_panel.finish_error(friendly, details=error_log_detail(self._last_error_code, self._last_error_msg))
+            return
+        self._auto_parts_done.append(path)
+        if self._auto_parts_pending:
+            self._download_next_auto_part()
+            return
+        # Tous les morceaux sont là et vérifiés : décompression (même
+        # chemin qu'une archive choisie par Parcourir), puis Confirmation.
+        # Même opération dans le journal : les lignes du téléchargement restent.
+        self._file_path = self._auto_parts_done[0]
+        self._start_archive_extraction(self._file_path, continuing=True)
+
+    def _start_archive_extraction(self, archive_path: str, continuing: bool = False) -> None:
+        """Décompresse l'image d'une archive 7-Zip (`ArchiveExtractRunner`)
+        puis reprend `_proceed_to_flash_confirmation` avec le .img obtenu.
+        `continuing` : suite du téléchargement, journal gardé."""
+        if not continuing:
+            self._log_panel.start_operation(tr("execute_title_extract_archive"))
+        try:
+            parts = archive_7z.archive_parts(archive_path)
+        except archive_7z.ArchiveImageError as exc:
+            self._set_catalogue_install_busy(False)
+            self._log_panel.finish_error(friendly_error_message(exc.code), details=error_log_detail(exc.code, str(exc)))
+            return
+        self._log_panel.append_log(tr("archive_extract_parts_log", count=len(parts)))
+        self._set_catalogue_install_busy(True)
+        self._last_error_code = None
+        self._last_error_msg = None
+        self._runner = ArchiveExtractRunner(archive_path, parent=self)
+        self._runner.progress.connect(self._on_progress)
+        self._runner.error.connect(self._on_worker_error)
+        self._runner.finished_extract.connect(lambda ok, path: self._on_archive_extracted(ok, path, archive_path))
+        self._runner.start()
+
+    def _on_archive_extracted(self, ok: bool, path: str, archive_path: str) -> None:
+        self._set_catalogue_install_busy(False)
+        if not ok:
+            friendly = friendly_error_message(self._last_error_code or "")
+            self._log_panel.finish_error(friendly, details=error_log_detail(self._last_error_code, self._last_error_msg))
+            return
+        # Rien n'a encore été écrit sur la carte : pas d'éjection proposée.
+        self._log_panel.finish_success(tr("archive_extract_success", path=path), allow_eject=False, reveal_path=path)
+        self._extracted_image = (path, archive_path)
+        self._file_path = path
+        self._proceed_to_flash_confirmation()
 
     @Slot(bool, str)
     def _on_auto_download_finished(self, ok: bool, path: str) -> None:
@@ -2915,6 +3139,8 @@ class MainWindow(QMainWindow):
         elif action[:1] == ["--import"]:
             self._log_panel.append_log(tr("boot_sets_imported_log"))
             self._log_panel.append_log(action[1])
+            for line in result.get("placed", []):
+                self._log_panel.append_log(line)
         trials = self._app_config.boot_set_trials.get(card_id, []) if card_id else []
         self._boot_sets_dialog.set_result(result, trials, just_applied=just_applied)
         if action[:1] == ["--import"]:
@@ -3459,32 +3685,87 @@ class MainWindow(QMainWindow):
             return
         self._app_config.last_update_check = datetime.now().date().isoformat()
         app_config.save_config(self._app_config)
+        self._log_panel.append_log(tr("update_log_checking"))
         self._update_runner = UpdateCheckRunner(parent=self)
         self._update_runner.update_available.connect(self._on_update_available)
+        self._update_runner.update_available.connect(
+            lambda tag, _notes: self._log_panel.append_log(tr("update_log_found", version=tag))
+        )
         self._update_runner.release_available.connect(self._on_release_available)
+        self._update_runner.checked.connect(self._on_update_checked)
         self._update_runner.start()
 
+    def _on_update_checked(self, result: str, detail: str) -> None:
+        """Une ligne de diagnostic à chaque recherche : version installée,
+        version vue en ligne (dernière Release *publiée*, un brouillon n'y
+        est pas), conclusion -- de quoi voir tout de suite une recherche qui
+        ne trouve rien ou qui échoue (2026-11-14)."""
+        if result == "erreur":
+            self._log_panel.append_log(tr("update_log_failed"))
+            online, conclusion = "?", f"échec ({detail})"
+        else:
+            if result == "a_jour":
+                self._log_panel.append_log(tr("update_log_up_to_date", version=APP_VERSION))
+            online, conclusion = detail, "nouvelle version" if result == "nouvelle" else "à jour"
+        self._log_panel.append_log(
+            f"[diagnostic] mises à jour : installée {APP_VERSION}, en ligne {online} "
+            f"(dernière Release publiée), conclusion : {conclusion}"
+        )
+
     def _on_release_available(self, release) -> None:
-        """Mise à jour automatique (Windows empaqueté) : télécharge et
-        vérifie l'installeur en arrière-plan, sans rien demander. Ailleurs,
+        """Mise à jour automatique (Windows ou macOS empaqueté) : télécharge
+        et vérifie l'installeur (.dmg sous macOS) en arrière-plan, sans rien
+        demander. Ailleurs,
         ou sans SHA-256 publiée, le bouton ouvre la page comme avant."""
         if not update_check.auto_install_supported() or not release.can_auto_install:
             return
+        self._latest_release = release
+        self._start_update_download()
+
+    def _can_auto_update(self) -> bool:
+        return (
+            self._latest_release is not None
+            and update_check.auto_install_supported()
+            and self._latest_release.can_auto_install
+        )
+
+    def _start_update_download(self) -> None:
         if self._update_download_runner is not None and self._update_download_runner.isRunning():
             return
+        release = self._latest_release
         self._log_panel.append_log(f"[mise à jour] téléchargement de {release.tag} en arrière-plan")
         runner = UpdateDownloadRunner(release, parent=self)
         runner.downloaded.connect(self._on_update_installer_ready)
-        runner.failed.connect(
-            lambda message: self._log_panel.append_log(f"[mise à jour] téléchargement impossible : {message}")
-        )
+        runner.failed.connect(self._on_update_download_failed)
         self._update_download_runner = runner
         runner.start()
 
     def _on_update_installer_ready(self, path: str) -> None:
         self._update_installer = Path(path)
         self._log_panel.append_log(f"[mise à jour] installeur prêt et vérifié : {path}")
+        if self._install_when_ready:
+            self._install_when_ready = False
+            self._install_update()
+            return
         self._show_update_badge_if_idle()
+
+    def _on_update_download_failed(self, message: str) -> None:
+        self._log_panel.append_log(f"[mise à jour] téléchargement impossible : {message}")
+        if self._install_when_ready:
+            # Dernier recours seulement : l'utilisateur a cliqué et le
+            # téléchargement automatique a échoué deux fois.
+            self._install_when_ready = False
+            self._log_panel.append_log(tr("update_log_fallback_page"))
+            webbrowser.open(update_check.STORE_URL)
+
+    def _install_when_downloaded(self, dialog) -> None:
+        """Clic sur « Installer » avant la fin du téléchargement (ou après
+        un échec) : on (re)lance le téléchargement et on installe dès qu'il
+        est vérifié -- plus de détour par la page GitHub (2026-12-12)."""
+        self._install_when_ready = True
+        dialog.show_downloading()
+        self._log_panel.append_log(tr("update_log_install_when_ready"))
+        self._start_update_download()
 
     def _is_idle_for_update(self) -> bool:
         """Jamais d'installation (qui ferme l'app) pendant une écriture :
@@ -3534,9 +3815,12 @@ class MainWindow(QMainWindow):
         if self._pending_update is None:
             return
         installable = self._update_installer is not None
-        dialog = UpdateDialog(*self._pending_update, installable=installable, parent=self)
+        automatic = installable or self._can_auto_update()
+        dialog = UpdateDialog(*self._pending_update, installable=automatic, ready=installable, parent=self)
         if installable:
             dialog.download_requested.connect(self._install_update)
+        elif automatic:
+            dialog.download_requested.connect(lambda: self._install_when_downloaded(dialog))
         else:
             dialog.download_requested.connect(lambda: webbrowser.open(update_check.STORE_URL))
         dialog.open()
@@ -3641,6 +3925,34 @@ class MainWindow(QMainWindow):
         self._procedure_screen.start(fiche_id, procedure, verifiee)
         self._root_stack.setCurrentWidget(self._procedure_screen)
 
+    def _open_treefrog(self, modele_id: str) -> None:
+        try:  # fenêtre parente des invites d'élévation, lue dans le thread Qt
+            self._treefrog_parent_hwnd: Optional[int] = int(self.winId())
+        except (RuntimeError, TypeError, ValueError):
+            self._treefrog_parent_hwnd = None
+        self._treefrog_screen.start(modele_id)
+        self._root_stack.setCurrentWidget(self._treefrog_screen)
+
+    def _treefrog_run_elevated(self, argv: List[str]) -> Tuple[bool, str]:
+        """Appelé depuis le thread `TreeFrogRunner` : bloque jusqu'à la fin
+        du worker élevé."""
+        print(f"[diagnostic] worker : {' '.join(argv)}", file=sys.stderr)
+        try:
+            ok, code = elevate.run_elevated_command(argv, getattr(self, "_treefrog_parent_hwnd", None))
+        except elevate.ElevationRefusedError:
+            return False, "ELEVATION_REFUSED"
+        except OSError:
+            return False, "ELEVATION_FAILED"
+        return ok, code or ""
+
+    def _treefrog_format(self, device_path: str) -> Tuple[bool, str]:
+        return self._treefrog_run_elevated(
+            ["reset-card", "--device", device_path, "--filesystem", "fat32", "--label", DEFAULT_RESET_LABEL, "--no-eject"]
+        )
+
+    def _treefrog_eject(self, device_path: str) -> Tuple[bool, str]:
+        return self._treefrog_run_elevated(["eject", "--device", device_path])
+
     def _install_unisoc_drivers(self, zip_path: str, sha256: str) -> tuple:
         """Appelé depuis le thread `PilotesRunner` : bloque jusqu'à la fin
         du worker élevé."""
@@ -3680,6 +3992,14 @@ class MainWindow(QMainWindow):
 
     def _on_last_games_folder_changed(self, folder: str) -> None:
         self._app_config.last_games_folder = folder
+        app_config.save_config(self._app_config)
+
+    def _on_chdman_path_changed(self, path: str) -> None:
+        self._app_config.chdman_path = path
+        app_config.save_config(self._app_config)
+
+    def _on_rom_converto_path_changed(self, path: str) -> None:
+        self._app_config.rom_converto_path = path
         app_config.save_config(self._app_config)
 
     def _open_knulli_screen(self) -> None:
@@ -3758,6 +4078,47 @@ class MainWindow(QMainWindow):
             return
         self._android_screen.show_catalog_found(resultat.console)
 
+    # --- Installation des applications d'une fiche (étape 2) -----------
+
+    def _on_android_apk_install_requested(self, plan) -> None:
+        """Bouton « Installer sur ma console » de la fiche trouvée : accord
+        explicite, puis téléchargement et `adb install` dans un thread."""
+        if self._android_apk_runner is not None:
+            return
+        result = self._android_last_detection
+        adb_path = android_adb.resolve_adb_path()
+        if result is None or result.state != "ready" or result.device is None or adb_path is None:
+            self._android_screen.show_apk_install_result(tr("android_apk_error_adb"), False)
+            return
+        if not _confirm_android_apk_install(self, plan, result.device.model):
+            return
+        self._android_screen.show_apk_install_running()
+        runner = AndroidApkInstallRunner(adb_path, result.device.serial, plan, self)
+        runner.step.connect(self._android_screen.show_apk_install_step)
+        runner.progress.connect(self._android_screen.set_apk_install_progress)
+        runner.finished_install.connect(self._on_android_apk_install_finished)
+        runner.finished.connect(runner.deleteLater)
+        self._android_apk_runner = runner
+        runner.start()
+
+    def _on_android_apk_install_cancel_requested(self) -> None:
+        if self._android_apk_runner is not None:
+            self._android_apk_runner.cancel()
+
+    def _on_android_apk_install_finished(self, resultat) -> None:
+        self._android_apk_runner = None
+        detection = self._android_last_detection
+        modele = detection.device.model if detection is not None and detection.device is not None else ""
+        _journaliser_android_installation(modele, resultat)
+        if resultat.ok:
+            noms = ", ".join(installe.nom for installe in resultat.installes)
+            self._android_screen.show_apk_install_result(tr("android_apk_done", noms=noms), True)
+            return
+        cle = f"android_apk_error_{resultat.echec_code}"
+        if cle not in _ANDROID_APK_ERROR_KEYS:
+            cle = "android_apk_error_adb"
+        self._android_screen.show_apk_install_result(tr(cle, nom=resultat.echec_nom), resultat.echec_code == "annule")
+
     def _on_android_search_error(self, code: str, message_serveur: str) -> None:
         self._android_search_runner = None
         _journaliser_android_erreur_recherche(self._android_last_search_url, code, message_serveur)
@@ -3788,6 +4149,12 @@ class MainWindow(QMainWindow):
         fenêtre Confirmation habituelle (§2 n°6, jamais sautée). Le journal
         de bord est celui de `MainView`, dans l'habillage du mode courant
         (expert ou assisté, `ui_mode` jamais modifié)."""
+        treefrog_modele = getattr(option, "treefrog_modele", None)
+        if treefrog_modele:  # copie de fichiers sur la carte, pas un flash d'image
+            if getattr(option, "restriction_commerciale", False) and not _confirm_personal_use(self, option.nom):
+                return
+            self._open_treefrog(treefrog_modele)
+            return
         telechargement = getattr(option, "telechargement", None)
         if telechargement is None:
             return

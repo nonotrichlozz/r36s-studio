@@ -84,20 +84,21 @@ explicitement, et les tests de `has_full_disk_access` elle-même se
 marquent `@pytest.mark.real_fda_probe` pour laisser passer leur propre
 implémentation — même principe que `real_subprocess` (§8).
 
-**`packaging/LISEZ-MOI.txt` et cible `dist` (§6, phase 9)** : la même
-procédure (clic droit → Ouvrir pour Gatekeeper, puis Accès complet au
+**`packaging/LISEZ-MOI.txt` et cible `dmg` (§6, phase 9)** : la même
+procédure (Gatekeeper -- « Ouvrir quand même » dans Réglages Système sur
+macOS 15+, clic droit → Ouvrir avant --, puis Accès complet au
 disque, à refaire après chaque mise à jour puisque la signature ad hoc
 change à chaque reconstruction — ci-dessus) doit aussi atteindre un
 utilisateur qui n'a pas encore ouvert l'app — l'écran de bienvenue
 ci-dessus ne peut rien expliquer avant ce premier lancement bloqué par
-Gatekeeper. `packaging/build_macos.sh dist` construit puis empaquette
-directement `dist/R36S-Studio-macos.zip` (app + `LISEZ-MOI.txt`, mise
-en scène dans un dossier temporaire puis `ditto`, jamais `zip -r` — même
-raison que l'empaquetage CI ci-dessous : seul `ditto` préserve la
-structure et les attributs étendus d'un vrai bundle `.app`) ; la CI
-(`.github/workflows/build.yml`, job `macos`) appelle cette même cible
-plutôt que de dupliquer la logique d'empaquetage — une seule source de
-vérité sur le contenu de l'archive distribuée, locale comme CI.
+Gatekeeper. `packaging/build_macos.sh dmg` (2026-12-11, remplace la
+cible `dist` et son `.zip`) construit puis produit
+`dist/R36S-Studio-macOS-<puce>.dmg` (app, raccourci Applications,
+`LISEZ-MOI.txt`, licences ; `hdiutil create`, qui garde le bundle intact) ;
+la CI (`build.yml` et `release.yml`, jobs macOS Apple Silicon et Intel)
+appelle cette même cible plutôt que de dupliquer la logique d'empaquetage
+— une seule source de vérité sur le contenu de l'image distribuée, locale
+comme CI.
 
 ✅ **Identification élevée sous Windows (BOOT EFI), équivalent de
 `set_privileged_mount_hook`** -- confirmé sur du vrai matériel (carte

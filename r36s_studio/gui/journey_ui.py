@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Parcours « Ma console ne démarre plus » / « Je veux préparer une carte
@@ -30,7 +30,7 @@ from r36s_studio.identify import console_profile
 from .screens import Dialog
 from .strings import tr
 
-IMAGE_FILTER = "*.img *.img.gz *.img.xz"
+IMAGE_FILTER = "*.img *.img.gz *.img.xz *.7z *.7z.001"
 
 
 class ConsoleJourneyDialog(Dialog):

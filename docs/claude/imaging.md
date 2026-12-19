@@ -336,8 +336,27 @@ redimensionnable, voir SF3000 ci-dessous).
 `clone-sf3000` (`__main__.py::cmd_clone_sf3000`, `imaging/sf3000_clone.py`,
 lecteur `imaging/exfat_reader.py`) : au lieu d'écrire l'image brute, une
 seule partition exFAT sur toute la carte, puis copie des fichiers de
-l'image un par un. **Windows uniquement** (formatage `Format-Volume`) ;
-image `.img` non compressée seulement (sinon : copie brute, comme avant).
+l'image un par un. **Windows** (formatage `Format-Volume`) **et macOS**
+(2026-12-11 : `newfs_exfat -b 65536`, seulement quand `diskutil info`
+montre `diskNs1` relue au secteur 32 et à la bonne taille, sinon
+`OSError` sans rien formater ; montage `diskutil mount`, vérification après
+`unmountDisk` + remontage, le point de montage pouvant changer) ; Linux :
+copie brute. Image `.img` non compressée seulement (sinon : copie brute,
+comme avant).
+**Image en FAT32 (2026-12-16).** Une carte au menu d'origine peut aussi
+être en FAT32 (cas réel : fausse R36S, « MSDOS5.0 », image de 16 Go
+restaurée en copie brute sur 128 Go, 112 Go perdus : le lecteur ne savait
+lire que l'exFAT, le choix n'avait pas été proposé). `imaging/
+fat32_reader.py::Fat32Volume` (même interface qu'`ExFatVolume`, noms
+longs, indicateurs de casse de Windows, lève `ExFatError` sur toute
+incohérence) ; `open_sf3000_image` choisit selon le secteur de
+démarrage. La carte garde le système de fichiers de l'image (la console
+le lit déjà) : entrée MBR `0x0C`, puis sous Windows `fat32.py::
+format_fat32` (clusters de 32 Kio ; `Format-Volume` refuse le FAT32
+au-delà de 32 Go) et lettre par `reset_card.
+_windows_assign_drive_letter_after_raw_format` ; sous macOS `newfs_msdos
+-F 32 -c 64`. Testé avec succès sous Windows sur une vraie carte de
+128 Go (2026-12-17, image de 16 Go) ; macOS jamais lancé.
 Étapes :
 1. Avant toute écriture : image exFAT avec `cubegm/rkgame`
    (`NOT_SF3000_IMAGE`), inventaire complet, noms impossibles sous

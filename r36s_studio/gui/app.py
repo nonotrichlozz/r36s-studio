@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Point d'entrée de la GUI : `python -m r36s_studio gui`."""
@@ -8,15 +8,24 @@ from __future__ import annotations
 import sys
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QFontDatabase, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QSplashScreen
 
 from r36s_studio import config as app_config
 from r36s_studio import i18n
 
-from . import theme
+from . import asset_paths, theme
 from .main_window import MainWindow
 from .strings import tr
+
+
+def load_bundled_fonts() -> None:
+    """Charge la police des titres embarquée (`assets/Fraunces-Bold.ttf`,
+    `theme.DISPLAY_FONT_FAMILY`). Sans elle, la feuille de style retombe
+    sur la police système : jamais une erreur, seulement un autre dessin."""
+    path = asset_paths.asset_path("Fraunces-Bold.ttf")
+    if path is not None:
+        QFontDatabase.addApplicationFont(str(path))
 
 
 def _build_splash() -> QSplashScreen:
@@ -33,8 +42,8 @@ def _build_splash() -> QSplashScreen:
     pixmap = QPixmap(420, 160)
     pixmap.fill(QColor(theme.BG_DARK))
     painter = QPainter(pixmap)
-    painter.setPen(QPen(QColor(theme.BORDER_CYAN), 2))
-    painter.drawRoundedRect(1, 1, 418, 158, 10, 10)
+    painter.setPen(QPen(QColor(theme.BORDER), 2))
+    painter.drawRoundedRect(1, 1, 418, 158, 16, 16)
     font = painter.font()
     font.setPointSize(18)
     font.setBold(True)
@@ -44,7 +53,7 @@ def _build_splash() -> QSplashScreen:
     font.setPointSize(10)
     font.setBold(False)
     painter.setFont(font)
-    painter.setPen(QColor(theme.ACCENT_CYAN))
+    painter.setPen(QColor(theme.ACCENT))
     painter.drawText(pixmap.rect().adjusted(0, 95, 0, -25), Qt.AlignCenter, tr("splash_starting"))
     painter.end()
     return QSplashScreen(pixmap)
@@ -55,6 +64,7 @@ def run() -> int:
     # `tr()` à sa construction (i18n.py).
     i18n.set_language(app_config.load_config().language)
     app = QApplication.instance() or QApplication(sys.argv)
+    load_bundled_fonts()
     app.setStyleSheet(theme.STYLESHEET)
     splash = _build_splash()
     splash.show()

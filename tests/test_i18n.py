@@ -211,7 +211,7 @@ def test_language_selector_emits_only_on_user_choice(qapp):
 def test_both_home_screens_forward_the_selector_signal(qapp):
     from r36s_studio.gui.screens import AssistedLandingScreen, HomeScreen
 
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+    with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
         screens = [HomeScreen(), AssistedLandingScreen()]
     for screen in screens:
         emitted = []
@@ -315,7 +315,7 @@ def test_assisted_tile_labels_are_never_clipped(qapp, language):
     i18n.set_language(language)
     qapp.setStyleSheet(theme.STYLESHEET)
     try:
-        with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+        with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
             screen = AssistedLandingScreen()
         screen.resize(1120, 690)
         screen.show()
@@ -346,19 +346,25 @@ def test_header_buttons_never_overlap_and_show_their_whole_text(qapp, language):
     i18n.set_language(language)
     qapp.setStyleSheet(theme.STYLESHEET)
     try:
-        with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+        with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
             home = HomeScreen()
             assisted = AssistedLandingScreen()
-        home.setFixedWidth(480)  # colonne gauche réelle (MainView._LEFT_COLUMN_WIDTH)
+        home.resize(760, 690)  # largeur de l'accueil expert à la taille minimale de la fenêtre
         assisted.resize(1120, 690)
         for screen in (home, assisted):
             screen.show()
             qapp.processEvents()
+            # Mode expert : la rangée d'en-tête ; accueil assisté « Atelier » :
+            # le bas de la colonne parcours (lien Mode expert, langue).
+            # Les deux accueils « Atelier » rangent leurs boutons de navigation
+            # dans une colonne latérale (mode expert : 248 px, assisté : 280).
+            rail_width = 248 if screen is home else 280
             header = [
                 widget
                 for widget in screen.findChildren(QPushButton) + screen.findChildren(LanguageSelector)
-                if widget.isVisible() and widget.property("role") in ("flat", None)
-                and widget.mapTo(screen, widget.rect().topLeft()).y() < 120
+                if widget.isVisible()
+                and widget.property("role") in ("flat", "railLink", "navItem", None)
+                and widget.mapTo(screen, widget.rect().topLeft()).x() < rail_width
             ]
             assert header, "aucun widget d'en-tête trouvé"
             for widget in header:

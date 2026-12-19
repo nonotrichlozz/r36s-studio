@@ -37,19 +37,17 @@ from r36s_studio.gui.screens import (
     MainView,
     ResetCardLabelDialog,
     RocknixVariantDialog,
-    WindowBackdrop,
     WizardStepPanel,
     _capacity_go,
     _format_duration,
     _format_size,
     build_console_stage,
-    build_window_backdrop,
     format_archive_label,
 )
 from r36s_studio.gui.strings import tr
 from r36s_studio.identify import IdentifyFailureReason, IdentifyResult
 from r36s_studio.identify.dtb import DtbInfo
-from PySide6.QtWidgets import QLabel, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QWidget
 
 
 def _make_device(path="/dev/fake-disk-test-3", size_bytes=32_000_000_000, display="Carte SD factice") -> Device:
@@ -492,25 +490,25 @@ def test_home_screen_names_emuelec_in_badge_and_banner(qapp):
 # que de dépendre des vrais fichiers `gui/assets/*.png`.
 
 
-def test_build_console_stage_returns_none_when_asset_missing(qapp):
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
-        assert build_console_stage() is None
-
-
-def test_build_console_stage_returns_widget_when_asset_present(tmp_path, qapp):
-    fake_path = tmp_path / "console.png"
-    _fake_pixmap().save(str(fake_path))
-
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=fake_path):
-        stage = build_console_stage()
+def test_build_console_stage_draws_the_console_without_any_image_file(qapp):
+    """Habillage « Cartouche » : la console est dessinée (`paint_r36s`),
+    plus aucune photo à charger -- le décor existe donc toujours."""
+    stage = build_console_stage()
 
     assert isinstance(stage, ConsoleStage)
+    assert not stage._console_art.source_size().isEmpty()
 
 
-def test_console_art_paints_at_70_percent_opacity_and_has_no_graphics_effect(qapp):
+def test_drawn_console_screen_fractions_stay_inside_the_console(qapp):
+    x0, y0, x1, y1 = ConsoleStage._SCREEN_RECT_FRACTIONS
+    assert 0 < x0 < x1 < 1
+    assert 0 < y0 < y1 < 0.5  # l'écran occupe le haut de la console
+
+
+def test_console_art_paints_fully_opaque_and_has_no_graphics_effect(qapp):
     art = ConsoleArt(_fake_pixmap())
 
-    assert art._OPACITY == 0.70
+    assert art._OPACITY == 1.0
     assert art.graphicsEffect() is None
 
 
@@ -745,44 +743,38 @@ def test_console_stage_stop_activity_clears_the_terminal(qapp):
     assert stage._terminal._lines == []
 
 
-def test_build_window_backdrop_returns_none_when_asset_missing(qapp):
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
-        assert build_window_backdrop() is None
-
-
-def test_build_window_backdrop_returns_widget_when_asset_present(tmp_path, qapp):
-    fake_path = tmp_path / "circuit.png"
-    _fake_pixmap().save(str(fake_path))
-
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=fake_path):
-        backdrop = build_window_backdrop()
-
-    assert isinstance(backdrop, WindowBackdrop)
-
-
-def test_window_backdrop_paints_at_15_percent_opacity_without_raising(qapp):
-    """Pas d'assertion facile sur les pixels peints (mosaïque via
-    `QPainter.drawTiledPixmap`) -- au minimum, un rendu ne doit jamais
-    lever, y compris à taille nulle ou très grande."""
-    backdrop = WindowBackdrop(_fake_pixmap())
-    backdrop.resize(500, 400)
-
-    backdrop.grab()  # force un paintEvent réel ; ne doit pas lever
-
-    assert backdrop._OPACITY == 0.15
-
-
 # --- MainView : assemblage des deux colonnes (§5, refonte navigation) ------
 
 
-def test_main_view_gives_home_a_fixed_width(qapp):
+def test_main_view_lets_expert_home_grow_and_keeps_the_right_column_fixed(qapp):
+    """Refonte du mode expert : l'accueil (barre latérale + cartes) prend
+    la largeur disponible, la colonne console + journal reste fixe."""
     home = HomeScreen()
-    log_panel = LogPanel()
+    view = MainView(home, build_console_stage(), LogPanel())
+    for width in (1120, 1600):
+        view.resize(width, 720)
+        view.show()
+        qapp.processEvents()
+        assert view._right.width() == view._RIGHT_COLUMN_WIDTH_EXPERT
+        assert home.width() >= width - view._RIGHT_COLUMN_WIDTH_EXPERT - 1
 
-    view = MainView(home, None, log_panel)
 
-    assert home.minimumWidth() == view._LEFT_COLUMN_WIDTH
-    assert home.maximumWidth() == view._LEFT_COLUMN_WIDTH
+def test_main_view_wizard_panel_keeps_its_480_px_column(qapp):
+    from r36s_studio.gui.screens import WizardStepPanel
+
+    panel = WizardStepPanel()
+    view = MainView(HomeScreen(), build_console_stage(), LogPanel(), wizard_panel=panel)
+    view.resize(1400, 720)
+    view.show()
+    view.show_wizard_panel()
+    qapp.processEvents()
+
+    assert panel.width() == view._LEFT_COLUMN_WIDTH
+    assert view._left_stack.width() == view._LEFT_COLUMN_WIDTH
+
+    view.show_home()
+    qapp.processEvents()
+    assert view._right.width() == view._RIGHT_COLUMN_WIDTH_EXPERT
 
 
 def test_main_view_works_without_console_stage(qapp):
@@ -808,14 +800,29 @@ def test_main_view_has_no_animation_toggle(qapp):
     assert not hasattr(view, "animation_toggle")
 
 
-def test_main_view_without_backdrop_asset_has_no_backdrop(qapp):
+def test_main_view_has_no_circuit_backdrop(qapp):
+    """Habillage « Cartouche » : fond uni, plus de motif « circuit imprimé »."""
+    view = MainView(HomeScreen(), None, LogPanel())
+
+    assert not hasattr(view, "_backdrop")
+
+
+def test_expert_steps_carry_the_console_button_colours(qapp):
+    """Chaque étape porte la lettre d'un bouton de la console, et la
+    feuille de style la colore par `consoleButton` (theme.BUTTON_*)."""
     home = HomeScreen()
-    log_panel = LogPanel()
 
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
-        view = MainView(home, None, log_panel)
+    letters = {}
+    for key, row in home._tiles.items():
+        icon = next(label for label in row.findChildren(QLabel) if label.property("role") == "stepIcon")
+        letters[key] = (icon.text(), icon.property("consoleButton"))
 
-    assert view._backdrop is None
+    assert letters == {
+        "extract_easyroms": ("Y", "y"),
+        "flash": ("X", "x"),
+        "copy_games": ("B", "b"),
+        "eject": ("A", "a"),
+    }
 
 
 def test_main_view_without_wizard_panel_shows_home_only(qapp):
@@ -919,7 +926,7 @@ _ASSISTED_TILE_SIGNAL_INDEX = {
 
 def test_assisted_landing_screen_has_three_situation_tiles(qapp):
     """Accueil par situations (§1) : trois choix en langage courant."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+    with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
         screen = AssistedLandingScreen()
 
     assert len(screen._all_tiles) == 3
@@ -931,7 +938,7 @@ def test_assisted_landing_screen_has_three_situation_tiles(qapp):
 def test_assisted_landing_screen_has_no_advanced_tool(qapp):
     """Outils avancés déplacés vers le mode expert : plus aucun signal
     pour eux sur l'accueil assisté, donc aucune tuile possible."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+    with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
         screen = AssistedLandingScreen()
 
     for name in (
@@ -947,160 +954,55 @@ def test_assisted_landing_screen_has_no_advanced_tool(qapp):
     assert not any(tile.property("role") == "tileDestructive" for tile in screen._all_tiles)
 
 
-def test_assisted_grid_row_count_follows_the_number_of_tiles():
-    """Retour à la ligne automatique : la tuile 1 occupe deux cellules,
-    les autres une ; le nombre de rangées en découle, jamais figé."""
-    from r36s_studio.gui.screens import _ASSISTED_GRID_ROWS, _ASSISTED_TILE_GRID_COLUMNS, _ASSISTED_TILE_SPECS
+def test_assisted_landing_screen_has_a_journey_rail_of_fixed_width(qapp):
+    """Accueil « Atelier » : colonne parcours à gauche, largeur fixe quelle
+    que soit la fenêtre ; le reste de la largeur va aux trois situations."""
+    from r36s_studio.gui.screens import _ASSISTED_RAIL_WIDTH, _JOURNEY_STEP_KEYS
 
-    cells = 2 + len(_ASSISTED_TILE_SPECS)
-    assert _ASSISTED_GRID_ROWS == -(-cells // _ASSISTED_TILE_GRID_COLUMNS)
-    assert _ASSISTED_GRID_ROWS == 2
-
-
-def test_assisted_landing_screen_grid_and_panel_never_stretch_with_window(qapp):
-    """Bug corrigé (correctif visuel, deuxième passe) : `QScrollArea` a par
-    défaut une `sizePolicy` Expanding/Expanding -- même avec `grid_widget`
-    fixe à l'intérieur et un facteur d'étirement nul dans
-    `content_row.addWidget`, la zone de la grille pouvait quand même se
-    voir attribuer une partie de l'espace en trop, ouvrant un vide entre
-    la grille visible et le panneau plutôt que de le laisser au
-    `addStretch()` final. Fixée explicitement à `Fixed`/`Fixed` --
-    vérifié ici en redimensionnant l'écran bien au-delà de sa taille
-    naturelle et en confirmant que rien ne bouge."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
-        screen = AssistedLandingScreen()
-    screen.resize(2000, 1400)
-    screen.show()
-
-    from r36s_studio.gui.screens import Tile
-
-    assert screen._grid_scroll.size().width() == Tile.SIZE * 2 + Tile.SPACING
-    assert screen._grid_scroll.size().height() == Tile.SIZE * 2 + Tile.SPACING
-    assert screen._panel.size().width() == 308
-    assert screen._panel.size().height() == screen._grid_scroll.size().height()
-    for tile in screen._all_tiles:
-        assert tile.size().height() == Tile.SIZE
-        assert tile.size().width() in (Tile.SIZE, Tile.SIZE * 2 + Tile.SPACING)
+    screen = AssistedLandingScreen()
+    for width in (1120, 2000):
+        screen.resize(width, 800)
+        screen.show()
+        qapp.processEvents()
+        rail = next(frame for frame in screen.findChildren(QFrame) if frame.property("role") == "rail")
+        assert rail.width() == _ASSISTED_RAIL_WIDTH
+    assert len(screen._journey) == len(_JOURNEY_STEP_KEYS) == 4
 
 
-def test_assisted_landing_screen_grid_panel_spacing_is_exact(qapp):
-    """Espacement demandé (§5, correctif visuel, point 2) : 40px entre la
-    grille et le panneau, jamais plus (le reste de l'espace disponible
-    doit revenir au `addStretch()` final, pas s'intercaler ici)."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
-        screen = AssistedLandingScreen()
-    screen.resize(2000, 1400)
-    screen.show()
+def test_assisted_landing_screen_journey_moves_to_step_two_when_a_card_is_plugged(qapp):
+    """Une seule question à la fois : « Branche ta carte » (étape 1) sans
+    carte, « Qu'est-ce qu'on fait ? » (étape 2) dès qu'une carte est là."""
+    screen = AssistedLandingScreen()
 
-    grid_right_edge = screen._grid_scroll.geometry().x() + screen._grid_scroll.geometry().width()
-    gap = screen._panel.geometry().x() - grid_right_edge
-    assert gap == 40
+    assert screen._headline.text() == tr("assisted_headline_wait")
+    assert [step.dot.property("journeyState") for step in screen._journey] == ["current", "todo", "todo", "todo"]
 
+    screen.set_status({}, device=_make_device())
 
-def test_assisted_landing_screen_content_block_is_horizontally_centered(qapp):
-    """§5, correctif de centrage : le vide restant de la fenêtre se
-    concentrait entièrement à droite (grille+panneau alignés en haut à
-    gauche). `addStretch(1)` de même facteur avant la grille et après le
-    panneau -- vérifié en redimensionnant bien au-delà de la largeur
-    naturelle du bloc et en confirmant des marges gauche/droite égales."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
-        screen = AssistedLandingScreen()
-    screen.resize(2000, 1400)
-    screen.show()
+    assert screen._headline.text() == tr("assisted_headline_choose")
+    assert [step.dot.property("journeyState") for step in screen._journey] == ["done", "current", "todo", "todo"]
+    assert screen._status_dot.property("deviceState") == "present"
 
-    left_margin = screen._grid_scroll.geometry().x()
-    right_margin = screen.width() - (screen._panel.geometry().x() + screen._panel.geometry().width())
-    assert left_margin == right_margin
-    # La grille et le panneau gardent leur largeur fixe -- seul le vide de
-    # part et d'autre doit avoir grandi avec la fenêtre.
-    assert screen._grid_scroll.size().width() == 332  # 2 x 160 + 12
-    assert screen._panel.size().width() == 308
+    screen.set_status({}, device=None)
 
-
-def test_assisted_landing_screen_header_and_section_align_with_the_grid(qapp):
-    """§5, correctif de centrage, point 2 : sans conteneur de largeur
-    fixe centré de la même façon, le titre resterait collé au bord de la
-    fenêtre pendant que la grille se centre en dessous -- vérifié ici que
-    le bord gauche du titre (« R36S STUDIO ») et de l'étiquette de
-    section tombent exactement à la même abscisse que celui de la
-    grille, à une largeur de fenêtre qui n'est pas la largeur naturelle
-    de l'écran."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
-        screen = AssistedLandingScreen()
-    screen.resize(1900, 1200)
-    screen.show()
-
-    from PySide6.QtWidgets import QLabel
-
-    brand_title = next(label for label in screen.findChildren(QLabel) if label.property("role") == "brandTitle")
-    section_label = next(label for label in screen.findChildren(QLabel) if label.property("role") == "sectionLabel")
-
-    grid_x = screen._grid_scroll.geometry().x()
-    assert brand_title.mapTo(screen, brand_title.rect().topLeft()).x() == grid_x
-    assert section_label.mapTo(screen, section_label.rect().topLeft()).x() == grid_x
-
-    # Le bouton Mode expert reste sur le bord droit *du bloc centré*, pas
-    # sur celui de la fenêtre -- même abscisse que le bord droit du
-    # panneau.
-    expert_button_left = screen._expert_button.mapTo(screen, screen._expert_button.rect().topLeft()).x()
-    expert_button_right = expert_button_left + screen._expert_button.width()
-    panel_right = screen._panel.geometry().x() + screen._panel.geometry().width()
-    assert expert_button_right == panel_right
-
-
-def test_assisted_landing_screen_panel_content_is_vertically_centered(qapp):
-    """§5, correctif de centrage, point 3 : le contenu du panneau
-    (icône, modèle, état, bouton Rafraîchir) restait tassé en haut,
-    laissant tout le vide s'accumuler en dessous -- `addStretch(1)` de
-    même facteur avant et après ce bloc, vérifié en comparant l'espace
-    au-dessus de l'icône à celui sous le bouton Rafraîchir."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
-        screen = AssistedLandingScreen()
-    screen.show()
-
-    from r36s_studio.gui.screens import _ConsoleIcon
-
-    icon = screen._panel.findChild(_ConsoleIcon)
-    top_gap = icon.geometry().y()
-    bottom_gap = screen._panel.height() - (
-        screen._refresh_button.geometry().y() + screen._refresh_button.geometry().height()
-    )
-    # Deux étirements de même facteur se partagent l'espace libre : quand
-    # il est impair, Qt attribue le pixel restant à l'un des deux (constaté
-    # sur la CI macOS, 155 contre 154). Un contenu tassé en haut, le défaut
-    # visé, donnerait un écart bien plus grand.
-    assert abs(top_gap - bottom_gap) <= 1
+    assert screen._headline.text() == tr("assisted_headline_wait")
 
 
 def test_assisted_landing_screen_fits_within_a_1366x728_screen(qapp):
-    """Écran de test réel (§5, deuxième correctif de taille) -- 1366x728,
-    la résolution rapportée comme défaillante. Premier correctif (marges
-    resserrées, plancher de taille minimale réduit) insuffisant à lui
-    seul : l'arithmétique ne rentrait structurellement pas à 200 par
-    tuile (96 + 3*200 + 2*12 = 720, déjà supérieur à la zone client
-    observée). Tuiles réduites à 160 (`Tile.SIZE`) pour de bon -- vérifié
-    ici directement sur l'écran seul, à la résolution exacte rapportée."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
-        screen = AssistedLandingScreen()
-    screen.resize(1366, 728)
-    screen.show()
+    """Écran réel rapporté comme défaillant par le passé (1366x728) : les
+    trois situations doivent y être entièrement visibles, et la taille
+    minimale annoncée à la fenêtre (`ASSISTED_MIN_*`) aussi."""
+    from r36s_studio.gui.screens import ASSISTED_MIN_HEIGHT, ASSISTED_MIN_WIDTH
 
-    from r36s_studio.gui.screens import Tile
-
-    assert Tile.SIZE == 160
-    assert screen._grid_scroll.size().width() == 332  # 2 x 160 + 12
-    grid_bottom = screen._grid_scroll.geometry().y() + screen._grid_scroll.geometry().height()
-    panel_bottom = screen._panel.geometry().y() + screen._panel.geometry().height()
-    assert grid_bottom <= 728
-    assert panel_bottom <= 728
-    # La 3e rangée (dernières tuiles de `_all_tiles`) doit être entièrement
-    # dans les limites de la grille, pas seulement la grille dans la
-    # fenêtre -- une grille qui rentre mais dont la dernière ligne aurait
-    # débordé de son propre `QScrollArea` passerait la vérif ci-dessus à
-    # tort.
-    for tile in screen._all_tiles:
-        tile_bottom_on_screen = screen._grid_scroll.geometry().y() + tile.geometry().y() + tile.geometry().height()
-        assert tile_bottom_on_screen <= 728
+    assert ASSISTED_MIN_WIDTH <= 1366 and ASSISTED_MIN_HEIGHT <= 728
+    screen = AssistedLandingScreen()
+    for width, height in ((1366, 728), (ASSISTED_MIN_WIDTH, ASSISTED_MIN_HEIGHT)):
+        screen.resize(width, height)
+        screen.show()
+        qapp.processEvents()
+        for tile in screen._all_tiles:
+            bottom = tile.mapTo(screen, tile.rect().bottomRight())
+            assert bottom.y() <= height and bottom.x() <= width
 
 
 def test_assisted_landing_screen_no_tile_label_is_ever_clipped(qapp):
@@ -1110,7 +1012,7 @@ def test_assisted_landing_screen_no_tile_label_is_ever_clipped(qapp):
     deuxième correctif de taille), mais la garantie doit tenir pour
     toutes, tuile 1 (une seule ligne réservée, texte toujours court)
     comprise."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+    with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
         screen = AssistedLandingScreen()
     screen.show()
 
@@ -1119,27 +1021,11 @@ def test_assisted_landing_screen_no_tile_label_is_ever_clipped(qapp):
         assert label_bottom <= tile.height()
 
 
-def test_assisted_landing_screen_grid_rows_and_columns_never_stretch(qapp):
-    """Aucune ligne ni colonne extensible dans le `QGridLayout` (§5,
-    deuxième correctif de taille, contrainte explicite demandée) --
-    posé en plus du `Fixed`/`Fixed` déjà en place sur `QScrollArea`/
-    `grid_widget` (tests ci-dessus), pour qu'un futur ajout dans cette
-    grille ne puisse pas silencieusement réintroduire un étirement."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
-        screen = AssistedLandingScreen()
-
-    grid = screen._grid_scroll.widget().layout()
-    for row in range(grid.rowCount()):
-        assert grid.rowStretch(row) == 0
-    for column in range(grid.columnCount()):
-        assert grid.columnStretch(column) == 0
-
-
 def test_assisted_landing_screen_all_tiles_emit_their_signal_on_click(qapp):
     """Chaque tuile de la grille (§5, refonte menu de tuiles) est câblée à
     son propre signal -- vérifié en émettant le signal `clicked` de la
     tuile elle-même (pas un raccourci qui contournerait le câblage)."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+    with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
         screen = AssistedLandingScreen()
     received = []
     for signal_name in _ASSISTED_TILE_SIGNAL_INDEX:
@@ -1152,7 +1038,7 @@ def test_assisted_landing_screen_all_tiles_emit_their_signal_on_click(qapp):
 
 
 def test_assisted_landing_screen_expert_mode_button_emits_signal(qapp):
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+    with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
         screen = AssistedLandingScreen()
     received = []
     screen.expert_mode_requested.connect(lambda: received.append(True))
@@ -1162,20 +1048,21 @@ def test_assisted_landing_screen_expert_mode_button_emits_signal(qapp):
     assert received == [True]
 
 
-def test_assisted_landing_screen_prepare_tile_has_emphasized_role(qapp):
-    """Tuile 1 mise en avant (fond cyan plein, §5) -- double largeur dans
-    la grille, seule tuile en `role="tileEmphasized"`."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+def test_assisted_landing_screen_first_situation_is_emphasized(qapp):
+    """« Ma console ne démarre plus » mise en avant (carte rouille pleine),
+    seule en `role="choiceCardPrimary"`."""
+    with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
         screen = AssistedLandingScreen()
 
-    assert screen._all_tiles[0].property("role") == "tileEmphasized"
+    roles = [tile.property("role") for tile in screen._all_tiles]
+    assert roles == ["choiceCardPrimary", "choiceCard", "choiceCard"]
 
 
 def test_assisted_landing_screen_set_busy_disables_all_tiles_and_expert_button(qapp):
     """Changer de mode ou lancer une deuxième action en plein flash/copie
     laisserait un job orphelin (§5 mode assisté) -- même garde que
     `HomeScreen.set_busy`, étendue à toutes les tuiles."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+    with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
         screen = AssistedLandingScreen()
 
     screen.set_busy(True)
@@ -1190,7 +1077,7 @@ def test_assisted_landing_screen_set_busy_disables_all_tiles_and_expert_button(q
 def test_assisted_landing_screen_set_status_has_no_badged_tile(qapp):
     """Les trois situations ne portent aucun badge de statut : seul le
     panneau « Carte détectée » reflète la carte branchée."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+    with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
         screen = AssistedLandingScreen()
 
     screen.set_status({"identify": StepStatus.DONE, "eject": StepStatus.NOT_RELEVANT})
@@ -1215,7 +1102,7 @@ def test_tile_set_badge_none_reserves_height_without_showing_a_pill(qapp):
 
 
 def test_assisted_landing_screen_panel_shows_none_state_without_device(qapp):
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+    with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
         screen = AssistedLandingScreen()
 
     screen.set_status({}, device=None)
@@ -1226,7 +1113,7 @@ def test_assisted_landing_screen_panel_shows_none_state_without_device(qapp):
 def test_assisted_landing_screen_panel_shows_device_info_and_arkos_state(qapp):
     """§5, correctif visuel : l'état est une pastille (`role="badge"`),
     pas du texte nu."""
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+    with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
         screen = AssistedLandingScreen()
     device = _make_device()
 
@@ -1238,7 +1125,7 @@ def test_assisted_landing_screen_panel_shows_device_info_and_arkos_state(qapp):
 
 
 def test_assisted_landing_screen_panel_state_badge_cleared_without_device(qapp):
-    with patch("r36s_studio.gui.screens.asset_paths.asset_path", return_value=None):
+    with patch("r36s_studio.gui.asset_paths.asset_path", return_value=None):
         screen = AssistedLandingScreen()
     device = _make_device()
     screen.set_status({"flash": StepStatus.DONE}, device=device)
@@ -2486,7 +2373,7 @@ def test_file_dialog_shows_releases_button_only_in_flash_mode(qapp):
     dialog = FileDialog()
     dialog.show()
 
-    dialog.set_mode("flash")
+    dialog.set_mode("flash", firmware="arkos")
     assert dialog._releases_button.isVisible() is True
 
     dialog.set_mode("backup")
@@ -2499,13 +2386,13 @@ def test_file_dialog_shows_releases_button_only_in_flash_mode(qapp):
 
 def test_file_dialog_releases_button_emits_signal(qapp):
     dialog = FileDialog()
-    dialog.set_mode("flash")
+    dialog.set_mode("flash", firmware="arkos")
     received = []
     dialog.releases_requested.connect(lambda firmware: received.append(firmware))
 
     dialog._releases_button.click()
 
-    assert received == ["darkosen"]  # première entrée du catalogue depuis le 2026-10-14
+    assert received == ["arkos"]
 
 
 def test_file_dialog_releases_button_emits_emuelec_when_selected(qapp):
@@ -2552,8 +2439,9 @@ def test_file_dialog_defaults_to_darkosen_when_no_firmware_given(qapp):
     dialog.set_mode("flash")
 
     assert dialog._firmware_radios["darkosen"].isChecked() is True
-    assert dialog._releases_button.isVisible() is True
-    assert dialog._rocknix_download_button.isVisible() is False
+    # Téléchargement automatique depuis le 2026-12-08 (archive en morceaux).
+    assert dialog._releases_button.isVisible() is False
+    assert dialog._rocknix_download_button.isVisible() is True
 
 
 def test_file_dialog_set_mode_initializes_firmware_from_config(qapp):

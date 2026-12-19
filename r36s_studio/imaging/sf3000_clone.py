@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """« Utiliser toute la carte » pour une carte de console SF3000 : au lieu
@@ -18,9 +18,9 @@ Pourquoi c'est sûr, vérifié sur du vrai matériel (2026-09-29) :
   fichiers, y compris au-delà de l'ancienne limite de la partition
   (procédure manuelle `diskpart` + `robocopy` de l'utilisateur).
 
-Windows uniquement pour l'instant (formatage `Format-Volume`, seule
-plateforme testable sur du vrai matériel ici) ; macOS/Linux gardent la
-copie brute."""
+Windows (formatage `Format-Volume`) et, depuis le 2026-12-11, macOS
+(`newfs_exfat`, mêmes clusters de 64 Kio, jamais essayé sur une vraie
+carte) ; Linux garde la copie brute."""
 
 from __future__ import annotations
 
@@ -29,6 +29,8 @@ import hashlib
 import math
 import os
 import platform
+import plistlib
+import subprocess
 import time
 from dataclasses import dataclass, field
 from typing import BinaryIO, Callable, Dict, Iterator, List, Optional, Tuple
@@ -38,8 +40,12 @@ from r36s_studio.devices import Device
 from .card_probe import SIGNATURE_PATH, is_sf3000_card
 from .copy import CancelCheck, OperationCancelled, ProgressCallback, ProgressEvent, PROGRESS_INTERVAL
 from .exfat_reader import ATTR_HIDDEN, ATTR_READ_ONLY, ATTR_SYSTEM, ExFatEntry, ExFatError, ExFatVolume, first_partition_start
+from .fat32 import format_fat32
+from .fat32_reader import Fat32Volume, is_fat32_boot_sector
 from .games_partition import ALIGNMENT_SECTORS, MBR_NTFS_EXFAT_PARTITION_TYPE
+from .reset_card import MBR_FAT32_LBA_PARTITION_TYPE
 from .mbr import PARTITION_ENTRY_SIZE, PARTITION_TABLE_OFFSET, SECTOR_SIZE
+from .source import raw_read_path
 from .write_target import prepared_write_target
 
 # Début de la partition sur la carte d'origine : secteur 32 (16 Kio).
@@ -102,7 +108,8 @@ class ImageContent:
     total_bytes: int = 0
 
     def required_bytes(self) -> int:
-        """Place nécessaire sur la nouvelle partition (clusters de 64 Kio)."""
+        """Place nécessaire sur la nouvelle partition (majorée : clusters de
+        64 Kio, alors que le FAT32 en utilise 32)."""
         clusters = sum(math.ceil(e.size / CLUSTER_SIZE) for e in self.entries if not e.is_dir) + self.dir_count
         return clusters * CLUSTER_SIZE + _METADATA_MARGIN_BYTES
 
@@ -119,7 +126,13 @@ def open_sf3000_image(image_path: str) -> Iterator[Tuple[BinaryIO, ExFatVolume]]
         raise NotSf3000Image(f"{'/'.join(SIGNATURE_PATH)} absent de la première partition")
     with open(image_path, "rb") as f:
         try:
-            volume = ExFatVolume(f, first_partition_start(f))
+            start = first_partition_start(f)
+            f.seek(start)
+            boot = f.read(SECTOR_SIZE)
+            # Même système de fichiers que l'image sur toute la carte : la
+            # console lit déjà celui-là (carte d'origine en exFAT, carte au
+            # menu d'origine reformatée en FAT32, constatée le 2026-12-16).
+            volume = Fat32Volume(f, start) if is_fat32_boot_sector(boot) else ExFatVolume(f, start)
         except (ExFatError, EOFError) as exc:
             raise NotSf3000Image(str(exc)) from exc
         yield f, volume
@@ -157,10 +170,10 @@ def scan_image(volume: ExFatVolume) -> ImageContent:
 def whole_card_used_bytes(image_path: str, device: Device) -> Optional[int]:
     """Côté interface, sans élévation : espace occupé dans l'image si
     « utiliser toute la carte » est proposable pour cette image et cette
-    carte (Windows, image SF3000 exFAT, carte plus grande que l'image d'au
-    moins `WORTHWHILE_EXTRA_BYTES`), sinon None. Lecture rapide (secteur de
-    démarrage, bitmap d'allocation, quelques répertoires)."""
-    if platform.system() != "Windows":
+    carte (Windows ou macOS, image SF3000 exFAT, carte plus grande que
+    l'image d'au moins `WORTHWHILE_EXTRA_BYTES`), sinon None. Lecture rapide
+    (secteur de démarrage, bitmap d'allocation, quelques répertoires)."""
+    if platform.system() not in ("Windows", "Darwin"):
         return None
     try:
         image_bytes = os.path.getsize(image_path)
@@ -200,17 +213,18 @@ def partition_sector_count(device: Device) -> int:
     return device.size_bytes // SECTOR_SIZE - _TAIL_SECTORS - PARTITION_START_LBA
 
 
-def build_head(image_head: bytes, device: Device) -> bytes:
+def build_head(image_head: bytes, device: Device, filesystem: str = "exfat") -> bytes:
     """Les 16 premiers Kio de l'image, avec une seule entrée de partition :
-    exFAT (0x07), début au secteur 32, jusqu'à la marge de fin de carte.
-    Le reste (signature de disque, zéros) est conservé octet pour octet."""
+    exFAT (0x07) ou FAT32 (0x0C) selon l'image, début au secteur 32,
+    jusqu'à la marge de fin de carte. Le reste (signature de disque, zéros)
+    est conservé octet pour octet."""
     if len(image_head) != HEAD_BYTES:
         raise ValueError("en-tête d'image incomplet")
     head = bytearray(image_head)
     table_end = PARTITION_TABLE_OFFSET + 4 * PARTITION_ENTRY_SIZE
     head[PARTITION_TABLE_OFFSET:table_end] = bytes(table_end - PARTITION_TABLE_OFFSET)
     entry = bytearray(PARTITION_ENTRY_SIZE)
-    entry[4] = MBR_NTFS_EXFAT_PARTITION_TYPE
+    entry[4] = MBR_FAT32_LBA_PARTITION_TYPE if filesystem == "fat32" else MBR_NTFS_EXFAT_PARTITION_TYPE
     entry[8:12] = PARTITION_START_LBA.to_bytes(4, "little")
     entry[12:16] = partition_sector_count(device).to_bytes(4, "little")
     head[PARTITION_TABLE_OFFSET : PARTITION_TABLE_OFFSET + PARTITION_ENTRY_SIZE] = entry
@@ -238,26 +252,114 @@ def write_layout(device: Device, head: bytes) -> None:
         time.sleep(1.0)
 
 
-def format_whole_card(device: Device, label: str) -> Optional[str]:
-    """exFAT, clusters de 64 Kio, étiquette de l'image (souvent aucune) ;
-    renvoie la lettre de lecteur attribuée."""
+def format_whole_card(device: Device, label: str, filesystem: str = "exfat") -> Optional[str]:
+    """Même système de fichiers que l'image : exFAT en clusters de 64 Kio,
+    ou FAT32 (clusters de 32 Kio au-delà de 32 Go, `imaging/fat32.py`),
+    étiquette de l'image (souvent aucune) ; renvoie où la carte est
+    accessible : la lettre de lecteur (Windows) ou le point de montage
+    (macOS).
+
+    FAT32 sous Windows : `Format-Volume` refuse le FAT32 au-delà de 32 Go,
+    la structure est donc écrite par `format_fat32` (déjà utilisé par la
+    remise à zéro), puis Windows n'a plus qu'à donner une lettre."""
+    system = platform.system()
+    if system == "Darwin":
+        return _format_whole_card_macos(device, label, filesystem)
+    if system != "Windows":
+        raise NotImplementedError("« utiliser toute la carte » n'est disponible que sous Windows et macOS")
+    if filesystem == "fat32":
+        from .reset_card import _windows_assign_drive_letter_after_raw_format
+
+        with prepared_write_target(device) as raw_path:
+            format_fat32(raw_path, HEAD_BYTES, partition_sector_count(device) * SECTOR_SIZE, label)
+        time.sleep(1.0)
+        return _windows_assign_drive_letter_after_raw_format(device.path)
     from .games_partition import _format_windows
 
-    if platform.system() != "Windows":
-        raise NotImplementedError("« utiliser toute la carte » n'est disponible que sous Windows")
     return _format_windows(device.path, label, "exfat", allocation_unit_size=CLUSTER_SIZE)
 
 
-def drop_volume_cache(device: Device) -> None:
+def drop_volume_cache(device: Device, root: str) -> str:
     """Démonte les volumes de la carte (Windows les remonte au prochain
-    accès) : la vérification relit alors la carte, pas le cache de
-    l'ordinateur."""
-    if platform.system() != "Windows":
-        return
+    accès, macOS par `diskutil mount`) : la vérification relit alors la
+    carte, pas le cache de l'ordinateur. Renvoie la racine à relire (le
+    point de montage macOS peut changer)."""
+    system = platform.system()
+    if system == "Darwin":
+        _diskutil("unmountDisk", device.path)
+        return _mount_macos(device.path + "s1")
+    if system != "Windows":
+        return root
     from . import winlock
     from .write_target import _windows_all_volume_paths
 
     winlock.unlock_volumes(winlock.lock_and_dismount_volumes(_windows_all_volume_paths(device.path)))
+    return root
+
+
+# --- macOS --------------------------------------------------------------------
+
+# Délai pour que macOS relise la nouvelle table : il le fait à la fermeture
+# du disque brut (comme après un `dd`), sans que ce délai ait été mesuré.
+_MACOS_TABLE_WAIT_SECONDS = 15.0
+
+
+def _diskutil(*args: str) -> bytes:
+    """`diskutil …` ; un échec devient `OSError`, avec le message de diskutil."""
+    try:
+        return subprocess.run(["diskutil", *args], check=True, capture_output=True).stdout
+    except subprocess.CalledProcessError as exc:
+        message = (exc.stderr or exc.stdout or b"").decode("utf-8", "replace").strip()
+        raise OSError(f"diskutil {' '.join(args)} : {message}") from exc
+
+
+def _partition_info_macos(partition: str) -> dict:
+    return plistlib.loads(_diskutil("info", "-plist", partition))
+
+
+def _wait_for_new_layout_macos(device: Device) -> str:
+    """`diskNs1` une fois relue par macOS au secteur 32 et à la taille
+    écrite par `write_layout` : formater l'ancienne partition, encore
+    connue juste après l'écriture, écrirait ailleurs sur la carte."""
+    partition = device.path + "s1"
+    expected = (HEAD_BYTES, partition_sector_count(device) * SECTOR_SIZE)
+    deadline = time.monotonic() + _MACOS_TABLE_WAIT_SECONDS
+    while True:
+        try:
+            info = _partition_info_macos(partition)
+            if (info.get("PartitionMapPartitionOffset"), info.get("TotalSize")) == expected:
+                return partition
+        except OSError:
+            pass
+        if time.monotonic() >= deadline:
+            raise OSError(f"macOS n'a pas relu la nouvelle table de {device.path} ({partition}).")
+        time.sleep(0.5)
+
+
+def _mount_macos(partition: str) -> str:
+    _diskutil("mount", partition)
+    mountpoint = _partition_info_macos(partition).get("MountPoint") or ""
+    if not mountpoint:
+        raise OSError(f"{partition} formatée mais pas montée.")
+    return mountpoint
+
+
+def _format_whole_card_macos(device: Device, label: str, filesystem: str = "exfat") -> str:
+    partition = _wait_for_new_layout_macos(device)
+    _diskutil("unmountDisk", device.path)
+    if filesystem == "fat32":
+        # -c 64 : clusters de 32 Kio, comme `imaging/fat32.py` sous Windows.
+        tool = "newfs_msdos"
+        command = ["/sbin/newfs_msdos", "-F", "32", "-c", "64"] + (["-v", label] if label else [])
+    else:
+        tool = "newfs_exfat"
+        command = ["/sbin/newfs_exfat", "-b", str(CLUSTER_SIZE), "-v", label]
+    try:
+        subprocess.run(command + [raw_read_path(partition)], check=True, capture_output=True)
+    except subprocess.CalledProcessError as exc:
+        message = (exc.stderr or exc.stdout or b"").decode("utf-8", "replace").strip()
+        raise OSError(f"{tool} : {message}") from exc
+    return _mount_macos(partition)
 
 
 # --- copie et vérification --------------------------------------------------
@@ -288,9 +390,12 @@ def _dest(root: str, entry: ExFatEntry) -> str:
     return os.path.join(root, *entry.parts)
 
 
-def long_path_root(drive_letter: str) -> str:
-    """Racine de la carte en chemin étendu Windows (au-delà de 260 caractères)."""
-    return f"\\\\?\\{drive_letter}:\\"
+def long_path_root(location: str) -> str:
+    """Racine de la carte : chemin étendu Windows (au-delà de 260
+    caractères) pour une lettre de lecteur, point de montage macOS tel quel."""
+    if len(location) != 1:
+        return location
+    return f"\\\\?\\{location}:\\"
 
 
 def _set_attributes(path: str, attributes: int) -> None:

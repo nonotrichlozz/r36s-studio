@@ -12,10 +12,11 @@ from pathlib import Path
 import pytest
 
 from r36s_studio.partitions import boot_sets, screen_backup
+from tests.test_dtb_graft import tiny_dtb
 
 UBOOT = b"dtb u-boot odroidgo2"
 KNULLI_KERNEL = b"dtb noyau KNULLI (R35S/R36S fix by lxc)"
-FACTORY_KERNEL = b"dtb noyau d'usine rk3326-r35s"
+FACTORY_KERNEL = tiny_dtb("noyau-usine-rk3326-r35s")
 
 
 def _knulli_card(root: Path, boot_dir: str = "BOOT", board: bytes = b"r36s\n") -> Path:
@@ -36,7 +37,7 @@ def _knulli_card(root: Path, boot_dir: str = "BOOT", board: bytes = b"r36s\n") -
 def _factory_screen(folder: Path) -> Path:
     """`.dtb` + `boot.ini` mis de côté d'une R36S d'usine (screen_backup)."""
     folder.mkdir()
-    (folder / "rg351mp-kernel.dtb").write_bytes(b"dtb u-boot d'usine")
+    (folder / "rg351mp-kernel.dtb").write_bytes(tiny_dtb("uboot-usine"))
     (folder / "rk3326-r35s-linux.dtb").write_bytes(FACTORY_KERNEL)
     (folder / "boot.ini").write_text("usine")
     return folder
@@ -87,7 +88,7 @@ def test_a_hand_picked_folder_never_reaches_the_uboot_dtb(tmp_path):
     _knulli_card(card)
     chosen = tmp_path / "choisi"
     chosen.mkdir()
-    (chosen / "rk3326-odroidgo2-linux.dtb").write_bytes(b"autre u-boot")
+    (chosen / "rk3326-odroidgo2-linux.dtb").write_bytes(tiny_dtb("autre-uboot"))
     (chosen / "rk3326-r35s-linux.dtb").write_bytes(FACTORY_KERNEL)
 
     assert screen_backup.install_original_screen(chosen, card) == {"rk3326-r35s-linux.dtb": "rk3326-rg351mp-linux.dtb"}
@@ -96,7 +97,7 @@ def test_a_hand_picked_folder_never_reaches_the_uboot_dtb(tmp_path):
 
     only_uboot = tmp_path / "seulement-uboot"
     only_uboot.mkdir()
-    (only_uboot / "rk3326-odroidgo2-linux.dtb").write_bytes(b"autre u-boot")
+    (only_uboot / "rk3326-odroidgo2-linux.dtb").write_bytes(tiny_dtb("autre-uboot"))
     assert screen_backup.install_original_screen(only_uboot, card) is None
 
 

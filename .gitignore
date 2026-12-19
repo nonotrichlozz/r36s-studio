@@ -9,3 +9,6 @@ dist/
 .venv/
 .pytest_cache/
 .DS_Store
+
+# chdman (MAME, GPL) : outil local de test, jamais dans le dépôt ni dans le paquet
+tools/chdman.exe

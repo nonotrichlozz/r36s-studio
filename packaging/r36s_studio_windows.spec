@@ -51,7 +51,7 @@ BUILD_TIMESTAMP_FILE.write_text(datetime.now().strftime("%d/%m/%Y à %H:%M"), en
 ASSETS_DIR = PROJECT_ROOT / "r36s_studio" / "gui" / "assets"
 EXTRA_DATAS = [
     (str(ASSETS_DIR / name), "assets")
-    for name in ("console.png", "circuit.png")
+    for name in ("Fraunces-Bold.ttf",)
     if (ASSETS_DIR / name).exists()
 ]
 
@@ -84,6 +84,19 @@ for _tri_name in ("systems.json", "firmware_folders.json"):
     if not _tri_file.exists():
         raise SystemExit(f"Fichier de donnees obligatoire introuvable : {_tri_file}")
     EXTRA_DATAS.append((str(_tri_file), "r36s_studio/tri/data"))
+
+# Fiches des ports (data/portmaster_ports.json et data/port_images/, dont
+# ".gitkeep" pour que le dossier existe meme vide) : declarees pour que le
+# paquet les contienne le jour ou un ecran les lit.
+for _port_name in ("portmaster_ports.json",):
+    _port_file = PROJECT_ROOT / "r36s_studio" / "data" / _port_name
+    if not _port_file.exists():
+        raise SystemExit(f"Fichier de donnees obligatoire introuvable : {_port_file}")
+    EXTRA_DATAS.append((str(_port_file), "r36s_studio/data"))
+for _port_image in (PROJECT_ROOT / "r36s_studio" / "data" / "port_images").glob("*"):
+    # ".gitkeep" et les images du dossier
+    if _port_image.is_file():
+        EXTRA_DATAS.append((str(_port_image), "r36s_studio/data/port_images"))
 
 a = Analysis(
     [ENTRY_SCRIPT],

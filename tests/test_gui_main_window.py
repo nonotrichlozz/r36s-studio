@@ -2463,21 +2463,34 @@ def test_system_backup_worker_shares_the_same_macos_auth_session_as_flash(mock_l
 def test_choosing_a_seven_zip_file_for_flash_blocks_confirm_dialog(
     mock_list, mock_filter, mock_detect, mock_warning, qapp, tmp_path
 ):
+    """Depuis le 2026-12-08 : une archive 7-Zip (même renommée en .img,
+    détectée par ses octets d'en-tête) est d'abord décompressée sur
+    l'ordinateur -- jamais écrite telle quelle, jamais de fenêtre rouge
+    avant d'avoir l'image."""
     device = _make_device()
     mock_list.return_value = [device]
     mock_filter.return_value = [device]
     seven_zip_path = tmp_path / "ArkOS.img"  # renommé -- détecté par octets d'en-tête
     seven_zip_path.write_bytes(bytes.fromhex("377ABCAF271C") + b"\x00" * 20)
+    extract_class = _mock_rocknix_runner_class()
 
     window = MainWindow()
     window._home.flash_selected.emit()
     window._device_dialog._list.setCurrentRow(0)
     window._device_dialog._emit_chosen()
-    window._file_dialog.file_chosen.emit(str(seven_zip_path))
+    with patch("r36s_studio.gui.main_window.ArchiveExtractRunner", extract_class):
+        window._file_dialog.file_chosen.emit(str(seven_zip_path))
 
     assert window._confirm_dialog.isVisible() is False
-    mock_warning.assert_called_once()
-    assert "archive 7-Zip" in mock_warning.call_args[0][2]
+    assert extract_class.instances[0].init_args == (str(seven_zip_path),)
+    extract_class.instances[0].start.assert_called_once()
+    mock_warning.assert_not_called()
+
+    # Archive abîmée : message clair, toujours aucune fenêtre rouge.
+    window._on_worker_error("ARCHIVE_CORRUPT", "en-tête illisible")
+    window._on_archive_extracted(False, "", str(seven_zip_path))
+    assert window._confirm_dialog.isVisible() is False
+    assert "abîmée" in window._log_panel._log_view.toPlainText()
 
 
 @patch("r36s_studio.gui.main_window.QMessageBox.warning")
@@ -6239,7 +6252,7 @@ def test_update_badge_persists_across_launches_until_app_catches_up(mock_list, m
 @patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
 @patch("r36s_studio.gui.main_window.list_devices", return_value=[])
 def test_update_dialog_button_opens_store(mock_list, mock_filter, mock_load, qapp):
-    """Les installeurs sont vendus sur la boutique, jamais sur GitHub."""
+    """Le bouton ouvre la page de la dernière Release (installeur gratuit)."""
     from r36s_studio import update_check
     from r36s_studio.gui.screens import UpdateDialog
 
@@ -6314,6 +6327,32 @@ def test_no_background_download_outside_the_packaged_windows_app(mock_list, mock
     ) as runner:
         window._on_release_available(release)
     runner.assert_not_called()
+
+
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=AppConfig(ui_mode="assisted"))
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_update_search_result_is_always_written_in_the_log(mock_list, mock_filter, mock_load, qapp):
+    """Une recherche sans rien de neuf doit se voir dans le journal (sinon on
+    croit qu'elle n'a pas eu lieu, constaté le 2026-11-10)."""
+    from r36s_studio import APP_VERSION
+
+    window = MainWindow()
+    with patch.object(window._log_panel, "append_log") as log:
+        window._on_update_checked("a_jour", f"v{APP_VERSION}")
+        window._on_update_checked("erreur", "OSError: hors ligne")
+        window._on_update_checked("nouvelle", "v99.0.0")
+    lines = [call.args[0] for call in log.call_args_list]
+    assert lines == [
+        f"Tu as la dernière version ({APP_VERSION}).",
+        f"[diagnostic] mises à jour : installée {APP_VERSION}, en ligne v{APP_VERSION} "
+        "(dernière Release publiée), conclusion : à jour",
+        "Impossible de vérifier les mises à jour (pas de connexion internet ?).",
+        f"[diagnostic] mises à jour : installée {APP_VERSION}, en ligne ? "
+        "(dernière Release publiée), conclusion : échec (OSError: hors ligne)",
+        f"[diagnostic] mises à jour : installée {APP_VERSION}, en ligne v99.0.0 "
+        "(dernière Release publiée), conclusion : nouvelle version",
+    ]
 
 
 # --- identification élevée sous Windows (BOOT EFI) ---------------------------
@@ -7128,3 +7167,225 @@ def test_extract_easyroms_on_knulli_card_keeps_the_generic_refusal(
 
     message = mock_warning.call_args.args[2]
     assert "KNULLI" in message and "\\KNULLI" not in message
+
+
+
+# --- dArkOSen : archive 7-Zip en morceaux (2026-12-08) -----------------------
+
+_DARKOSEN_CONFIG = AppConfig(ui_mode="expert", firmware="darkosen")
+
+
+def _darkosen_part(name, size):
+    from r36s_studio.consoles_diverses.telechargement import FichierFirmware
+
+    return FichierFirmware(
+        nom=name,
+        url=f"https://github.com/djparentx/dArkOSen-R36S/releases/download/11112026/{name}",
+        taille=size,
+        sha256="d" * 64,
+        depuis_derniere_release=True,
+    )
+
+
+@patch("r36s_studio.gui.main_window.app_config.save_config")
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=_DARKOSEN_CONFIG)
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_darkosen_download_resolves_the_split_archive(mock_list, mock_filter, mock_load, mock_save, qapp):
+    window = _knulli_flash_window()
+    resolve_class = _mock_rocknix_runner_class()
+    with patch("r36s_studio.gui.main_window.FirmwareResolveRunner", resolve_class):
+        window._on_rocknix_download_requested()
+    (telechargement,) = resolve_class.instances[0].init_args
+    assert telechargement.depot == "djparentx/dArkOSen-R36S"
+    assert telechargement.archive_morceaux is True
+    assert telechargement.exiger_sha256 is True
+    resolve_class.instances[0].start.assert_called_once()
+
+
+@patch("r36s_studio.gui.main_window.app_config.save_config")
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=_DARKOSEN_CONFIG)
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_darkosen_parts_are_downloaded_one_by_one_then_extracted(mock_list, mock_filter, mock_load, mock_save, qapp, tmp_path):
+    window = _knulli_flash_window()
+    download_class = _mock_rocknix_runner_class()
+    extract_class = _mock_rocknix_runner_class()
+    parts = (_darkosen_part("dArkOSen_R36_11112026.7z.001", 1415577600), _darkosen_part("dArkOSen_R36_11112026.7z.002", 1351625024))
+    first = tmp_path / "dArkOSen_R36_11112026.7z.001"
+    second = tmp_path / "dArkOSen_R36_11112026.7z.002"
+    first.write_bytes(b"7z")
+    second.write_bytes(b"7z")
+
+    with patch("r36s_studio.gui.main_window.RocknixDownloadRunner", download_class), patch(
+        "r36s_studio.gui.main_window.ArchiveExtractRunner", extract_class
+    ):
+        window._on_auto_download_resolved(parts)
+        assert len(download_class.instances) == 1
+        asset, sha = download_class.instances[0].init_args
+        assert asset.name == "dArkOSen_R36_11112026.7z.001" and sha == "d" * 64
+        assert download_class.instances[0].init_kwargs["reuse_existing"] is True
+        window._on_auto_part_finished(True, str(first))
+        assert download_class.instances[1].init_args[0].name == "dArkOSen_R36_11112026.7z.002"
+        assert extract_class.instances == []
+        window._on_auto_part_finished(True, str(second))
+
+    # Tous les morceaux sont là : décompression du premier, rien d'écrit sur la carte.
+    assert extract_class.instances[0].init_args == (str(first),)
+    extract_class.instances[0].start.assert_called_once()
+    assert window._confirm_dialog.isVisible() is False
+    log_text = window._log_panel._log_view.toPlainText()
+    assert "morceau 1 sur 2" in log_text and "morceau 2 sur 2" in log_text
+
+
+@patch("r36s_studio.gui.main_window.app_config.save_config")
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=_DARKOSEN_CONFIG)
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_darkosen_failed_part_stops_before_any_extraction(mock_list, mock_filter, mock_load, mock_save, qapp):
+    window = _knulli_flash_window()
+    download_class = _mock_rocknix_runner_class()
+    extract_class = _mock_rocknix_runner_class()
+    parts = (_darkosen_part("dArkOSen_R36_11112026.7z.001", 10), _darkosen_part("dArkOSen_R36_11112026.7z.002", 10))
+    with patch("r36s_studio.gui.main_window.RocknixDownloadRunner", download_class), patch(
+        "r36s_studio.gui.main_window.ArchiveExtractRunner", extract_class
+    ):
+        window._on_auto_download_resolved(parts)
+        window._on_worker_error("ROCKNIX_CHECKSUM_MISMATCH", "somme fausse")
+        window._on_auto_part_finished(False, "")
+    assert len(download_class.instances) == 1  # le .002 n'est jamais demandé
+    assert extract_class.instances == []
+
+
+@patch("r36s_studio.gui.main_window.app_config.save_config")
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=_DARKOSEN_CONFIG)
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_archive_chosen_by_browse_is_extracted_then_goes_to_the_clone_check(mock_list, mock_filter, mock_load, mock_save, qapp, tmp_path):
+    """Parcourir accepte un .7z.001 : l'image en est sortie, puis le chemin
+    habituel reprend -- dArkOSen reconnu par le nom de l'archive (vraie R36S
+    seulement : lecture de la carte avant la fenêtre rouge)."""
+    window = _knulli_flash_window()
+    archive = tmp_path / "dArkOSen_R36_11112026.7z.001"
+    archive.write_bytes(b"7z")
+    image = tmp_path / "dArkOSen_R36_11112026.img"
+    image.write_bytes(b"\x00" * 16)
+    extract_class = _mock_rocknix_runner_class()
+    identify_class = _mock_rocknix_runner_class()
+    with patch("r36s_studio.gui.main_window.ArchiveExtractRunner", extract_class):
+        window._file_path = str(archive)
+        window._proceed_to_flash_confirmation()
+    extract_class.instances[0].start.assert_called_once()
+    assert window._confirm_dialog.isVisible() is False
+
+    with patch("r36s_studio.gui.main_window.check_image_format"), patch.object(
+        window, "_check_flash_image_integrity_or_warn", return_value=True
+    ), patch("r36s_studio.gui.main_window.sf3000_clone.whole_card_used_bytes", return_value=None), patch(
+        "r36s_studio.gui.main_window.IdentifyRunner", identify_class
+    ):
+        window._on_archive_extracted(True, str(image), str(archive))
+
+    assert window._file_path == str(image)
+    assert window._auto_download_flash_entry().id == "darkosen"
+    identify_class.instances[0].start.assert_called_once()  # contrôle clone, puis Confirmation
+    assert window._confirm_dialog.isVisible() is False
+
+
+@patch("r36s_studio.gui.main_window.app_config.save_config")
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=_DARKOSEN_CONFIG)
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_failed_extraction_shows_a_clear_message_and_no_confirmation(mock_list, mock_filter, mock_load, mock_save, qapp, tmp_path):
+    window = _knulli_flash_window()
+    archive = tmp_path / "dArkOSen_R36_11112026.7z.001"
+    window._on_worker_error("ARCHIVE_NO_SPACE", "place")
+    window._on_archive_extracted(False, "", str(archive))
+    assert window._confirm_dialog.isVisible() is False
+    assert "Pas assez de place" in window._log_panel._log_view.toPlainText()
+
+
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=AppConfig(ui_mode="assisted"))
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_click_before_the_download_ends_installs_instead_of_opening_github(mock_list, mock_filter, mock_load, qapp, tmp_path):
+    """2026-12-12 : un clic sur la mise à jour avant la fin du téléchargement
+    en arrière-plan ouvrait la page GitHub. Il attend maintenant
+    l'installeur vérifié, puis installe."""
+    from r36s_studio import update_check
+    from r36s_studio.gui.screens import UpdateDialog
+
+    release = update_check.LatestRelease("v9.0.0", "Notes", "https://github.com/x", 10, "a" * 64)
+    window = MainWindow()
+    with patch("r36s_studio.gui.main_window.update_check.auto_install_supported", return_value=True), patch(
+        "r36s_studio.gui.main_window.UpdateDownloadRunner"
+    ) as runner:
+        runner.return_value.isRunning.return_value = True
+        window._on_release_available(release)
+        window._on_update_available("v9.0.0", "Notes")
+        window._open_update_dialog()
+        dialog = window.findChild(UpdateDialog)
+        assert dialog.download_button.text() == "Installer maintenant"
+        with patch("r36s_studio.gui.main_window.webbrowser.open") as mock_open:
+            dialog.download_requested.emit()
+        mock_open.assert_not_called()
+        assert not dialog.download_button.isEnabled()
+
+    installer = tmp_path / "R36S-Studio-Setup-v9.0.0.exe"
+    installer.write_bytes(b"MZ")
+    with patch("r36s_studio.gui.main_window.update_check.launch_installer") as launch, patch(
+        "r36s_studio.gui.main_window.QApplication.instance"
+    ) as instance:
+        window._on_update_installer_ready(str(installer))
+    launch.assert_called_once_with(installer)
+    instance.return_value.quit.assert_called_once()
+
+
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=AppConfig(ui_mode="assisted"))
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_failed_download_after_a_click_falls_back_to_the_release_page(mock_list, mock_filter, mock_load, qapp):
+    from r36s_studio import update_check
+
+    window = MainWindow()
+    window._install_when_ready = True
+    with patch("r36s_studio.gui.main_window.webbrowser.open") as mock_open:
+        window._on_update_download_failed("réseau coupé")
+    mock_open.assert_called_once_with(update_check.STORE_URL)
+
+
+@patch("r36s_studio.gui.main_window.app_config.save_config")
+@patch("r36s_studio.gui.main_window.app_config.load_config", return_value=_EXPERT_MODE_CONFIG)
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_treefrogui_option_opens_its_screen_and_formats_fat32_without_eject(
+    mock_list, mock_filter, mock_load, mock_save, qapp
+):
+    """Option TreeFrogUI d'une fiche (copie de fichiers, pas un flash) :
+    usage personnel accepté, puis son propre écran ; le formatage passe par
+    le worker élevé, en FAT32, carte laissée branchée."""
+    from r36s_studio.consoles_diverses.models import OptionConsole
+
+    option = OptionConsole(
+        nom="TreeFrogUI",
+        description="d",
+        source_url="https://github.com/tzubertowski/TreeFrogUI",
+        restriction_commerciale=True,
+        treefrog_modele="r36sx-v2.7",
+    )
+    window = MainWindow()
+    with patch.object(window._treefrog_screen, "_rafraichir"), patch(
+        "r36s_studio.gui.main_window._confirm_personal_use", return_value=True
+    ) as accord:
+        window._on_consoles_diverses_install_requested(option, "R36SX v2.7")
+    accord.assert_called_once_with(window, "TreeFrogUI")
+    assert window._root_stack.currentWidget() is window._treefrog_screen
+
+    with patch("r36s_studio.gui.main_window.elevate.run_elevated_command", return_value=(True, None)) as run:
+        assert window._treefrog_format("\\\\.\\PhysicalDrive9902") == (True, "")
+    argv = run.call_args.args[0]
+    assert argv[:3] == ["reset-card", "--device", "\\\\.\\PhysicalDrive9902"]
+    assert argv[argv.index("--filesystem") + 1] == "fat32" and "--no-eject" in argv
+    with patch(
+        "r36s_studio.gui.main_window.elevate.run_elevated_command", side_effect=elevate.ElevationRefusedError()
+    ):
+        assert window._treefrog_eject("\\\\.\\PhysicalDrive9902") == (False, "ELEVATION_REFUSED")

@@ -48,7 +48,8 @@ def test_the_dialog_and_its_buttons_always_fit_the_screen(styled, available):
         parent, dialog = _open(available)
         assert dialog.maximumHeight() == available
         assert dialog.minimumHeight() <= available and dialog.height() <= available
-        for label in ("Parcourir", "Retour", "Suivant", "Voir les versions"):
+        # dArkOSen (premier du catalogue) : téléchargement automatique depuis le 2026-12-08.
+        for label in ("Parcourir", "Retour", "Suivant", "Télécharger la dernière version"):
             button = next(b for b in dialog.findChildren(QPushButton) if b.isVisible() and label in b.text())
             bottom = button.mapTo(dialog, button.rect().bottomLeft()).y()
             assert bottom < dialog.height(), label

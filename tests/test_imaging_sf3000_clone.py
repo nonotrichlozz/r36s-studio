@@ -295,13 +295,14 @@ def test_head_keeps_disk_signature_and_has_a_single_whole_card_entry(image):
     assert head[512:] == bytes(len(head) - 512)
 
 
-def test_whole_card_offered_only_on_windows_for_a_bigger_card(image, monkeypatch):
+def test_whole_card_offered_on_windows_and_macos_for_a_bigger_card(image, monkeypatch):
     size = os.path.getsize(image)
     monkeypatch.setattr(sf3000_clone.platform, "system", lambda: "Linux")
     assert sf3000_clone.whole_card_used_bytes(str(image), _device(size + 2 * 1024**3)) is None
-    monkeypatch.setattr(sf3000_clone.platform, "system", lambda: "Windows")
-    assert sf3000_clone.whole_card_used_bytes(str(image), _device(size + 1024)) is None
-    assert sf3000_clone.whole_card_used_bytes(str(image), _device(size + 2 * 1024**3)) > 0
+    for system in ("Windows", "Darwin"):
+        monkeypatch.setattr(sf3000_clone.platform, "system", lambda: system)
+        assert sf3000_clone.whole_card_used_bytes(str(image), _device(size + 1024)) is None
+        assert sf3000_clone.whole_card_used_bytes(str(image), _device(size + 2 * 1024**3)) > 0
 
 
 def test_duration_estimates_are_whole_positive_minutes():
@@ -393,7 +394,7 @@ def _run(image, device, tmp_path, extra=(), probe=True):
          patch("r36s_studio.__main__.list_devices", return_value=[device]), \
          patch.object(sf3000_clone, "write_layout") as layout, \
          patch.object(sf3000_clone, "format_whole_card", return_value="Z") as fmt, \
-         patch.object(sf3000_clone, "drop_volume_cache"), \
+         patch.object(sf3000_clone, "drop_volume_cache", side_effect=lambda device, root: root), \
          patch.object(sf3000_clone, "long_path_root", return_value=str(card)),          patch.object(sf3000_clone, "_set_attributes"), \
          patch("r36s_studio.__main__.is_sf3000_card", return_value=probe), \
          patch("r36s_studio.__main__.eject_device") as eject:
@@ -458,12 +459,103 @@ def test_cli_clone_copy_failure_leaves_the_marker(image, tmp_path, capsys):
     assert "WHOLE_CARD_COPY_FAILED" in capsys.readouterr().out
 
 
-def test_cli_clone_is_windows_only(image, capsys):
+def test_cli_clone_is_refused_on_linux(image, capsys):
     with patch.object(cli.platform, "system", return_value="Linux"):
         args = cli.build_parser().parse_args(["clone-sf3000", "--image", str(image), "--device", "/dev/fake-disk-test-1"])
         assert args.func(args) == 1
     assert "UNSUPPORTED_OS" in capsys.readouterr().out
 
+
+
+# --- macOS : newfs_exfat, jamais essayé sur une vraie carte --------------------
+
+
+class _FakeDiskutil:
+    """`diskutil`/`newfs_exfat` simulés : la table n'est « relue » par macOS
+    qu'après `stale` interrogations ; garde chaque commande lancée."""
+
+    def __init__(self, device, stale=1, mountpoint="/Volumes/SF3000"):
+        self.calls, self.stale, self.mountpoint, self.mounted = [], stale, mountpoint, False
+        self.new = (sf3000_clone.HEAD_BYTES, sf3000_clone.partition_sector_count(device) * 512)
+
+    def __call__(self, cmd, **kwargs):
+        import plistlib
+        import subprocess
+
+        self.calls.append(cmd)
+        out = {}
+        if cmd[:3] == ["diskutil", "info", "-plist"]:
+            if self.stale > 0:
+                self.stale -= 1
+                out = {"PartitionMapPartitionOffset": 1024**2, "TotalSize": 8 * 1024**3}
+            else:
+                out = {"PartitionMapPartitionOffset": self.new[0], "TotalSize": self.new[1]}
+                if self.mounted:
+                    out["MountPoint"] = self.mountpoint
+        elif cmd[:2] == ["diskutil", "mount"]:
+            self.mounted = True
+        elif cmd[:2] == ["diskutil", "unmountDisk"]:
+            self.mounted = False
+        return subprocess.CompletedProcess(cmd, 0, stdout=plistlib.dumps(out), stderr=b"")
+
+
+def test_macos_formats_the_new_partition_with_64k_clusters_once_macos_has_read_it(monkeypatch):
+    device = _device(path="/dev/disk9903")
+    fake = _FakeDiskutil(device, stale=2)
+    monkeypatch.setattr(sf3000_clone.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(sf3000_clone.subprocess, "run", fake)
+    monkeypatch.setattr(sf3000_clone.time, "sleep", lambda s: None)
+
+    assert sf3000_clone.format_whole_card(device, "SF3000") == "/Volumes/SF3000"
+    newfs = [c for c in fake.calls if c[0].endswith("newfs_exfat")]
+    assert newfs == [["/sbin/newfs_exfat", "-b", "65536", "-v", "SF3000", "/dev/rdisk9903s1"]]
+    # Jamais formatée avant que macOS ait relu la table (ancienne partition).
+    assert fake.calls.index(newfs[0]) > 3
+    assert ["diskutil", "unmountDisk", "/dev/disk9903"] in fake.calls[: fake.calls.index(newfs[0])]
+
+
+def test_macos_never_formats_if_the_new_table_is_never_read(monkeypatch):
+    device = _device(path="/dev/disk9903")
+    fake = _FakeDiskutil(device, stale=10**6)
+    monkeypatch.setattr(sf3000_clone.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(sf3000_clone.subprocess, "run", fake)
+    monkeypatch.setattr(sf3000_clone, "_MACOS_TABLE_WAIT_SECONDS", 0)
+    with pytest.raises(OSError):
+        sf3000_clone.format_whole_card(device, "SF3000")
+    assert not [c for c in fake.calls if c[0].endswith("newfs_exfat")]
+
+
+def test_macos_verification_rereads_the_card_after_remounting_it(monkeypatch):
+    device = _device(path="/dev/disk9903")
+    fake = _FakeDiskutil(device, stale=0, mountpoint="/Volumes/SF3000 1")
+    monkeypatch.setattr(sf3000_clone.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(sf3000_clone.subprocess, "run", fake)
+
+    assert sf3000_clone.drop_volume_cache(device, "/Volumes/SF3000") == "/Volumes/SF3000 1"
+    assert fake.calls[0] == ["diskutil", "unmountDisk", "/dev/disk9903"]
+    assert ["diskutil", "mount", "/dev/disk9903s1"] in fake.calls
+
+
+def test_cli_clone_on_macos_copies_into_the_mount_point(image, tmp_path, capsys):
+    card = tmp_path / "Volumes" / "SF3000"
+    card.mkdir(parents=True)
+    device = _device(path="/dev/disk9903")
+    with patch.object(cli.platform, "system", return_value="Darwin"), \
+         patch("r36s_studio.__main__.list_devices", return_value=[device]), \
+         patch.object(sf3000_clone, "write_layout"), \
+         patch.object(sf3000_clone, "format_whole_card", return_value=str(card)), \
+         patch.object(sf3000_clone, "drop_volume_cache", side_effect=lambda device, root: root), \
+         patch("r36s_studio.__main__.is_sf3000_card", return_value=True):
+        args = cli.build_parser().parse_args(["clone-sf3000", "--image", str(image), "--device", device.path, "--worker"])
+        code = args.func(args)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    import json
+
+    messages = [json.loads(line).get("msg", "") for line in out.splitlines() if line.startswith("{")]
+    assert f"Carte formatée (" in "".join(messages) and any(m.endswith(f"disponible sous {card}.") for m in messages)
+    assert (card / "cubegm" / "rkgame").exists()
+    assert not sf3000_clone.has_marker(str(card))
 
 # --- vraie image (optionnel) ---------------------------------------------------
 

@@ -16,7 +16,8 @@ assisté, allégé pour le néophyte) :
   dossier `SNES` refusé alors qu'on voulait justement le filtrer).
 - **Convertir des jeux** (§ « Convertir des jeux ») : signale les jeux
   dans un format que le firmware choisi ne lit pas et les convertit.
-  Phase 1 : `.7z` → `.zip` seulement.
+  `.7z` → `.zip`, et disques PlayStation (`.cue`+`.bin`, `.iso`, archive)
+  → `.chd`.
 
 Principes communs : aperçu avant action, déplacement vers un dossier à
 part (jamais de suppression), annulation -- avec **un journal par
@@ -490,6 +491,119 @@ le paquet : `module_collection_mode` des trois `.spec`).
 - Échec sur une archive (abîmée, protégée) : consigné, la suite continue,
   arrêt après 20 échecs de suite. Plus de place : arrêt immédiat, les
   archives déjà converties restent annulables.
+- **Disques PlayStation → `.chd`** (`PlannedMove.reason == "convert_chd"`).
+  Ajouté après un cas réel : sur une R36S sous ROCKNIX, des jeux PS1 en
+  `.zip` (ex. Alundra) ou en `.cue`+`.bin` (un `.zip` décompressé) ne se
+  lançaient pas ; la conversion ne voyait ni les `.cue`/`.bin` ni les
+  `.zip` (elle ne cherchait que les `.7z`).
+  - **Où** : fichiers dont **un dossier du chemin** (racine choisie
+    comprise) s'appelle `psx` ou `ps1` (`PS1_FOLDER_NAMES`) -- choisir
+    `psx` lui-même, ou un dossier de jeu dedans, fonctionne. Les tables
+    de firmware (`firmware_folders.json`) n'ont pas encore de système
+    PlayStation : seul le nom de dossier décide (`psx` relevé sur une vraie
+    carte, `ps1` par prudence), pas une table relevée dans la configuration
+    officielle. Le `.chd` est proposé quel que soit le firmware choisi.
+  - **Quoi** : un `.cue` + toutes les pistes qu'il cite (un seul jeu,
+    `members` = `.cue` puis `.bin`) ; un `.iso` seul ; une archive
+    `.zip`/`.7z` contenant **un seul** `.cue` (ou, sans `.cue`, un seul
+    `.iso`). Un `.7z` d'un dossier PlayStation va vers `.chd`, jamais vers
+    `.zip`.
+  - **Laissés tels quels, avec la raison** : `.cue` dont une piste
+    manque ou sans piste ; `.cue` cité par un `.m3u` (jeu multi-disques --
+    le mettre de côté casserait la liste ; le `.m3u` n'est pas réécrit) ;
+    `.bin` sans `.cue` ; archive illisible/protégée, sans `.cue`/`.iso`, ou
+    avec plusieurs disques (à décompresser d'abord) ; `.chd` du même nom
+    déjà présent (jamais écrasé).
+  - **Outil** : `chdman` (celui de MAME, GPL), **déjà installé** sur
+    l'ordinateur, jamais embarqué (`find_chdman`, dans l'ordre : fichier
+    **choisi par l'utilisateur**, puis variable `R36S_CHDMAN`, `PATH`,
+    dossier de l'application et son sous-dossier `tools`,
+    `Program Files\MAME`, `C:\mame`). Absent : `ChdmanMissing` levé **avant
+    de toucher à quoi que ce soit** (message `convert_error_no_chdman`).
+    Sur l'écran de choix (`ConvertScreen`), un encart dit si `chdman` est
+    trouvé (avec son chemin) ou, sinon, explique quoi faire, avec les
+    boutons « Choisir chdman.exe… » (solution proposée en premier),
+    « Télécharger MAME » (ouvre `CHDMAN_DOWNLOAD_URL`, la page officielle
+    de MAME) et « Vérifier à nouveau » ; revérifié à chaque affichage de
+    l'écran.
+  - **chdman choisi par l'utilisateur** (ajouté après un cas réel : app
+    installée dans `AppData\Local\Programs`, MAME dans Téléchargements,
+    rien de trouvé ; un `chdman.exe` copié à côté de l'app disparaissait
+    à la réinstallation). « Choisir chdman.exe… » ouvre un sélecteur
+    (filtre `chdman.exe` sous Windows, tous fichiers ailleurs) ; un
+    fichier qui ne s'appelle pas `chdman`/`chdman.exe` est refusé
+    (`convert_chdman_wrong_file`, encadré d'erreur de l'écran). Accepté :
+    `set_preferred_chdman` (variable du module, relue à **chaque** appel
+    de `find_chdman`, donc aussi par le `QThread` de conversion au moment
+    où il tourne), signal `chdman_path_changed` → `MainWindow` l'écrit
+    dans `config.json::chdman_path` (seul propriétaire de la config : un
+    écran qui l'écrirait lui-même serait écrasé à la sauvegarde suivante)
+    et le repose au lancement. Utilisé seulement s'il existe encore **et**
+    s'appelle bien chdman (un `config.json` modifié à la main ne fait
+    jamais lancer un autre programme) ; sinon recherche habituelle, le
+    chemin reste mémorisé (disque débranché). Une fois trouvé, seul un
+    petit bouton « Changer… » reste, pour corriger le choix.
+  - **Conversion** : archive extraite dans un dossier caché
+    `.r36s_conversion_*` à côté d'elle (place vérifiée : deux fois la
+    taille décompressée) ; `chdman createcd -i <cue|iso> -o <dossier
+    caché>/<nom>.chd`, puis **`chdman verify`** ; seulement ensuite le `.chd`
+    est renommé à côté de l'original (nom = celui du `.cue`/`.iso`, ou de
+    l'archive). `chdman` tourne sans fenêtre et est **arrêté** si
+    l'utilisateur annule en cours de route (rien n'est laissé). Tous les
+    fichiers du jeu partent dans `_originaux` ; si l'un échoue, ceux déjà
+    déplacés reviennent et le `.chd` est retiré (tout ou rien).
+  - **Journal** : une entrée par jeu ; les pistes en plus du premier
+    fichier sont dans `extras` (`source`/`destination`). Annulation :
+    **tous** les fichiers reviennent ou aucun (un seul en conflit : rien
+    n'est touché, l'entrée reste).
+  - Vérifié avec un `chdman` simulé (tests) et un faux `chdman` en script ;
+    **pas encore avec le vrai `chdman` sur un vrai jeu PS1**.
+- **Jeux 3DS → `.cci` décrypté** (ajouté le 2026-12-14, cas réel : un
+  `.cia` crypté installé dans Azahar sur une Anbernic RG406V apparaît dans
+  la liste mais ne démarre pas ; Azahar affiche « Les fichiers cryptés et
+  les fichiers .3ds ne sont plus pris en charge… renommer en .cci »).
+  - **Où** (`_is_3ds_game`) : un `.cia` dans **n'importe quel dossier**
+    (cas réel : jeu posé dans un dossier au nom quelconque, « aucun jeu
+    trouvé ») ; un `.3ds` dans un dossier `3ds`/`n3ds` (ES-DE,
+    `N3DS_FOLDER_NAMES`) ou ailleurs si son en-tête est celui d'une
+    cartouche (`.3ds` est aussi un modèle 3D Studio). Chaque jeu est proposé
+    (`reason = convert_cci`) ; `.cci` du même nom déjà là : laissé
+    (`cci_exists`). Un `.7z` d'un dossier 3DS n'est jamais proposé en `.zip`.
+  - **Outil** : **rom-converto** (DevYukine, licence MIT,
+    github.com/DevYukine/rom-converto), version en ligne de commande
+    *avec clés* (`rom-converto-cli-<système>`, jamais `-gui-`, `-ffi-` ni
+    `-keyless-`, incapable de décrypter : `is_rom_converto_file_name`).
+    Jamais embarqué. `find_rom_converto`, dans l'ordre : fichier choisi
+    (`config.json::rom_converto_path`), `R36S_ROM_CONVERTO`, `PATH`,
+    dossier de l'app (et `tools`), puis **Téléchargements** : le bouton
+    « Télécharger rom-converto » ouvre le lien direct de l'exécutable de la
+    dernière version pour ce système (`releases/latest/download/...`), le
+    navigateur le dépose là, « Vérifier à nouveau » le trouve sans que
+    l'utilisateur ait à le choisir. Sous macOS/Linux, le bit d'exécution
+    est posé s'il manque (fichier tout juste téléchargé).
+  - Remplace l'outil de la vidéo YouTube d'origine (« 3DS Decryptor »,
+    lien bit.ly vers un zip Mediafire de 2020 : script `.bat` Windows
+    seul, source non vérifiable) : rom-converto est maintenu, open source,
+    multi-plateforme, et se pilote en ligne de commande comme chdman.
+  - **Conversion** : `.cia` → `ctr decrypt <cia> <dossier caché>/decrypte.cia`
+    puis `ctr convert <cia décrypté> <dossier caché>/<nom>.cci --trim` (si
+    `decrypt` refuse, le `.cia` est essayé tel quel : peut-être déjà
+    décrypté). `.3ds` crypté → `ctr decrypt <3ds> <dossier caché>/<nom>.cci`.
+    `.3ds` **déjà décrypté** : simple copie en `.cci`, **sans l'outil**.
+    Place vérifiée avant (2× la taille pour un `.cia`).
+  - **Vérification** (rom-converto ne vérifie pas un `.cci` produit) :
+    en-tête lu en Python (`cci_is_decrypted`) -- `NCSD` à 0x100, première
+    partie NCCH à l'offset (unités de 0x200) lu à 0x120, `NCCH` à +0x100,
+    drapeau « NoCrypto » (0x04) de l'octet +0x18F. Pas d'en-tête : échec
+    `verify` ; encore crypté : échec `still_encrypted` ; jamais gardé.
+  - Certains jeux à « seed » demandent internet (rom-converto va chercher
+    la seed chez Nintendo si aucun `seeddb.bin` local ne la fournit).
+  - `RomConvertoMissing` est levé avant de toucher à quoi que ce soit si
+    un jeu en a besoin (message `convert_error_no_rom_converto`).
+  - Vérifié avec un rom-converto simulé (tests,
+    `tests/test_tri_convert_3ds.py`) ; **pas encore avec le vrai
+    rom-converto sur un vrai jeu 3DS**. Syntaxe des commandes relevée dans
+    `docs/consoles/3ds-ds.md` du dépôt rom-converto (v0.25.0).
 - **Suite prévue** : RVZ → ISO (DolphinTool) puis `.chd` (chdman), avec
   l'outil **déjà installé** sur l'ordinateur, jamais embarqué (licence GPL
   de Dolphin et de MAME, poids) ; absent : message clair et lien vers où

@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Threads Qt de l'outil « Ranger mes jeux » (docs/tri-roms.md) -- même
@@ -13,6 +13,7 @@ from PySide6.QtCore import QThread, Signal
 
 from r36s_studio.doublons.move import DestinationNotWritable, InsufficientDiskSpace
 from r36s_studio.tri.apply import apply_plan, undo_sort
+from r36s_studio.tri.convert import ChdmanMissing, RomConvertoMissing
 from r36s_studio.tri.plan import SORT_JOURNAL_FILENAME
 from r36s_studio.tri.plan import SortCancelled, SortPlan, SortRootRefused, TooManyFiles
 
@@ -83,6 +84,12 @@ class SortApplyRunner(QThread):
             return
         except InsufficientDiskSpace as exc:
             self.error.emit("NO_SPACE", str(exc))
+            return
+        except ChdmanMissing as exc:
+            self.error.emit("NO_CHDMAN", str(exc))
+            return
+        except RomConvertoMissing as exc:
+            self.error.emit("NO_ROM_CONVERTO", str(exc))
             return
         except OSError as exc:
             self.error.emit("IO_ERROR", str(exc))

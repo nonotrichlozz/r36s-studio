@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Appareils USB branchés (Windows) et reconnaissance de la console :
@@ -7,7 +7,7 @@ mode Download Unisoc, ou console démarrée normalement sous Android.
 Liste par `Get-CimInstance Win32_PnPEntity` (PowerShell, JSON) plutôt que
 `pnputil` : les noms de champs ne dépendent pas de la langue de Windows.
 
-Constaté (2026-10-27, PC Windows 10 d'Arnaud) : en mode Download, la console
+Constaté (2026-10-27, PC Windows 10 d'Arétro) : en mode Download, la console
 apparaît comme `SPRD U2S Diag (COMn)`, `USB\\VID_1782&PID_4D00`, pilote
 `sprdvcom.sys` -- console exacte (RG Rotate ou RG Vita) à confirmer. Le
 VID:PID sous Android reste inconnu : **tout** nouvel appareil est journalisé

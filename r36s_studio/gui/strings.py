@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Chaînes de l'interface, en français -- la langue de référence. Les
@@ -14,11 +14,17 @@ périphérique bloc"."""
 
 from __future__ import annotations
 
+import sys
 from typing import Optional
 
 from r36s_studio import i18n
 
 from .strings_en import STRINGS_EN
+
+# Variantes `<clé>_mac` (fenêtre, bouton ou outil de Windows cité dans le
+# texte d'origine) : choisies sous macOS. Les tests le fixent à False
+# (texte de référence) quel que soit l'OS qui les lance (`conftest.py`).
+MAC_TEXTS = sys.platform == "darwin"
 
 STRINGS = {
     "app_title": "R36S Studio",
@@ -99,6 +105,9 @@ STRINGS = {
     "file_firmware_archr_clone_title": "Arch R (clones R36S)",
     "file_firmware_archr_clone_desc": "Le même système Arch R, version pour les consoles clones de la R36S. Pas encore essayé avec R36S Studio.",
     "archr_first_boot_note": "Laisse le premier démarrage se terminer sans éteindre la console : Arch R agrandit la carte et crée l'espace pour les jeux. Ensuite seulement, remets la carte dans l'ordinateur pour copier tes jeux. Si l'écran reste noir, génère le fichier d'écran de ta console sur arch-r.io/overlay-generator.",
+    "file_firmware_zyperos_title": "ZyperOS (R36S d'origine)",
+    "file_firmware_zyperos_desc": "Système libre et récent, avec son propre menu, 45 consoles émulées, jaquettes, reprise instantanée et RetroAchievements. Image pour la vraie R36S (pas pour les clones). Pas encore essayé avec R36S Studio.",
+    "zyperos_first_boot_note": "Laisse le premier démarrage se terminer sans éteindre la console (environ une minute), puis suis le tutoriel à l'écran. Mets la carte dans l'emplacement TF1 (système) et laisse TF2 vide : les jeux vont sur la même carte, dans le grand espace nommé ZYPEROS. Si Windows propose de formater des disques, clique sur Annuler. Si l'écran reste noir ou mal affiché, remets la carte dans l'ordinateur et ouvre le fichier r36s-boot.txt du petit lecteur R36SBOOT : ses premières lignes expliquent comment choisir l'écran de ta console.",
     "knulli_copy_games_refused": (
         "Ta carte contient KNULLI : ses jeux ne se copient pas depuis l'ordinateur sur la carte. Rien n'a été modifié. Trois façons de les ajouter :\n"
         "1. Par le Wi-Fi : la console connectée au réseau, ouvre \\\\KNULLI\\share dans l'Explorateur de fichiers (active d'abord le partage SAMBA dans Paramètres système → Services).\n"
@@ -196,6 +205,11 @@ STRINGS = {
         "Pour lire le modèle de ta console, Windows a besoin de ton autorisation (fenêtre "
         "« Voulez-vous autoriser cette application à apporter des modifications ? »). Elle a été "
         "refusée ou fermée. Ta carte n'a rien d'anormal : relance l'identification et réponds « Oui »."
+    ),
+    "identify_failed_elevation_refused_mac": (
+        "Pour lire le modèle de ta console, macOS a besoin de ton autorisation (le mot de passe de "
+        "ton Mac). Elle a été refusée ou fermée. Ta carte n'a rien d'anormal : relance "
+        "l'identification et saisis ton mot de passe."
     ),
     # Outil « Doublons de jeux » (docs/doublons.md, remplace l'ancien flux
     # carte-SD-uniquement) -- déplacement vers un dossier _doublons/,
@@ -438,7 +452,7 @@ STRINGS = {
     # expert) : la durée en plus et l'espace perdu, annoncés avant de choisir.
     "whole_card_title": "Comment installer ce système ?",
     "whole_card_instruction": (
-        "Ce fichier vient d'une carte de console SF3000, et ta carte est plus grande que lui. "
+        "Ce fichier vient d'une carte au système d'origine de la console (comme la SF3000), et ta carte est plus grande que lui. "
         "Choisis comment l'utiliser."
     ),
     "whole_card_option_whole": "Utiliser toute la carte (recommandé)",
@@ -455,7 +469,7 @@ STRINGS = {
     "whole_card_verify": "Vérifier chaque fichier après la copie (recommandé, environ {minutes} minutes de plus)",
     "whole_card_continue": "Continuer",
     "whole_card_wizard_log": (
-        "Carte de console SF3000 : toute la carte sera utilisée (copie des fichiers un par un, "
+        "Carte au système d'origine de la console : toute la carte sera utilisée (copie des fichiers un par un, "
         "puis vérification de chacun). Durée estimée : environ {minutes} minutes."
     ),
     "whole_card_marker_found": (
@@ -514,11 +528,12 @@ STRINGS = {
     "boot_sets_import_choose": "Choisis le dossier qui contient les fichiers d'écran de ta console (fichiers .dtb)",
     "boot_sets_imported": "Écran ajouté en tête de liste. Choisis-le, puis « Essayer cet écran ».",
     "boot_sets_imported_log": "Fichiers d'écran de l'ordinateur posés sur la carte, renommés pour le système installé : proposés en tête de liste.",
-    "boot_sets_error_import_no_dtb": "Ce dossier ne contient aucun fichier d'écran (.dtb). Choisis le dossier où se trouvent directement ces fichiers, par exemple la copie du BOOT de ta carte d'origine.",
+    "boot_sets_error_import_no_dtb": "Ce dossier ne contient aucun fichier d'écran (.dtb) utilisable : il n'y en a pas, ou ils sont abîmés. Choisis le dossier où se trouvent directement ces fichiers, par exemple la copie du BOOT de ta carte d'origine.",
     "boot_sets_error_import_unsupported": "Le système installé sur cette carte ne choisit pas son écran avec ces fichiers (par exemple ROCKNIX) : ils ne peuvent pas servir ici.",
-    "error_import_no_dtb": "Ce dossier ne contient aucun fichier d'écran (.dtb).",
+    "error_import_no_dtb": "Ce dossier ne contient aucun fichier d'écran (.dtb) utilisable.",
     "error_import_unsupported": "Le système installé sur cette carte n'utilise pas ces fichiers d'écran.",
     "boot_sets_original_screen": "Écran d'origine de cette console (celui qui la faisait démarrer)",
+    "boot_sets_original_screen_warning": "À savoir : avec l'écran d'origine, l'écran et les boutons devraient marcher, mais certaines fonctions du nouveau système peuvent ne plus marcher (par exemple « R36S Control » de dArkOSRE). À utiliser seulement si ta console n'est pas dans la liste des modèles proposés par le système.",
     "screen_backup_saved_log": "Fichiers d'écran de ta carte mis de côté sur l'ordinateur avant l'écriture : ils seront proposés en premier dans « Choisir l'écran de la console ».",
     "screen_backup_already_log": "Fichiers d'écran de cette carte déjà mis de côté lors d'un flash précédent : ils seront proposés en premier dans « Choisir l'écran de la console ».",
     "screen_backup_none_log": "Aucun fichier d'écran à mettre de côté sur cette carte (carte neuve ou système sans ces fichiers).",
@@ -541,9 +556,11 @@ STRINGS = {
     "boot_sets_restored_log": "Écran d'origine remis sur la carte.",
     "boot_sets_ejected": "Carte éjectée, tu peux la retirer.",
     "boot_sets_eject_failed": "La carte n'a pas pu être éjectée. Utilise « Retirer le périphérique » de Windows avant de la retirer.",
+    "boot_sets_eject_failed_mac": "La carte n'a pas pu être éjectée. Éjecte-la depuis le Finder (bouton ⏏ à côté de son nom) avant de la retirer.",
     "boot_sets_error_no_boot": "Impossible de lire la carte. Vérifie qu'elle est bien branchée et que la console l'a déjà démarrée au moins une fois avec ce système.",
     "boot_sets_error_access_denied": "Ton ordinateur refuse de lire cette carte sans autorisation.",
     "boot_sets_error_elevation_refused": "Il faut accepter la demande d'autorisation de Windows pour lire cette carte.",
+    "boot_sets_error_elevation_refused_mac": "Il faut saisir le mot de passe de ton Mac quand il est demandé pour lire cette carte.",
     "boot_sets_error_unknown_set": "Cet écran n'est plus sur la carte. La liste a été relue.",
     "boot_sets_error_originals_missing": "La copie de l'écran d'origine est incomplète : rien n'a été modifié.",
     "boot_sets_error_io": "La carte n'a pas pu être lue ou modifiée. Rebranche-la et réessaie.",
@@ -551,6 +568,25 @@ STRINGS = {
     "assisted_tile_not_booting_desc": "Écran noir, figé, ou plus rien : on remet un système qui marche, étape par étape.",
     "assisted_tile_new_card": "Préparer une carte neuve",
     "assisted_tile_backup_working": "Sauvegarder ce qui marche",
+    "home_expert_kicker": "Mode expert",
+    "home_nav_card": "Ma carte",
+    "home_nav_other_consoles": "Autres consoles",
+    "home_assisted_link": "← Revenir au mode assisté",
+    "home_steps_section": "Les quatre étapes",
+    "assisted_rail_tagline": "L'atelier de ta console",
+    "assisted_journey_step1": "Brancher la carte",
+    "assisted_journey_step2": "Choisir ce qu'on fait",
+    "assisted_journey_step3": "Vérifier et confirmer",
+    "assisted_journey_step4": "Remettre la carte dans la console",
+    "assisted_journey_current": "En cours",
+    "assisted_kicker": "Étape {step} sur {total}",
+    "assisted_headline_wait": "Branche ta carte SD sur l'ordinateur.",
+    "assisted_lead_wait": "Dès qu'elle est là, on la reconnaît tout seuls. Tu peux aussi choisir tout de suite ta situation, plus bas.",
+    "assisted_headline_choose": "Qu'est-ce qu'on fait avec ta carte ?",
+    "assisted_lead_choose": "Choisis ta situation, on s'occupe du reste, étape par étape.",
+    "assisted_tile_new_card_desc": "Système, écran de ta console et jeux : tout est installé pour toi.",
+    "assisted_tile_backup_working_desc": "Une copie de ta carte telle qu'elle est, pour pouvoir revenir en arrière.",
+    "assisted_expert_link": "Mode expert, tous les outils →",
     "journey_title": "Remettre ta console en marche",
     "journey_close": "Fermer",
     "journey_start_title": "Qu'est-ce qui se passe ?",
@@ -567,7 +603,7 @@ STRINGS = {
     "journey_console_reference_continue": "Continuer avec cette référence",
     "journey_console_unknown": "Je ne sais pas",
     "journey_system_title": "Le système à mettre sur la carte",
-    "journey_system_origin": "C'est une console d'origine : le système conseillé est dArkOSen. Ouvre la page de téléchargement, prends la dernière version et ses deux fichiers .7z.001 et .7z.002, extrais-les avec 7-Zip pour obtenir le fichier .img, puis reviens ici et choisis-le. Après l'installation, si l'écran reste noir, ouvre « Choisir l'écran de la console ».",
+    "journey_system_origin": "C'est une console d'origine : le système conseillé est dArkOSen. Ouvre la page de téléchargement, prends la dernière version et ses deux fichiers .7z.001 et .7z.002 (dans le même dossier), puis reviens ici et choisis le .7z.001 : R36S Studio ouvre l'archive tout seul. Après l'installation, si l'écran reste noir, ouvre « Choisir l'écran de la console ».",
     "journey_system_clone": "C'est une console « clone » : le système conseillé est ArkOS-K36. Il n'est plus mis à jour depuis mars 2026, mais reste le seul prévu pour les clones. Ouvre la page de téléchargement et prends la version « K36 and Similar Clones » (fichier en .img.xz, sur Google Drive, Mediafire ou MEGA), puis reviens ici et choisis le fichier.",
     "journey_system_ambiguous": "Cette référence existe à la fois sur des consoles d'origine et sur des clones : elle ne suffit pas à trancher. Essaie d'abord dArkOSen : il a fait redémarrer une R36S avec cette référence. Prends la dernière version et ses deux fichiers .7z.001 et .7z.002, extrais-les avec 7-Zip pour obtenir le fichier .img, puis reviens ici et choisis-le. Si la console ne démarre pas, c'est sans doute un clone : prends alors ArkOS-K36 (bouton ci-dessous).",
     "journey_system_unknown": "Sans savoir quelle console c'est, le plus sûr est ArkOS-K36 : il contient plusieurs écrans de rechange, il a de bonnes chances de démarrer sur la plupart des consoles. Il n'est plus mis à jour depuis mars 2026. Ouvre la page de téléchargement et prends la version « K36 and Similar Clones » (fichier en .img.xz), puis reviens ici et choisis le fichier.",
@@ -611,14 +647,14 @@ STRINGS = {
         "Conseillé pour une R36S d'origine. Version enrichie de dArkOS, mise à jour environ toutes "
         "les deux semaines. Uniquement pour "
         "les R36 d'origine (R36S, R36S Plus, R36H, R36H ProMax) : ne fonctionne sur aucune console "
-        "clone. Le téléchargement se fait en deux fichiers .7z.001 et .7z.002 : extrais-les avec "
-        "7-Zip pour obtenir le fichier .img. Après l'installation, choisis le modèle de ta console "
-        "(outil fourni sur la carte)."
+        "clone. « Télécharger la dernière version » récupère ses deux fichiers .7z.001 et .7z.002 et "
+        "en sort tout seul le fichier .img (environ 10 Go de place libre nécessaires). Après "
+        "l'installation, choisis le modèle de ta console (outil fourni sur la carte)."
     ),
     "file_firmware_rocknix_title": "ROCKNIX",
     "file_firmware_rocknix_desc": "Un système plus récent, avec le transfert de jeux par USB intégré.",
     "file_firmware_knulli_title": "KNULLI",
-    "file_firmware_knulli_desc": "Système complet et récent, image faite pour la vraie R36S (pas pour les clones). Pas encore essayé sur une R36S avec R36S Studio. Licence non commerciale : usage commercial interdit.",
+    "file_firmware_knulli_desc": "Système complet et récent, image faite pour la vraie R36S (pas pour les clones). Essayé sur une R36S d'origine : si l'écran reste noir, « Choisir l'écran de la console » remet celui de ta console. Licence non commerciale : usage commercial interdit.",
     "knulli_r36s_first_boot_note": "Branche la console sur secteur pour le premier démarrage, même si sa batterie est chargée, et laisse l'installation se terminer sans l'éteindre : elle peut prendre plusieurs minutes et redémarrer d'elle-même. Conseil : retire la deuxième carte (TF2) au premier démarrage. Si l'écran reste noir, remets la carte dans l'ordinateur : « Choisir l'écran de la console » propose l'écran d'origine de ta console.",
     "knulli_notes_device_log": "Notes de version de {firmware} : ce fichier est indiqué pour « {device} ».",
     "knulli_notes_missing_log": "Notes de version de {firmware} : ce fichier n'apparaît pas dans leur tableau des consoles (vérification indicative seulement).",
@@ -666,6 +702,14 @@ STRINGS = {
         "Windows ne sait simplement pas lire le système Android que tu viens d'installer, "
         "ce n'est pas un problème avec ta carte."
     ),
+    # macOS : sa fenêtre « disque illisible » propose Initialiser (qui efface)
+    # avant Ignorer -- nommée elle aussi, mot pour mot.
+    "flash_android_format_prompt_warning_mac": (
+        "macOS va sans doute afficher « Le disque que vous avez inséré n'est pas lisible par cet "
+        "ordinateur », parfois plusieurs fois de suite — clique sur Ignorer à chaque fois, jamais sur "
+        "Initialiser, c'est normal : macOS ne sait simplement pas lire le système Android que tu "
+        "viens d'installer, ce n'est pas un problème avec ta carte."
+    ),
     # Constaté en usage réel : le même genre de boîte apparaît aussi après
     # un flash non-Android (ArkOS/ROCKNIX/EmuELEC/AmberELEC/MinUI, une
     # seule partition ext4 illisible plutôt que plusieurs) -- message
@@ -673,6 +717,10 @@ STRINGS = {
     # à Android uniquement.
     "flash_format_prompt_warning_generic": (
         "Windows va peut-être proposer de formater la carte — clique sur Annuler, c'est normal."
+    ),
+    "flash_format_prompt_warning_generic_mac": (
+        "macOS va peut-être afficher « Le disque que vous avez inséré n'est pas lisible par cet "
+        "ordinateur » — clique sur Ignorer, jamais sur Initialiser, c'est normal."
     ),
     # Constaté en usage réel : une image Android démarre parfois sur un
     # écran figé si l'écran choisi ne correspond pas à celui de la console
@@ -687,6 +735,13 @@ STRINGS = {
         "sont parfois nécessaires — et rien ne garantit qu'un de ces écrans corresponde à "
         "ta console."
     ),
+    "flash_android_panel_mismatch_warning_mac": (
+        "Si l'écran reste noir ou figé au démarrage, ouvre le disque BOOT de la carte dans le "
+        "Finder : un dossier « Panels » contient un sous-dossier par type d'écran, chacun avec des "
+        "fichiers .dtb à copier à la racine du disque BOOT pour changer d'écran. Plusieurs essais "
+        "sont parfois nécessaires — et rien ne garantit qu'un de ces écrans corresponde à "
+        "ta console."
+    ),
     # dArkOSen (identify/firmware_catalog.py::post_flash_log_key) -- son
     # README : « use SELECT MODEL.bat to select your model », outil placé
     # sur la partition de démarrage. Nomme le vrai fichier, comme
@@ -696,10 +751,30 @@ STRINGS = {
         "de la carte qui contient « SELECT MODEL.bat » et lance-le pour choisir le modèle de ta "
         "console. Sans cette étape, dArkOSen peut mal fonctionner."
     ),
-    "file_manual_download_hint": (
-        "Le fichier téléchargé peut être une archive (.7z, .zip…) : décompresse-la "
-        "d'abord si besoin, puis choisis ici le fichier .img qu'elle contient."
+    # « SELECT MODEL.bat » ne s'ouvre pas sur Mac ; « Choisir l'écran » lit
+    # le même sélecteur (`partitions/boot_sets.py`, dossier `dtb/` de dArkOSRE).
+    "flash_darkosen_model_selection_note_mac": (
+        "Avant de démarrer la console, choisis le modèle de ta console. « SELECT MODEL.bat », "
+        "l'outil prévu par dArkOSen, ne fonctionne que sous Windows : sur ce Mac, utilise « Choisir "
+        "l'écran de la console » dans R36S Studio, ou lance ce fichier depuis un PC Windows. Sans "
+        "cette étape, dArkOSen peut mal fonctionner."
     ),
+    "file_manual_download_hint": (
+        "Le fichier téléchargé peut être une archive : une archive .7z (même en "
+        "plusieurs morceaux .7z.001, .7z.002…) s'ouvre toute seule, choisis-la "
+        "directement ; une archive .zip est à décompresser d'abord."
+    ),
+    "execute_title_extract_archive": "Ouverture de l'archive du système…",
+    "archive_extract_parts_log": "Archive en {count} morceau(x) : décompression de l'image du système (quelques minutes)…",
+    "archive_extract_success": "Image du système prête : {path}",
+    "archive_part_download_log": "Téléchargement du morceau {index} sur {count} : {name}",
+    "archive_part_reused_log": "Morceau {name} déjà téléchargé et vérifié : pas besoin de le reprendre.",
+    "error_archive_part_missing": "Il manque un morceau de l'archive (.7z.001, .7z.002…). Mets tous les morceaux dans le même dossier, puis recommence.",
+    "error_archive_no_image": "Cette archive ne contient pas d'image système (.img) utilisable.",
+    "error_archive_no_space": "Pas assez de place sur l'ordinateur pour décompresser le système. Libère de la place (environ 10 Go), puis recommence.",
+    "error_archive_corrupt": "L'archive est abîmée ou incomplète. Supprime ses morceaux et télécharge-la de nouveau.",
+    "error_archive_locked": "Le fichier du système est ouvert par un autre programme (souvent l'antivirus qui l'analyse). Attends une minute, puis recommence : les morceaux déjà téléchargés ne seront pas repris.",
+    "error_archive_cancelled": "Décompression annulée. Rien n'a été écrit sur la carte.",
     "file_rocknix_download_button": "Télécharger la dernière version",
     # Fenêtre de choix entre plusieurs variantes ROCKNIX (§5, étape de
     # flash) -- une vraie release peut en publier plusieurs (ex. -a/-b),
@@ -731,6 +806,8 @@ STRINGS = {
     # Confirmation
     "confirm_title": "Attention",
     "confirm_checkbox": "Je comprends que toutes les données de cette carte seront effacées",
+    "confirm_typed_prompt": "Pour confirmer, tape le mot {word} :",
+    "confirm_typed_word": "EFFACER",
     "confirm_erase": "Toutes les données de « {display} » ({size_go:.1f} Go) seront définitivement effacées.",
     "confirm_go": "Effacer et écrire",
     "confirm_cancel": "Annuler",
@@ -836,9 +913,9 @@ STRINGS = {
         "5. Reviens dans R36S Studio et relance l'opération.\n\n"
         "Cette autorisation ne se fait qu'une fois par version de "
         "l'application. Si l'accès est de nouveau bloqué après une mise à "
-        "jour, reviens simplement sur cet écran et recommence : reconstruire "
-        "l'application change sa signature, ce qui invalide l'autorisation "
-        "précédente."
+        "jour, retire d'abord l'ancienne ligne R36S Studio de la liste "
+        "(bouton « − »), puis recommence à l'étape 4 : chaque version a une "
+        "signature différente, ce qui invalide l'autorisation précédente."
     ),
     "help_back": "Retour",
     "help_open_settings": "Ouvrir les réglages",
@@ -847,22 +924,18 @@ STRINGS = {
     # (`elevate.has_full_disk_access`), à la place de l'accueil habituel.
     "fda_welcome_title": "Bienvenue dans R36S Studio",
     "fda_welcome_body": (
-        "Avant de commencer, ton Mac bloque deux choses par défaut : "
-        "ouvrir une application qui ne vient pas d'un développeur reconnu "
-        "par Apple, et laisser cette application accéder directement à une "
-        "carte SD.\n\n"
-        "1. Si ce n'est pas déjà fait : ferme cette fenêtre, fais un clic "
-        "droit sur R36S Studio dans le Finder, choisis « Ouvrir », puis "
-        "confirme — une seule fois.\n"
-        "2. Ouvre Réglages Système → Confidentialité et sécurité → Accès "
+        "Avant de commencer, ton Mac doit autoriser R36S Studio à accéder "
+        "directement à une carte SD (l'Accès complet au disque), même "
+        "après ton mot de passe administrateur.\n\n"
+        "1. Ouvre Réglages Système → Confidentialité et sécurité → Accès "
         "complet au disque (utilise le bouton ci-dessous pour y aller "
         "directement).\n"
-        "3. Clique sur « + », choisis R36S Studio dans la liste, puis "
+        "2. Clique sur « + », choisis R36S Studio dans Applications, puis "
         "active le bouton à côté de son nom.\n"
-        "4. Reviens ici et clique sur « J'ai terminé ».\n\n"
-        "Cette autorisation ne se fait qu'une fois par version de "
-        "l'application : si elle est de nouveau bloquée après une mise à "
-        "jour, il faudra recommencer ces étapes."
+        "3. Reviens ici et clique sur « J'ai terminé ».\n\n"
+        "Après une mise à jour, l'autorisation est à refaire : retire "
+        "d'abord l'ancienne ligne R36S Studio de la liste (bouton « − »), "
+        "puis recommence ces étapes. Décocher puis recocher ne suffit pas."
     ),
     "fda_welcome_open_settings": "Ouvrir les réglages",
     "fda_welcome_done": "J'ai terminé",
@@ -951,6 +1024,7 @@ STRINGS = {
     # UAC refusée ou fermée n'a rien à voir avec des fichiers ouverts sur
     # la carte, message dédié plutôt que le générique ci-dessus.
     "error_elevation_refused": "L'autorisation Windows a été refusée. Réessaie et accepte l'invite.",
+    "error_elevation_refused_mac": "L'autorisation a été refusée. Réessaie et saisis le mot de passe de ton Mac.",
     "error_reset_card_failed": (
         "Impossible de remettre cette carte à zéro. Débranche-la puis rebranche-la, "
         "ferme les fenêtres qui l'affichent, puis réessaie."
@@ -1157,6 +1231,36 @@ STRINGS = {
     "android_catalog_searching": "Recherche en cours…",
     "android_catalog_not_found": "Cette console n'a pas été trouvée dans le catalogue.",
     "android_catalog_found_title": "Fiche trouvée",
+    # Applications d'une fiche installables par USB (étape 2, android/apk.py)
+    "android_apk_install_button": "Installer sur ma console",
+    "android_apk_no_hash_notice": (
+        "La fiche n'a pas d'empreinte pour vérifier ce fichier : il est pris tel quel sur la page "
+        "du projet (dernière version)."
+    ),
+    "android_apk_confirm_title": "Installer sur la console",
+    "android_apk_confirm_text": (
+        "R36S Studio va télécharger puis installer sur ta console ({console}) :\n\n{fichiers}\n\n"
+        "Rien n'est effacé sur la console. Laisse-la branchée et allumée jusqu'à la fin."
+    ),
+    "android_apk_step_telechargement": "Téléchargement en cours… {nom}",
+    "android_apk_step_installation": "Installation sur la console… {nom}",
+    "android_apk_step_verification": "Vérification… {nom}",
+    "android_apk_done": "Installé sur la console : {noms}. Tu peux l'ouvrir depuis la liste des applications.",
+    "android_apk_error_url": "Installation impossible : l'adresse donnée par la fiche pour {nom} n'est pas acceptée.",
+    "android_apk_error_reseau": "Le téléchargement de {nom} a échoué. Vérifie ta connexion internet puis réessaie.",
+    "android_apk_error_trop_gros": "{nom} est trop gros pour être installé d'ici.",
+    "android_apk_error_pas_un_apk": "Le fichier reçu pour {nom} n'est pas une application Android. Rien n'a été installé.",
+    "android_apk_error_empreinte": (
+        "Le fichier reçu pour {nom} n'est pas celui attendu par la fiche. Rien n'a été installé."
+    ),
+    "android_apk_error_annule": "Installation annulée.",
+    "android_apk_error_adb": (
+        "La console ne répond plus. Vérifie qu'elle est branchée et allumée, clique sur Actualiser puis réessaie."
+    ),
+    "android_apk_error_refuse": (
+        "La console a refusé d'installer {nom}. Regarde son écran : elle demande peut-être une autorisation."
+    ),
+    "android_apk_error_absent": "{nom} a été envoyé mais n'apparaît pas sur la console. Réessaie.",
     "android_emulators_title": "Émulateurs recommandés",
     # Signalé : « la liste d'émulateurs est identique quelle que soit la
     # console » -- affiché quand aucun filtrage n'a pu être appliqué
@@ -1364,27 +1468,40 @@ STRINGS = {
     "filter_undo_previous_button": "Annuler le filtrage précédent de ce dossier",
     # « Convertir des jeux » (`tri/convert.py`, `ConvertScreen`) : textes
     # propres ; les autres retombent sur ceux du tri (`tri_*`).
+    "home_tile_rom_store": "Installer R36S ROM STORE",
+    "home_tile_rom_store_desc": "Ajoute à ta carte une boutique gratuite qui s'ouvre dans Ports : jeux, BIOS et thèmes s'installent ensuite depuis la console, en Wi-Fi.",
+    "rom_store_confirm": "R36S Studio va télécharger l'installateur officiel de R36S ROM STORE (version {version}) et le copier dans le dossier « ports » de ta carte. Rien n'est effacé.\n\nEnsuite, sur la console : connecte le Wi-Fi, va dans Ports et lance INSTALAR_R36S_ROM_STORE.\n\nAppli communautaire en version d'essai (de JammesPark), en anglais, portugais, espagnol ou russe. N'y prends que des jeux que tu as le droit d'avoir.",
+    "rom_store_downloading_log": "Téléchargement de l'installateur de R36S ROM STORE…",
+    "rom_store_ready_log": "Installateur téléchargé et vérifié (SHA-256). Choisis maintenant ta carte.",
+    "rom_store_failed": "Impossible de télécharger l'installateur de R36S ROM STORE. Vérifie ta connexion à internet et réessaie. Rien n'a été copié sur ta carte.",
+    "rom_store_done_log": "Installateur de R36S ROM STORE copié dans « ports ». Sur la console : connecte le Wi-Fi, ouvre Ports et lance INSTALAR_R36S_ROM_STORE.",
     "home_tile_convert_games": "Convertir des jeux",
     "home_tile_convert_games_desc": (
-        "Repère les jeux dans un format que ta console ne lit pas (.7z) et les convertit en .zip."
+        "Repère les jeux dans un format que ta console ne lit pas : les .7z deviennent des .zip, "
+        "les disques PlayStation (.cue/.bin, .zip) deviennent des .chd, les jeux 3DS (.cia, .3ds) "
+        "deviennent des .cci décryptés."
     ),
     "convert_title": "Convertir des jeux",
     "convert_hint": (
         "Un jeu dans un format que ta console ne lit pas s'affiche, mais ne démarre pas ou donne "
         "un écran noir. Choisis un dossier de jeux : les archives .7z que le système de ta console "
-        "ne lit pas seront converties en .zip. Les originaux sont gardés à part, rien n'est supprimé, "
-        "et tu verras tout avant de confirmer."
+        "ne lit pas seront converties en .zip. Dans un dossier « psx », les disques PlayStation "
+        "(.cue avec ses .bin, .iso, ou archive .zip/.7z) seront convertis en .chd, avec l'outil "
+        "chdman (celui de MAME) qui doit être installé sur ton ordinateur. Dans un dossier « 3ds » "
+        "ou « n3ds », les jeux 3DS (.cia, .3ds) seront décryptés en .cci, le format que lit "
+        "l'émulateur Azahar, avec l'outil gratuit rom-converto. Les originaux sont "
+        "gardés à part, rien n'est supprimé, et tu verras tout avant de confirmer."
     ),
     "convert_choose_folder_button": "Choisir le dossier à convertir…",
     "convert_preview_summary": (
-        "{count} jeu(x) en .7z à convertir en .zip ; {left} laissé(s) tel(s) quel(s). "
+        "{count} jeu(x) à convertir ; {left} laissé(s) tel(s) quel(s). "
         "Les originaux seront gardés dans « {folder} »."
     ),
-    "convert_preview_nothing": "Rien à convertir dans ce dossier ({left} archive(s) .7z laissée(s) telle(s) quelle(s)).",
+    "convert_preview_nothing": "Rien à convertir dans ce dossier ({left} jeu(x) laissé(s) tel(s) quel(s)).",
     "convert_sort_button": "Convertir",
     "convert_confirm_title": "Confirmer la conversion",
     "convert_confirm_message": (
-        "{count} jeu(x) vont être convertis en .zip dans « {root} ». Chaque original est gardé dans "
+        "{count} jeu(x) vont être convertis (.zip, .chd ou .cci) dans « {root} ». Chaque original est gardé dans "
         "« {folder} », rien n'est supprimé, et tu pourras tout remettre comme avant avec "
         "« Annuler la conversion »."
     ),
@@ -1392,30 +1509,106 @@ STRINGS = {
     "convert_move_count": "{done} / {total} jeu(x)",
     "convert_result_title": "Conversion terminée",
     "convert_result_cancelled_title": "Conversion interrompue",
-    "convert_result_moved": "{count} jeu(x) converti(s) en .zip.",
+    "convert_result_moved": "{count} jeu(x) converti(s).",
     "convert_result_failures": (
-        "{count} jeu(x) n'ont pas pu être convertis (archive abîmée ou protégée par un mot de passe, "
-        "voir la liste ci-dessous) : ils sont restés tels quels."
+        "{count} jeu(x) n'ont pas pu être convertis (archive abîmée ou protégée, disque incomplet "
+        "ou refusé par chdman, jeu 3DS que rom-converto n'a pas pu décrypter, voir la liste "
+        "ci-dessous) : ils sont restés tels quels."
     ),
     "convert_result_aborted": (
         "La conversion s'est arrêtée après plusieurs échecs de suite. La carte ou le disque "
         "a peut-être été retiré."
     ),
-    "convert_result_skipped_existing": "{count} jeu(x) laissé(s) tel(s) quel(s) : un .zip du même nom existe déjà.",
+    "convert_result_skipped_existing": (
+        "{count} jeu(x) laissé(s) tel(s) quel(s) : un fichier du même nom (.zip, .chd ou .cci) existe déjà."
+    ),
     "convert_undo_button": "Annuler la conversion",
     "convert_undo_previous_button": "Annuler la conversion précédente de ce dossier",
     "convert_undo_done": "{count} jeu(x) remis comme avant.",
     "convert_undo_conflicts": (
         "{count} jeu(x) n'ont pas pu être remis comme avant (un fichier occupe déjà leur place, "
-        "ou le .zip a été modifié depuis)."
+        "ou le fichier converti a été modifié depuis)."
     ),
     "convert_error_no_space": (
         "Pas assez de place sur le disque pour continuer la conversion. Les jeux déjà convertis "
         "le restent ; libère de la place ou annule la conversion."
     ),
+    "convert_error_no_chdman": (
+        "L'outil chdman (celui de MAME) est introuvable sur ton ordinateur : rien n'a été converti. "
+        "Reviens au choix du dossier, clique sur « Choisir chdman.exe… » pour indiquer où il se "
+        "trouve, puis recommence."
+    ),
     "tri_reason_seven_zip_read": "le système de ta console lit déjà les .7z dans ce dossier",
     "tri_reason_zip_not_read": "le système de ta console ne lit pas non plus les .zip dans ce dossier",
     "tri_reason_zip_exists": "un .zip du même nom existe déjà",
+    "convert_chdman_found": (
+        "Outil chdman trouvé ({path}) : les disques PlayStation (.cue/.bin, .zip) pourront être "
+        "convertis en .chd."
+    ),
+    "convert_chdman_missing": (
+        "Pour convertir les jeux PlayStation en .chd, il faut chdman, un petit outil gratuit fourni "
+        "avec MAME, qui n'est pas trouvé sur cet ordinateur. Le plus simple : clique sur « Choisir "
+        "chdman.exe… » et choisis le fichier chdman.exe dans le dossier de MAME (par exemple dans "
+        "Téléchargements) ; R36S Studio s'en souviendra. Pas encore MAME ? Clique sur « Télécharger "
+        "MAME », installe-le (ou décompresse-le), puis choisis chdman.exe de la même façon. Autre "
+        "possibilité : copie chdman.exe à côté de R36S Studio, puis clique sur « Vérifier à nouveau »."
+    ),
+    "convert_chdman_choose_button": "Choisir chdman.exe…",
+    "convert_chdman_change_button": "Changer…",
+    "convert_chdman_wrong_file": (
+        "« {name} » n'est pas l'outil chdman. Choisis le fichier chdman.exe, qui se trouve dans le "
+        "dossier de MAME."
+    ),
+    "convert_chdman_download_button": "Télécharger MAME (contient chdman)",
+    "convert_chdman_recheck_button": "Vérifier à nouveau",
+    # Variantes macOS (`TriScreen._t`) : pas de chdman.exe ni de MAME pour Mac.
+    "convert_chdman_missing_mac": (
+        "Pour convertir les jeux PlayStation en .chd, il faut chdman, un petit outil gratuit de MAME, "
+        "qui n'est pas trouvé sur ce Mac. Sur Mac, il s'installe avec Homebrew (formule rom-tools) : "
+        "R36S Studio le trouve alors tout seul, clique ensuite sur « Vérifier à nouveau ». Si tu as "
+        "déjà chdman ailleurs, clique sur « Choisir chdman… » ; R36S Studio s'en souviendra."
+    ),
+    "convert_chdman_choose_button_mac": "Choisir chdman…",
+    "convert_chdman_wrong_file_mac": "« {name} » n'est pas l'outil chdman. Choisis le fichier nommé chdman.",
+    "convert_chdman_download_button_mac": "Comment obtenir chdman",
+    "convert_error_no_chdman_mac": (
+        "L'outil chdman (celui de MAME) est introuvable sur ce Mac : rien n'a été converti. "
+        "Reviens au choix du dossier, clique sur « Choisir chdman… » pour indiquer où il se "
+        "trouve, puis recommence."
+    ),
+    "tri_reason_chd_exists": "un .chd du même nom existe déjà",
+    # Jeux 3DS → .cci décrypté (rom-converto, `tri/convert.py`).
+    "convert_rom_converto_found": (
+        "Outil rom-converto trouvé ({path}) : les jeux 3DS (.cia, .3ds) pourront être décryptés en .cci."
+    ),
+    "convert_rom_converto_missing": (
+        "Pour décrypter les jeux 3DS (.cia, .3ds) en .cci, le format que lit l'émulateur Azahar, "
+        "il faut rom-converto, un outil gratuit qui n'est pas trouvé sur cet ordinateur. Clique sur "
+        "« Télécharger rom-converto » : le fichier arrive dans ton dossier Téléchargements, puis "
+        "clique sur « Vérifier à nouveau », R36S Studio le trouve tout seul. Tu l'as rangé ailleurs ? "
+        "Clique sur « Choisir rom-converto… » ; R36S Studio s'en souviendra."
+    ),
+    "convert_rom_converto_download_button": "Télécharger rom-converto",
+    "convert_rom_converto_choose_button": "Choisir rom-converto…",
+    "convert_rom_converto_change_button": "Changer…",
+    "convert_rom_converto_recheck_button": "Vérifier à nouveau",
+    "convert_rom_converto_wrong_file": (
+        "« {name} » n'est pas le bon fichier. Choisis rom-converto-cli (par exemple "
+        "rom-converto-cli-windows-x64.exe), pas la version « gui » ni « keyless »."
+    ),
+    "convert_error_no_rom_converto": (
+        "L'outil rom-converto est introuvable sur ton ordinateur : rien n'a été converti. "
+        "Reviens au choix du dossier, clique sur « Télécharger rom-converto » ou sur « Choisir "
+        "rom-converto… », puis recommence."
+    ),
+    "tri_reason_cci_exists": "un .cci du même nom existe déjà",
+    "tri_reason_referenced_by_m3u": (
+        "une liste .m3u (jeu en plusieurs disques) cite ce disque : laissé tel quel pour ne pas la casser"
+    ),
+    "tri_reason_cue_empty": "fichier .cue sans aucune piste",
+    "tri_reason_bin_without_cue": "fichier .bin sans .cue : impossible à convertir",
+    "tri_reason_archive_multi_disc": "archive contenant plusieurs disques : décompresse-la d'abord",
+    "tri_reason_archive_no_disc": "archive sans fichier .cue ni .iso : rien à convertir",
     "home_tile_filter_games": "Filtrer par région et par langue",
     "home_tile_filter_games_desc": (
         "Écarte les jeux d'autres régions ou langues, dans n'importe quel dossier."
@@ -1502,8 +1695,20 @@ STRINGS = {
     "update_dialog_title": "R36S Studio {version} est disponible",
     "update_dialog_later": "Plus tard",
     "update_dialog_download": "Obtenir la nouvelle version",
+    "update_log_checking": "Recherche d'une nouvelle version…",
+    "update_log_up_to_date": "Tu as la dernière version ({version}).",
+    "update_log_found": "Nouvelle version disponible : {version}.",
+    "update_log_failed": "Impossible de vérifier les mises à jour (pas de connexion internet ?).",
     "update_dialog_install": "Installer maintenant",
     "update_dialog_ready": "La nouvelle version est déjà téléchargée et vérifiée. R36S Studio va se fermer, s'installer et se relancer tout seul.",
+    "update_dialog_downloading": "Téléchargement en cours…",
+    "update_log_install_when_ready": "La nouvelle version se télécharge. R36S Studio va se fermer, l'installer et se relancer tout seul dès qu'elle est prête.",
+    "update_log_fallback_page": "Le téléchargement automatique n'a pas marché : la page de la nouvelle version s'ouvre dans ton navigateur.",
+    "update_dialog_ready_mac": (
+        "La nouvelle version est déjà téléchargée et vérifiée. R36S Studio va se fermer et ouvrir "
+        "sa fenêtre d'installation : glisse R36S Studio sur le dossier Applications, choisis "
+        "« Remplacer », puis rouvre-le. Il te guidera pour lui redonner l'Accès complet au disque."
+    ),
     "language_restart_title": "Langue / Language",
     "language_restart_message": "La nouvelle langue s'appliquera au prochain démarrage de R36S Studio.",
     # Unités de taille, base 1024 partout (CLAUDE.md §5) -- seules les
@@ -1594,6 +1799,8 @@ def tr_in(language: str, key: str, **kwargs) -> str:
     français, jamais sur une chaîne vide ; une clé absente du français
     lève `KeyError` (faute de frappe dans le code, pas un trou de
     traduction)."""
+    if MAC_TEXTS and key + "_mac" in STRINGS:
+        key += "_mac"
     template = _TRANSLATIONS.get(language, STRINGS).get(key)
     if template is None:
         template = STRINGS[key]
@@ -1623,6 +1830,12 @@ _ERROR_MESSAGE_KEYS = {
     "MACOS_TCC_BLOCKED": "error_macos_tcc_blocked",
     "MACOS_TCC_PROTECTED_FOLDER": "error_macos_tcc_protected_folder",
     "SEVEN_ZIP_ARCHIVE": "error_seven_zip_archive",
+    "ARCHIVE_PART_MISSING": "error_archive_part_missing",
+    "ARCHIVE_NO_IMAGE": "error_archive_no_image",
+    "ARCHIVE_NO_SPACE": "error_archive_no_space",
+    "ARCHIVE_CORRUPT": "error_archive_corrupt",
+    "ARCHIVE_CANCELLED": "error_archive_cancelled",
+    "ARCHIVE_LOCKED": "error_archive_locked",
     "UNSUPPORTED_IMAGE_FORMAT": "error_unsupported_image_format",
     "ROCKNIX_ASSET_NOT_FOUND": "error_rocknix_asset_not_found",
     "ROCKNIX_CHECKSUM_MISMATCH": "error_rocknix_checksum_mismatch",

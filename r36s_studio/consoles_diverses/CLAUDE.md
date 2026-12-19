@@ -334,13 +334,98 @@ administrateur pour CmdDloader supposés inutiles ; que CmdDloader écrive
 bien ses journaux dans `SPRD_Download_Tool/Log/` ; vraie archive (en-têtes chiffrés ou
 non) ; Visual C++ inutile sur un Windows vierge ; `pnputil` sans fenêtre.
 
+## TreeFrogUI : installation sur la carte (2026-12-16)
+
+Option de fiche `installation: {"source": "treefrogui", "modele": "<id>"}`
+(catalogue : `$defs/installationTreefrogui`) : bouton « Installer sur ma
+carte SD » sur une fiche vérifiée, si `modele` est actif dans
+`treefrog.py::MODELES`. Les versions antérieures ignorent cette source (aucun
+bouton). Première fiche : `r36sx-v27` (carte mère « R36S-V2.7
+(2026.01.09) », HiChip/MIPS, menu d'origine cubegm).
+
+- `treefrog.py` (sans Qt) suit `install.md` du dépôt tzubertowski/TreeFrogUI
+  (relu le 2026-12-16). Dernière release **stable** (`/releases/latest`,
+  `prerelease`/`draft` revérifiés), `TreeFrogUI_<version>.zip` et
+  `update.zip` exigés avec leur `digest` SHA-256 GitHub. Téléchargements par
+  `procedures/telechargement.py` (reprise `Range`, SHA-256 obligatoire),
+  cache `~/Documents/R36S Studio/Firmwares/TreeFrogUI/<version>/`. **Rien
+  n'est écrit sur la carte avant que tout soit téléchargé et vérifié.**
+- **Sauvegarde du modèle** (étape 1 d'install.md, R36SX v2.7 : « bootloader
+  protected ») : lien Google Drive relevé dans install.md, jamais hébergé
+  par nous. Drive ne publie aucune empreinte : taille et SHA-256 mesurées le
+  2026-12-16 et fixées dans `MODELES` (`R36SX V2.7 Minimal Backup.7z`,
+  151 974 438 octets, 18 397 fichiers, 976 Mo décompressés, dossier
+  d'enveloppe `R36SX V2.7 Minimal Backup/`). Si le projet change le fichier :
+  erreur `empreinte`, rien d'écrit, bouton vers le guide officiel.
+- **État de la carte** (`etat_carte`) : `frogui/` ou `.treefrog-update/` ->
+  TreeFrogUI présent (mise à jour proposée, ou tout réinstaller, ou repartir
+  de zéro) ; `cubegm/` + `rootfs/` + `cubegm/xgame-logo.bmp` de la taille de
+  la sauvegarde (1 228 856 octets) -> carte prête ; même allure mais autre
+  logo (carte d'usine : 1 228 854 octets, relevé par l'utilisateur) ou autre
+  contenu -> « repartir de zéro » seulement (install.md interdit d'installer
+  sur le système d'usine). Une carte en plusieurs partitions est
+  « illisible ».
+- **Repartir de zéro** : `ConfirmDialog` rouge, case + mot à taper
+  (« EFFACER », `set_card(typed_word=…)`), puis `reset-card --filesystem
+  fat32 --label SDCARD --no-eject` par le worker élevé (`MainWindow.
+  _treefrog_format`, `elevate.run_elevated_command`), attente de la lettre
+  de lecteur (60 s), sauvegarde décompressée en flux sur la carte (py7zr,
+  `WriterFactory` : un fichier ouvert à son premier octet, fermé à sa taille
+  annoncée -- py7zr remplit plusieurs fichiers en parallèle), sans
+  l'enveloppe ni `System Volume Information`.
+- **Installation** : `cubegm/`, `frogui/`, `roms/`, `MD/`, `ARCHIVE/` de
+  `release/` en fusion, puis `install_first/<modèle>/` qui écrase ; jamais le
+  dossier `release` lui-même (ni `docs/`, `rootfs/`, README). Place vérifiée
+  avant (un fichier écrasé libère sa taille). **Mise à jour** : `update.zip`
+  copié tel quel, jamais extrait.
+- **Jeux du menu d'origine** (option, décochée, aperçu) : `JEUX_ORIGINE`
+  (tableau « ROM folder setup » du README ; ATARI et MAME sans équivalent sûr,
+  laissés) -> `roms/<dossier>`, par renommage ; un fichier déjà présent à
+  l'arrivée reste en place ; `filelist.csv` et `MD/dummy.md` ne bougent
+  jamais (faux jeu qui lance TreeFrogUI). Rien n'est supprimé.
+- `log.txt` (option) : la fin rappelle de chercher « === zhijack boot
+  [r36sx] ». Fin : existence + taille de chaque fichier écrit (sauvegarde
+  comprise), éjection par le worker élevé (échec = consigne d'éjecter à la
+  main, jamais un échec de l'installation).
+- Liste des cartes (`main_window._treefrog_cards`, hors du thread Qt) :
+  `list_devices` + `filter_devices` (même filtre que la fenêtre Choix de la
+  carte), lettre et place libre par `list_partitions`.
+- Autres modèles d'install.md (`r36hd`, `gb350`, `sf3000`, `sf3000hd`,
+  `sf3000hd_nohdmi`, `sf3100`, `sf3500`) : dans la table, inactifs tant que
+  leur sauvegarde n'est pas relevée (`sauvegarde=None`). install.md dit
+  d'appliquer `install_first/r36sx` à la R36HD, à trancher en l'activant.
+
+**Vérifié** : sur les vrais fichiers (sauvegarde Drive et
+`TreeFrogUI_v2.0.0_f.zip`), restauration + installation + déplacement +
+vérification dans un dossier de l'ordinateur. **Vérifié sur la console
+(2026-12-16)** : installation lancée depuis l'app sur une vraie carte, la
+console démarre ; recherche « R36SX » puis choix de la version vus aussi.
+Non relevés : le parcours exact suivi (formatage FAT32 ou carte déjà prête),
+le temps réel de copie, la mise à jour par `update.zip`.
+
+## Console en plusieurs versions : la question avant la recherche (2026-12-16)
+
+Le serveur ne trouve une fiche que sur le nom, l'id ou un alias **exact**
+(`r36s-studio-cloud`, `findInIndex` : casse, accents et espaces ignorés,
+rien d'autre) : « R36SX » seul ne trouvait pas « R36SX v2.7 ». L'alias
+« R36SX » n'est volontairement pas ajouté au catalogue : la sauvegarde et le
+réglage TreeFrogUI de cette fiche sont propres à la v2.7. `variantes.py::
+FAMILLES` liste les noms qui demandent une version (majuscules, espaces,
+tirets et points ignorés) : l'écran affiche « Quelle version… ? », une aide
+pour la trouver sur la console, un bouton par version. Une version avec
+`reference` lance la recherche de son nom complet (laissé dans le champ) ;
+une version sans fiche (R36SX v2.6) affiche « pas encore prise en charge »
+sans interroger le serveur (une fiche IA d'un modèle si proche pourrait
+proposer les fichiers de l'autre). Ajouter la v2.6 : sa fiche au catalogue
+et sa `reference` dans `FAMILLES`.
+
 ## Hors périmètre (étape 1)
 
 Analyse de carte SD (`detection_sd` du schéma non affiché), options sans
 champ `telechargement` (liens externes ouverts au navigateur uniquement),
 systèmes hébergés ailleurs que sur GitHub ou MEGA, ou qui ne s'installent
 pas par flash d'image (MinUI : fichiers copiés sur la 2e carte par-dessus
-le système d'origine ; TreeFrog UI : `update.zip`),
+le système d'origine ; TreeFrogUI : voir ci-dessus),
 contribution/soumission au catalogue, cache local des fiches consultées,
 sous-commande CLI de diagnostic, dédoublonnage des jeux (détecter qu'un
 jeu déjà présent sur la carte correspond à un jeu qu'on s'apprête à

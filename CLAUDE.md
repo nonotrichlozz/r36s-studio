@@ -177,7 +177,9 @@ l'écran de la console » (`boot-sets`).
   ligne supplémentaire du journal, jamais dans le message principal.
   Chaînes dans `gui/strings.py` (français, référence) et
   `gui/strings_en.py`, mêmes clés et mêmes `{…}` ; langue fixée au
-  démarrage (`i18n.py`, `config.json::language`). Une langue n'est
+  démarrage (`i18n.py`, `config.json::language`). Variante macOS : clé
+  `<clé>_mac`, choisie par `tr()` sous macOS, pour un texte qui nomme une
+  fenêtre, un bouton ou un outil de Windows. Une langue n'est
   ajoutée que si quelqu'un peut la relire (§2 n°6).
 - **Tailles affichées en base 1024 partout** (`_capacity_go`/`_format_size`,
   dupliqué dans `__main__.py` pour que le CLI ne dépende pas de PySide6).
@@ -191,8 +193,9 @@ l'écran de la console » (`boot-sets`).
 - **Version** : `APP_VERSION` (`r36s_studio/__init__.py`) est la seule
   source (`--version`, vérification des mises à jour) ; `release.yml`
   refuse un tag `v*` qui ne lui correspond pas. Pour sortir une version :
-  changer `APP_VERSION` et pousser sur `main` suffit (brouillon de Release
-  construit automatiquement, sans tag à créer).
+  changer `APP_VERSION` et pousser sur `main` suffit (Release construite
+  et publiée automatiquement avec l'installeur gratuit, jamais en
+  brouillon, sans tag à créer).
 - **Licences** : R36S Studio est sous PolyForm Strict 1.0.0 (`LICENSE`) ;
   aucun composant embarqué sous GPL seule (exclusion `_EXCLUDED_QT` des
   specs), chaque composant tiers listé dans `THIRD_PARTY_NOTICES.txt`.
@@ -254,9 +257,21 @@ Détail et bancs de test : `docs/claude/testing.md`.
   CI Linux ; `release.yml` (installeur Inno Setup, test de fumée `_internal`
   + `--version`) : Release Windows seule depuis le 2026-10-07, jamais
   encore publiée (`packaging.md`).
-- « Utiliser toute la carte » (`clone-sf3000`, carte SF3000, Windows) :
-  jamais lancé depuis l'app sur une vraie carte ; durées estimées à
-  recaler au premier essai (`imaging.md`).
+- « Utiliser toute la carte » (`clone-sf3000`, carte SF3000, Windows et
+  macOS) : jamais lancé depuis l'app sur une vraie carte ; durées estimées à
+  recaler au premier essai. Image FAT32 (carte au menu d'origine
+  reformatée, FAT32 écrit par l'app sur toute la carte) : testée avec
+  succès sur une vraie carte de 128 Go sous Windows (2026-12-17, image
+  de 16 Go). macOS (`newfs_exfat`) vu de bout en bout
+  seulement sur une carte virtuelle d'un Mac de la CI (`imaging.md`).
+- **macOS (2026-12-11)** : `.dmg` Apple Silicon et Intel construits et
+  contrôlés en CI (signature ad hoc, `--version` depuis l'image montée),
+  jamais ouverts sur un Mac d'utilisateur : Gatekeeper (« Ouvrir quand
+  même » sur macOS 15+), Accès complet au disque, flash d'une vraie carte,
+  mise à jour par `.dmg` et textes `_mac` sont à vérifier sur un vrai Mac
+  (`packaging.md`). Mac démarré sur un disque externe : refus de ce disque
+  vérifié sur données réelles de `diskutil`, pas sur une vraie machine
+  (`devices-safety.md`).
 - Chien de garde du sondage : ne détecte qu'un ralentissement, jamais un arrêt
   complet du minuteur (`assisted-wizard.md`).
 - Double lecture de la source : jamais lancée sur la carte noname (0xFE) de
@@ -280,7 +295,10 @@ Détail et bancs de test : `docs/claude/testing.md`.
   (`partitions/screen_backup.py`) : pose + renommage + application vérifiés
   sur une R36S noire avec dArkOSen (démarrage OK, 2026-10-14), à partir de
   fichiers copiés à la main ; la sauvegarde automatique avant flash, elle,
-  jamais lancée sur une vraie carte d'usine (`partitions.md`).
+  jamais lancée sur une vraie carte d'usine (`partitions.md`). Départage
+  par le `boot.ini` de la carte flashée et refus des `.dtb` abîmés
+  (2026-12-15) : vérifiés sur les vrais `boot.ini`/`.dtb` mis de côté, jamais
+  sur une carte ArkOS à deux `.dtb` noyau.
 - Lettre de lecteur donnée automatiquement à une EASYROMS qui n'en a pas
   (Windows, `partitions/drive_letter.py`, constaté après l'agrandissement par
   dArkOSen) : jamais lancée sur la vraie carte ; que la lettre reste après
@@ -295,7 +313,16 @@ Détail et bancs de test : `docs/claude/testing.md`.
   au premier démarrage, alors que l'image téléchargée est identique à celle
   qui marchait (SHA-256 vérifiée) ; cause non trouvée
   (`consoles_diverses/CLAUDE.md`).
-- KNULLI sur R36S : jamais flashé sur la console (`firmwares-flash.md`).
+- dArkOSen par « Télécharger la dernière version » (archive 7-Zip en
+  morceaux, téléchargée puis décompressée par l'app, 2026-12-08) :
+  téléchargement et décompression vus sous Windows (~5 min 30) ; renommage
+  final refusé par Windows (antivirus ?) même après une minute, supprimé
+  dans la 0.1.30 (écriture directe + témoin `.incomplet`) ;
+  flash de l'image obtenue jamais vu (`firmwares-flash.md`).
+- KNULLI sur R36S : démarre avec l'image sur une R36S noire d'origine après
+  greffe de l'écran d'usine (2026-10-20, fichier posé à la main, même résultat
+  que `dtb_graft.graft_panel`) ; greffe automatique après le flash
+  (2026-11-14) et clones jamais essayés depuis l'app (`partitions.md`).
 - Installation guidée RG Rotate / GammaOS Next 1.4.1 (USB, mode Download
   Unisoc, `CmdDloader.exe`) : jamais lancée sur la console ; syntaxe de
   CmdDloader lue dans le programme ; VID:PID `1782:4d00` (mode Download) et
@@ -308,6 +335,21 @@ Détail et bancs de test : `docs/claude/testing.md`.
   fichier d'écran téléchargé, empreintes fixées) et absence de partition de jeux
   sur carte ROCKNIX -- jamais lancés sur la console (`firmwares-flash.md`,
   `imaging.md`).
+- Installation de TreeFrogUI sur une R36SX v2.7 (Consoles diverses,
+  `consoles_diverses/treefrog.py`) : installée depuis l'app sur une vraie
+  carte, la console démarre (2026-12-16) ; parcours exact (carte d'usine
+  formatée ou carte déjà prête, mise à jour par `update.zip`) non relevé
+  (`consoles_diverses/CLAUDE.md`).
+- ZyperOS sur R36S (catalogue de firmwares, `firmware_catalog.py`, 2026-12-19) :
+  image `.img.xz` téléchargée et SHA-256 vérifiées sur GitHub, jamais flashée
+  sur une vraie R36S depuis l'app ; choix de l'écran par `r36s-boot.txt`
+  (lecteur `R36SBOOT`) jamais essayé ; « Copier des jeux » ne reconnaît pas la
+  partition `ZYPEROS` (`firmwares-flash.md`).
+- Console Android, « Installer sur ma console » (`android/apk.py`, applications
+  d'une fiche par `adb install -r`, 2026-11-15) : jamais lancé sur une console.
+  Fiche Retroid Pocket Flip 2 / Recompa : lien de téléchargement non ouvert,
+  aucune empreinte fixée, nom renvoyé par la console (`ro.product.model`)
+  supposé (`docs/android-adb.md`).
 
 ---
 

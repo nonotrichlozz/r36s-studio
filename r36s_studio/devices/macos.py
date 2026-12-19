@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Détection des périphériques sous macOS, via `diskutil`.
@@ -19,11 +19,19 @@ diskimage-class=CRawDiskImage` n'apparaît jamais dans
 mais l'image n'atteignait jamais ce point : elle restait invisible, avec
 l'avertissement de mode développement affiché pour rien. `_list_disk_ids`
 doit donc aussi élargir l'énumération elle-même (retirer le filtre
-`physical`) quand `allow_disk_image` est actif."""
+`physical`) quand `allow_disk_image` est actif.
+
+**Points de montage (2026-12-11)** : `diskutil info` d'un disque entier ne
+donne pas ceux de ses partitions (vide pour une carte partitionnée). Ils
+viennent de `diskutil list -plist` sans filtre, qui liste aussi les
+conteneurs APFS avec leur « Physical Store » : le disque qui porte `/` est
+le disque de démarrage, même externe. Structure relevée sur de vrais Mac
+(CI GitHub, macOS 15 Intel et 26 Apple Silicon)."""
 
 from __future__ import annotations
 
 import plistlib
+import re
 import subprocess
 
 from .base import Device, DeviceProvider
@@ -32,14 +40,34 @@ from .base import Device, DeviceProvider
 class MacDeviceProvider(DeviceProvider):
     def list_devices(self, allow_disk_image: bool = False) -> list[Device]:
         devices = []
-        for disk_id in self._list_disk_ids(allow_disk_image=allow_disk_image):
+        disk_ids = self._list_disk_ids(allow_disk_image=allow_disk_image)
+        mounts = self._mountpoints_by_whole_disk()
+        for disk_id in disk_ids:
             info = self._disk_info(disk_id)
             if info is None:
                 continue
             if not allow_disk_image and self._is_disk_image(info):
                 continue
-            devices.append(self._to_device(disk_id, info))
+            devices.append(self._to_device(disk_id, info, mounts.get(disk_id, [])))
         return devices
+
+    @staticmethod
+    def _mountpoints_by_whole_disk() -> dict[str, list[str]]:
+        """Points de montage de chaque disque entier : ceux de ses
+        partitions, et ceux des volumes APFS (instantané système `/`
+        compris) des conteneurs dont il est le « Physical Store »."""
+        result = subprocess.run(["diskutil", "list", "-plist"], capture_output=True, check=True)
+        by_disk: dict[str, list[str]] = {}
+        for entry in plistlib.loads(result.stdout).get("AllDisksAndPartitions", []):
+            points = [entry.get("MountPoint")] + [p.get("MountPoint") for p in entry.get("Partitions", [])]
+            for volume in entry.get("APFSVolumes", []):
+                points.append(volume.get("MountPoint"))
+                points += [s.get("SnapshotMountPoint") for s in volume.get("MountedSnapshots") or []]
+            stores = [s.get("DeviceIdentifier") or "" for s in entry.get("APFSPhysicalStores", [])]
+            for store in stores or [entry.get("DeviceIdentifier") or ""]:
+                # disk0s2 -> disk0 (partition -> disque entier)
+                by_disk.setdefault(re.sub(r"(s\d+)+$", "", store), []).extend(p for p in points if p)
+        return {disk: list(dict.fromkeys(points)) for disk, points in by_disk.items()}
 
     @staticmethod
     def _list_disk_ids(allow_disk_image: bool = False) -> list[str]:
@@ -89,13 +117,14 @@ class MacDeviceProvider(DeviceProvider):
         return False
 
     @classmethod
-    def _to_device(cls, disk_id: str, info: dict) -> Device:
-        mountpoint = info.get("MountPoint") or ""
+    def _to_device(cls, disk_id: str, info: dict, partition_mountpoints: list[str] = ()) -> Device:
+        mountpoints = list(dict.fromkeys([p for p in [info.get("MountPoint"), *partition_mountpoints] if p]))
         removable = cls._resolve_removable(info)
         # Un disque interne non amovible héberge potentiellement le système ;
         # un lecteur de carte SD intégré est "Internal" mais éjectable, donc
-        # ne doit pas être traité comme un disque système.
-        is_system = mountpoint == "/" or (bool(info.get("Internal")) and not removable)
+        # ne doit pas être traité comme un disque système. `/` monté depuis
+        # ce disque : disque de démarrage, même externe.
+        is_system = "/" in mountpoints or (bool(info.get("Internal")) and not removable)
 
         return Device(
             path=f"/dev/{disk_id}",
@@ -104,5 +133,5 @@ class MacDeviceProvider(DeviceProvider):
             removable=removable,
             bus=(info.get("BusProtocol") or "").upper(),
             is_system=is_system,
-            mountpoints=[mountpoint] if mountpoint else [],
+            mountpoints=mountpoints,
         )

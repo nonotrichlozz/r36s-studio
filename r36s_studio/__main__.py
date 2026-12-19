@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Point d'entrée CLI :
@@ -18,8 +18,8 @@
   partitions illisibles après des essais de firmware. Même confirmation
   explicite obligatoire que `flash` (règle §2 n°6).
 - `python -m r36s_studio clone-sf3000 --image X --device Y [--no-verify]`
-  -- carte SF3000 (Windows) : une seule partition exFAT sur toute la
-  carte, puis copie des fichiers de l'image un par un au lieu de
+  -- carte SF3000 (Windows) : une seule partition sur toute la carte
+  (exFAT ou FAT32, comme l'image), puis copie des fichiers de l'image un par un au lieu de
   l'écriture brute (`imaging/sf3000_clone.py`). Même confirmation que
   `flash`.
 - `python -m r36s_studio gui` (phase 4) — assistant graphique PySide6,
@@ -596,8 +596,14 @@ def _install_original_screen_after_flash(device: Device, saved_dir: str, rocknix
         return
     try:
         partition = locate_mounted(device.path, BOOT_LABEL)
+        applied = False
         try:
             names = screen_backup.install_original_screen(saved_dir, partition.mountpoint)
+            if names is not None:
+                # KNULLI R36S : son propre écran laisse la plupart des R36S
+                # avec un écran noir -- celui de la console est appliqué
+                # tout de suite, par greffe seulement (`dtb_graft.py`).
+                applied = screen_backup.apply_knulli_screen_if_safe(partition.mountpoint)
         finally:
             unmount_forced(partition)
     except (OSError, PartitionNotFound, PartitionNotMounted, subprocess.CalledProcessError) as exc:
@@ -612,8 +618,10 @@ def _install_original_screen_after_flash(device: Device, saved_dir: str, rocknix
         emit_log(f"Fichiers gardés sur l'ordinateur : {saved_dir}")
         return
     emit_log("Écran d'origine reposé sur la carte : proposé en premier dans « Choisir l'écran de la console ».")
-    for original, placed in names.items():
-        emit_log(f"{original} -> {screen_backup.ORIGINAL_SCREEN_DIR}/{placed}")
+    for line in screen_backup.placement_lines(saved_dir, names):
+        emit_log(line)
+    if applied:
+        emit_log("Écran de ta console appliqué sur la carte KNULLI : l'image doit s'afficher dès le premier démarrage.")
 
 
 def cmd_flash(args: argparse.Namespace) -> int:
@@ -971,14 +979,19 @@ def cmd_reset_card(args: argparse.Namespace) -> int:
             # qu'elle était parfaitement formatée.
             emit_log(f"La carte est disponible sous {drive_letter}:.")
 
-        emit_step_progress(3, _RESET_CARD_STEP_COUNT, "Éjection de la carte…")
-        emit_log("Éjection automatique de la carte...")
-        try:
-            eject_device(device.path)
-        except Exception as exc:
-            emit_log(f"Éjection automatique impossible : {exc}", level="warning")
+        if args.no_eject:
+            # Installation de TreeFrogUI (`consoles_diverses/treefrog.py`) :
+            # la carte reçoit ensuite des fichiers, elle doit rester là.
+            emit_log("Carte laissée branchée : des fichiers vont y être copiés.")
         else:
-            emit_log(f"{device.display} peut maintenant être retirée en toute sécurité.")
+            emit_step_progress(3, _RESET_CARD_STEP_COUNT, "Éjection de la carte…")
+            emit_log("Éjection automatique de la carte...")
+            try:
+                eject_device(device.path)
+            except Exception as exc:
+                emit_log(f"Éjection automatique impossible : {exc}", level="warning")
+            else:
+                emit_log(f"{device.display} peut maintenant être retirée en toute sécurité.")
 
         emit_step_progress(_RESET_CARD_STEP_COUNT, _RESET_CARD_STEP_COUNT, "Terminé.")
         emit_done(True)
@@ -990,8 +1003,8 @@ def cmd_reset_card(args: argparse.Namespace) -> int:
 
 def cmd_clone_sf3000(args: argparse.Namespace) -> int:
     """« Utiliser toute la carte » pour une image de carte SF3000
-    (`imaging/sf3000_clone.py`) : une seule partition exFAT sur toute la
-    carte, puis copie des fichiers un par un depuis l'image au lieu de
+    (`imaging/sf3000_clone.py`) : une seule partition sur toute la carte,
+    dans le système de fichiers de l'image (exFAT ou FAT32), puis copie des fichiers un par un depuis l'image au lieu de
     l'écriture brute. Tout ce qui peut être refusé (image non SF3000, nom
     de fichier impossible sous Windows, carte trop petite) l'est avant la
     première écriture. L'image n'est jamais que lue ; en cas d'échec après
@@ -1002,8 +1015,8 @@ def cmd_clone_sf3000(args: argparse.Namespace) -> int:
         if not os.path.exists(args.image):
             emit_error("IMAGE_NOT_FOUND", f"Fichier image introuvable : {args.image}")
             return 1
-        if platform.system() != "Windows":
-            emit_error("UNSUPPORTED_OS", "« Utiliser toute la carte » n'est disponible que sous Windows.")
+        if platform.system() not in ("Windows", "Darwin"):
+            emit_error("UNSUPPORTED_OS", "« Utiliser toute la carte » n'est disponible que sous Windows et macOS.")
             return 1
         device = _resolve_device_or_report(args)
         if device is None:
@@ -1046,7 +1059,7 @@ def _clone_sf3000(args: argparse.Namespace, device: Device, image_f, volume) -> 
         return 1
 
     image_f.seek(0)
-    head = sf3000_clone.build_head(image_f.read(sf3000_clone.HEAD_BYTES), device)
+    head = sf3000_clone.build_head(image_f.read(sf3000_clone.HEAD_BYTES), device, volume.filesystem)
 
     if not args.worker and not _confirm_flash(device):
         emit_error("CONFIRMATION_REFUSED", "Écriture annulée : confirmation non reçue.")
@@ -1060,8 +1073,11 @@ def _clone_sf3000(args: argparse.Namespace, device: Device, image_f, volume) -> 
     emit_log(f"Préparation de {device.display} ({device.path}) : un seul espace sur toute la carte...")
     try:
         sf3000_clone.write_layout(device, head)
-        emit_log(f"Formatage exFAT (clusters de {sf3000_clone.CLUSTER_SIZE // 1024} Kio)...")
-        drive_letter = sf3000_clone.format_whole_card(device, volume.label)
+        if volume.filesystem == "fat32":
+            emit_log("Formatage FAT32, comme l'image (clusters de 32 Kio)...")
+        else:
+            emit_log(f"Formatage exFAT (clusters de {sf3000_clone.CLUSTER_SIZE // 1024} Kio)...")
+        location = sf3000_clone.format_whole_card(device, volume.label, volume.filesystem)
     except VolumeInUseError as exc:
         emit_error("VOLUME_IN_USE", str(exc))
         emit_done(False)
@@ -1070,12 +1086,14 @@ def _clone_sf3000(args: argparse.Namespace, device: Device, image_f, volume) -> 
         emit_error("WHOLE_CARD_PREPARE_FAILED", str(exc))
         emit_done(False)
         return 1
-    if not drive_letter:
+    if not location:
         emit_error("WHOLE_CARD_PREPARE_FAILED", "Aucune lettre de lecteur attribuée à la carte formatée.")
         emit_done(False)
         return 1
-    emit_log(f"Carte formatée ({_format_size(available)}), disponible sous {drive_letter}:.")
-    root = sf3000_clone.long_path_root(drive_letter)
+    # Lettre de lecteur (Windows) ou point de montage (macOS).
+    shown = f"{location}:" if len(location) == 1 else location
+    emit_log(f"Carte formatée ({_format_size(available)}), disponible sous {shown}.")
+    root = sf3000_clone.long_path_root(location)
 
     emit_log("Copie des fichiers...")
     try:
@@ -1096,7 +1114,7 @@ def _clone_sf3000(args: argparse.Namespace, device: Device, image_f, volume) -> 
     else:
         emit_log("Vérification : relecture de chaque fichier sur la carte...")
         try:
-            sf3000_clone.drop_volume_cache(device)
+            root = sf3000_clone.drop_volume_cache(device, root)
         except OSError as exc:
             # Relecture quand même, mais possiblement depuis le cache : dit.
             emit_log(
@@ -1411,6 +1429,7 @@ def _run_boot_sets(args: argparse.Namespace) -> int:
         return 1
 
     root = partition.mountpoint
+    placed: List[str] = []
     try:
         if args.apply:
             emit_log(f"Essai du jeu « {args.apply} » sur le BOOT de {device.display}")
@@ -1427,9 +1446,12 @@ def _run_boot_sets(args: argparse.Namespace) -> int:
             if names is None:
                 emit_error("IMPORT_UNSUPPORTED", f"Aucun .dtb à la racine du BOOT de {device.display}")
                 return 1
-            for original, placed in names.items():
-                emit_log(f"{original} -> {screen_backup.ORIGINAL_SCREEN_DIR}/{placed}")
+            placed = screen_backup.placement_lines(args.import_dir, names)
+            for line in placed:
+                emit_log(line)
         result = boot_sets.describe(root)
+        if placed:
+            result["placed"] = placed  # journal de la fenêtre : les lignes du worker élevé n'y vont pas
     except (boot_sets.UnknownBootSet, boot_sets.OriginalsMissing) as exc:
         emit_error("SOURCE_NOT_FOUND", str(exc))
         return 1
@@ -1719,6 +1741,11 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     reset_card_parser.add_argument(
+        "--no-eject",
+        action="store_true",
+        help="Laisse la carte branchée à la fin (des fichiers vont y être copiés)",
+    )
+    reset_card_parser.add_argument(
         "--max-size",
         type=int,
         default=DEFAULT_MAX_SIZE_BYTES,
@@ -1732,7 +1759,7 @@ def build_parser() -> argparse.ArgumentParser:
         "clone-sf3000",
         help=(
             "Carte SF3000 : un seul espace exFAT sur toute la carte, puis copie des fichiers "
-            "de l'image un par un (Windows), avec confirmation et vérification SHA-256"
+            "de l'image un par un (Windows, macOS), avec confirmation et vérification SHA-256"
         ),
     )
     clone_sf3000_parser.add_argument("--image", required=True, help="Image .img d'une carte SF3000")

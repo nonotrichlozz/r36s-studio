@@ -388,6 +388,37 @@ seul un démarrage réel le dit.
   `boot_set_trials` tant que le jeu n'est pas appliqué. Limite connue : un
   essai déjà noté sur `ecran-d-origine` reste attaché à ce nom si un autre
   dossier est importé ensuite.
+- **Compléments du 2026-12-15** (demande « Récupérer l'écran d'origine ») :
+  - **`.dtb` abîmés jamais posés** : seuls les `.dtb` lisibles avec un
+    `compatible` racine (`dtb_graft.root_compatible`) sont posés ou choisis
+    (`_usable_screen_files` : `install_original_screen`, `knulli_donor`,
+    `has_screen_files`). Tous abîmés : `IMPORT_NO_DTB` (« aucun fichier
+    d'écran utilisable »). La sauvegarde avant flash, elle, garde tout tel
+    quel. Les 9 `.dtb` réels de `Ecrans d'origine/` passent.
+  - **Départage par le `boot.ini` de la carte flashée** (`target_names`,
+    3e critère après le rôle et le modèle) : un BOOT ArkOS a deux `.dtb`
+    noyau `rk3326-*`, seul celui écrit en toutes lettres dans son
+    `boot.ini` (hors `#`, `load … ${dtb_loadaddr}`/`${fdt_addr_r}` ou
+    `setenv`) est retenu. Nom construit (`${model}`) ou `boot.ini` absent :
+    rien n'est deviné, nom d'origine gardé (pas de refus : dArkOSen, vérifié
+    sur console, se passe du `boot.ini`). Le `.dtb` d'u-boot n'est jamais
+    dans le `boot.ini` : rôle et modèle seulement.
+  - **Copie relue** : `boot_sets._copy_atomic` compare le SHA-256 du
+    fichier écrit à la source avant `os.replace` ; écart = `OSError`
+    (`IO_ERROR`), fichier de la carte intact. Aussi pour la pose dans
+    `ecran-d-origine/` (avant : `shutil.copyfile` sans `fsync`). Relecture
+    probablement servie par le cache du système, pas par la carte.
+  - **Journal** : `screen_backup.placement_lines` (chemin source,
+    `compatible` lu, nom posé), émis par le worker et renvoyé dans
+    `boot_sets_result["placed"]` (le journal de la fenêtre ne voit pas les
+    lignes d'un worker élevé).
+  - **Avertissement** avant d'essayer l'écran d'origine
+    (`boot_sets_original_screen_warning`, page de confirmation) : écran et
+    boutons devraient marcher, certaines fonctions du nouveau système
+    (« R36S Control » de dArkOSRE) peut-être plus ; seulement si la console
+    n'est pas dans la liste des modèles du système.
+  - Pas de `.bak` à côté du fichier : le retour en arrière reste
+    `r36s-studio/origine/` + « Revenir à l'écran d'origine » (jamais écrasé).
 
 
 ## Carte KNULLI R36S (`boot_sets.knulli_kernel_dtb`, 2026-10-19)
@@ -408,3 +439,51 @@ jeu, `knulli` de 1,9 Go compris). Désormais, sur cette carte :
 - `apply_set` refuse toute autre destination (`ValueError`), même pour un jeu
   forgé. Retour en arrière inchangé (`r36s-studio/origine/`).
 Testé sur l'arborescence réelle de l'image (`tests/test_knulli_r36s_screen.py`).
+
+**Greffe de l'écran (`partitions/dtb_graft.py`, 2026-10-20, vérifié sur la
+console).** R36S noire d'origine, KNULLI Scarab 20260510 : écran noir avec
+la musique (le .dtb de KNULLI décrit une autre dalle, `panel-init-sequence`
+de 773 octets). Le .dtb noyau d'usine posé **tel quel** (issue #64) :
+plus rien, ni image ni musique -- le noyau de KNULLI ne démarre pas avec.
+Ce qui a marché : le .dtb de KNULLI, dont seules les propriétés du nœud de
+l'écran (`/dsi@ff450000/panel@0` et `display-timings/*` : séquence
+d'initialisation, délais, fréquences, marges) sont remplacées par celles du
+.dtb d'usine (22 propriétés) -- démarrage avec l'image.
+- `apply_set` sur une carte KNULLI ne copie plus le fichier : il greffe
+  (`_apply_knulli_screen`), toujours à partir du .dtb de KNULLI d'origine
+  (`r36s-studio/origine/`), jamais d'un essai précédent. Seules les
+  propriétés présentes des deux côtés au même chemin relatif sont
+  remplacées ; aucun nœud ni propriété ajouté ; `phandle` et `native-mode`
+  (référence à un phandle) gardent les valeurs de KNULLI. Repli : copie du
+  fichier entier si l'un des deux .dtb n'a pas d'écran reconnaissable
+  (nœud `panel@…` portant `panel-init-sequence`, exactement un).
+- Résultat vérifié octet pour octet contre le fichier qui a démarré
+  (`tests/test_dtb_graft.py` reconstruit la même structure).
+- `screen_backup.knulli_donor` choisit le fichier dont l'écran est greffé :
+  les .dtb noyau ; à défaut (clone : autres noms), le seul .dtb qui décrit
+  un écran, sauf celui d'u-boot de KNULLI ; à plusieurs, celui que charge
+  le `boot.ini` du dossier. **Bug corrigé** : un BOOT ArkOS d'usine a
+  `rk3326-r35s-linux.dtb` **et** `rk3326-rg351mp-linux.dtb` ; l'import le
+  refusait (« ne choisit pas son écran avec ces fichiers »), son `boot.ini`
+  charge le premier.
+- **Automatique après le flash (2026-11-14)** : quand le worker repose
+  l'écran d'origine sur une carte KNULLI R36S, il l'applique aussitôt
+  (`screen_backup.apply_knulli_screen_if_safe`) -- seulement si la greffe
+  est possible, jamais la copie du fichier entier.
+- **Carte déjà KNULLI avant le flash** (cas réel 2026-11-14 : KNULLI
+  réinstallé, rien de mis de côté, écran noir) : `save_original_screen`
+  ignorait l'écran (seul le .dtb d'u-boot de la racine était vu). Il garde
+  maintenant le .dtb de `ecran-d-origine/`, sinon le .dtb noyau s'il diffère
+  de la copie de KNULLI dans `r36s-studio/origine/`. KNULLI tel
+  qu'installé : rien à garder (son écran ne dit rien de la console).
+- **Limite** : sans carte d'origine (carte neuve, déjà reflashée ailleurs),
+  aucun écran n'est connu -- écran noir possible, « Choisir l'écran de la
+  console » avec un fichier importé reste la seule issue.
+- **Non vérifié** : la greffe sur un clone (carte mère différente, autre
+  manette ou autres régulateurs que l'écran : la greffe ne les touche pas).
+
+**Bug corrigé, sauvegarde de l'écran restée en `.partiel` (Windows).**
+Trois sauvegardes sur quatre dans `Ecrans d'origine/` (14-17/10) : le
+renommage final du dossier échouait (`PermissionError`, fichier encore ouvert
+par l'indexeur ou l'antivirus), la sauvegarde n'était donc jamais proposée
+après le flash. `_rename_with_retry` réessaie 20 fois toutes les 0,25 s.

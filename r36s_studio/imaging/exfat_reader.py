@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Lecteur exFAT en lecture seule, pour copier fichier par fichier le
@@ -76,6 +76,8 @@ def _decode_timestamp(stamp: int, increment_10ms: int, utc_offset: int) -> Optio
 
 
 class ExFatVolume:
+    filesystem = "exfat"
+
     def __init__(self, f: BinaryIO, partition_start_bytes: int):
         self._r = _Reader(f, partition_start_bytes)
         boot = self._r.read(0, SECTOR_SIZE)

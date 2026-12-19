@@ -335,8 +335,9 @@ sauvegarder, éjecter, aide) ; tout reste accessible en mode expert,
   jamais « c'est le bon écran » -- seul un démarrage le dit.
 
 **Fait (2026-10-11)** :
-- Accueil : trois tuiles (`_ASSISTED_TILE_SPECS`, grille de 2 colonnes) --
-  « Ma console ne démarre plus » (grande tuile, `not_booting_requested`),
+- Accueil : trois situations (`_ASSISTED_CHOICES`, grandes cartes de
+  l'accueil « Atelier » depuis le 2026-12-15, voir `interface.md`) --
+  « Ma console ne démarre plus » (carte mise en avant, `not_booting_requested`),
   « Préparer une carte neuve » (`new_card_requested`), « Sauvegarder ce qui
   marche » (`backup_requested`, choix complète/système puis « Préparer une
   carte avec cette sauvegarde » comme avant). Les anciens signaux
@@ -354,7 +355,8 @@ sauvegarder, éjecter, aide) ; tout reste accessible en mode expert,
   `--eject-after`). Fin : `journey_flash_done_*` (allumer, et que faire si
   l'écran reste figé). Référence tapée journalisée (`[diagnostic]`).
 - `gui/boot_sets_ui.py` : écran « Choisir l'écran de la console » (voir
-  `partitions.md`), ouvert par « écran noir ou figé ».
+  `partitions.md`), ouvert par « écran noir ou figé ». Essayer l'écran
+  d'origine affiche d'abord `boot_sets_original_screen_warning`.
 - ArkOS-K36 n'est **pas** dans `FIRMWARE_CATALOG` (le mode expert reste
   inchangé) : URL dans `identify/releases.py::ARKOS_K36_RELEASES_URL`.
 

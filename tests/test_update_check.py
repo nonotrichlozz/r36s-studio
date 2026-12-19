@@ -1,27 +1,64 @@
 import io
 import json
 
+import pytest
+
 from r36s_studio import update_check
+
+
+@pytest.fixture(autouse=True)
+def _windows_unless_said_otherwise(monkeypatch):
+    """Fichier attendu et lancement de l'installeur dépendent de l'OS :
+    Windows par défaut, quel que soit l'OS qui lance les tests."""
+    monkeypatch.setattr(update_check.sys, "platform", "win32")
 
 
 def test_is_newer_compares_numerically():
     assert update_check.is_newer("v0.10.0", "0.9.1")
+    # Comparaison de chaînes : "0.1.9" > "0.1.23" -- il faut des nombres.
+    assert update_check.is_newer("v0.1.25", "0.1.23")
+    assert not update_check.is_newer("v0.1.9", "0.1.23")
     assert not update_check.is_newer("v0.1.0", "0.1.0")
     assert not update_check.is_newer("v0.0.9", "0.1.0")
     assert not update_check.is_newer("nightly", "0.1.0")
 
 
-def test_fetch_latest_reads_tag_and_notes():
-    body = json.dumps({"tag_name": "v1.2.0", "body": "Notes"}).encode()
-    assert update_check.fetch_latest(opener=lambda req, timeout: io.BytesIO(body)) == ("v1.2.0", "Notes")
+def _run_check(fetch):
+    """`UpdateCheckRunner.run` appelé directement (pas de thread) avec
+    `fetch_latest_release` remplacé : (checked, update_available)."""
+    from unittest.mock import patch
+
+    from r36s_studio.gui.partition_runner import UpdateCheckRunner
+
+    runner = UpdateCheckRunner()
+    checked, available = [], []
+    runner.checked.connect(lambda *a: checked.append(a))
+    runner.update_available.connect(lambda *a: available.append(a))
+    with patch("r36s_studio.update_check.APP_VERSION", "0.1.23"), patch(
+        "r36s_studio.update_check.fetch_latest_release", side_effect=fetch
+    ):
+        runner.run()
+    return checked, available
 
 
-def test_fetch_latest_is_silent_on_network_error():
-    def offline(req, timeout):
+def test_runner_reports_a_newer_version(qapp):
+    """Le cas qui manquait : une version plus récente existe en ligne."""
+    checked, available = _run_check(lambda: update_check.LatestRelease("v0.1.25", "Notes"))
+    assert checked == [("nouvelle", "v0.1.25")]
+    assert available == [("v0.1.25", "Notes")]
+
+
+def test_runner_reports_up_to_date(qapp):
+    checked, available = _run_check(lambda: update_check.LatestRelease("v0.1.23", ""))
+    assert checked == [("a_jour", "v0.1.23")] and available == []
+
+
+def test_runner_reports_the_failure_reason(qapp):
+    def offline():
         raise OSError("hors ligne")
 
-    assert update_check.fetch_latest(opener=offline) is None
-
+    checked, available = _run_check(offline)
+    assert checked == [("erreur", "OSError: hors ligne")] and available == []
 
 # --- mise à jour automatique (installeur Windows vérifié) -------------------
 
@@ -72,11 +109,12 @@ def test_fetch_latest_release_refuses_an_untrustworthy_installer(overrides):
     assert not release.can_auto_install
 
 
-def test_fetch_latest_release_is_silent_on_network_error():
+def test_fetch_latest_release_raises_on_network_error():
     def offline(req, timeout):
         raise OSError("hors ligne")
 
-    assert update_check.fetch_latest_release(opener=offline) is None
+    with pytest.raises(OSError):
+        update_check.fetch_latest_release(opener=offline)
 
 
 def _release():
@@ -117,17 +155,91 @@ def test_download_installer_refuses_a_release_without_checksum(tmp_path):
         update_check.download_installer(update_check.LatestRelease("v9.0.0", "Notes", _URL, 10, ""), tmp_path)
 
 
-def test_launch_installer_runs_it_silently(tmp_path):
+def test_launch_installer_runs_it_silently(tmp_path, monkeypatch):
+    # Constantes de Windows seulement : absentes quand la suite tourne ailleurs.
+    monkeypatch.setattr(update_check.subprocess, "DETACHED_PROCESS", 8, raising=False)
+    monkeypatch.setattr(update_check.subprocess, "CREATE_NEW_PROCESS_GROUP", 512, raising=False)
     calls = []
     update_check.launch_installer(tmp_path / "setup.exe", popen=lambda args, **kwargs: calls.append(args))
     assert calls == [[str(tmp_path / "setup.exe"), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELANCER=1"]]
 
 
-def test_auto_install_only_for_the_packaged_windows_app(monkeypatch):
+def test_auto_install_only_for_the_packaged_windows_and_macos_app(monkeypatch):
     monkeypatch.setattr(update_check.sys, "platform", "linux")
     monkeypatch.setattr(update_check.sys, "frozen", True, raising=False)
     assert not update_check.auto_install_supported()
+    monkeypatch.setattr(update_check.sys, "platform", "darwin")
+    assert update_check.auto_install_supported()
     monkeypatch.setattr(update_check.sys, "platform", "win32")
     assert update_check.auto_install_supported()
     monkeypatch.delattr(update_check.sys, "frozen")
     assert not update_check.auto_install_supported()
+
+
+def test_download_installer_never_renames_the_installer(tmp_path, monkeypatch):
+    """2026-12-12 : l'antivirus de Windows refuse parfois de renommer un .exe
+    tout juste écrit -- l'installeur est écrit directement sous son nom."""
+
+    def refuse(*args, **kwargs):
+        raise PermissionError("[WinError 5] Accès refusé")
+
+    monkeypatch.setattr("pathlib.Path.rename", refuse)
+    monkeypatch.setattr("pathlib.Path.replace", refuse)
+    path = update_check.download_installer(_release(), tmp_path, opener=lambda req, timeout: io.BytesIO(_INSTALLER))
+    assert path.read_bytes() == _INSTALLER
+
+
+def test_download_runner_reports_an_unexpected_error(qapp, monkeypatch):
+    from r36s_studio.gui.partition_runner import UpdateDownloadRunner
+
+    def boom(release):
+        raise PermissionError("[WinError 5] Accès refusé")
+
+    monkeypatch.setattr(update_check, "download_installer", boom)
+    runner = UpdateDownloadRunner(_release())
+    failures = []
+    runner.failed.connect(failures.append)
+    runner.run()
+    assert failures and "WinError 5" in failures[0]
+
+
+# --- macOS : .dmg de la même puce, ouvert dans le Finder ---------------------
+
+_DMG = b"koly" * 300
+_DMG_SHA = hashlib.sha256(_DMG).hexdigest()
+_DMG_BASE = "https://github.com/nonotrichlozz/r36s-studio/releases/download/v9.0.0/"
+
+
+def _release_with_every_asset():
+    assets = [
+        {"name": "R36S-Studio-Setup.exe", "browser_download_url": _URL, "size": len(_INSTALLER), "digest": f"sha256:{_SHA}"},
+    ] + [
+        {"name": name, "browser_download_url": _DMG_BASE + name, "size": len(_DMG), "digest": f"sha256:{_DMG_SHA}"}
+        for name in ("R36S-Studio-macOS-AppleSilicon.dmg", "R36S-Studio-macOS-Intel.dmg")
+    ]
+    return json.dumps({"tag_name": "v9.0.0", "body": "Notes", "assets": assets}).encode()
+
+
+@pytest.mark.parametrize(
+    "machine, expected",
+    [("arm64", "R36S-Studio-macOS-AppleSilicon.dmg"), ("x86_64", "R36S-Studio-macOS-Intel.dmg"), ("ppc", None)],
+)
+def test_macos_picks_the_dmg_of_its_own_chip(monkeypatch, machine, expected):
+    monkeypatch.setattr(update_check.sys, "platform", "darwin")
+    monkeypatch.setattr(update_check.platform, "machine", lambda: machine)
+    release = update_check.fetch_latest_release(opener=lambda req, timeout: io.BytesIO(_release_with_every_asset()))
+    if expected is None:
+        assert not release.can_auto_install
+    else:
+        assert release.installer_url == _DMG_BASE + expected and release.installer_sha256 == _DMG_SHA
+
+
+def test_macos_downloads_the_dmg_and_opens_it_in_the_finder(tmp_path, monkeypatch):
+    monkeypatch.setattr(update_check.sys, "platform", "darwin")
+    release = update_check.LatestRelease("v9.0.0", "Notes", _DMG_BASE + "R36S-Studio-macOS-Intel.dmg", len(_DMG), _DMG_SHA)
+    path = update_check.download_installer(release, tmp_path, opener=lambda req, timeout: io.BytesIO(_DMG))
+    assert path.name == "R36S-Studio-macOS-Intel-v9.0.0.dmg"
+
+    calls = []
+    update_check.launch_installer(path, popen=lambda args, **kwargs: calls.append(args))
+    assert calls == [["open", str(path)]]

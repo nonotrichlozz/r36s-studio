@@ -25,8 +25,19 @@ class Device:
 | OS | Commande source |
 |----|-----------------|
 | Linux | `lsblk -J -b -o PATH,SIZE,MODEL,VENDOR,RM,HOTPLUG,TRAN,TYPE,MOUNTPOINTS` |
-| macOS | `diskutil list -plist external physical` puis `diskutil info -plist diskN` |
+| macOS | `diskutil list -plist physical`, `diskutil list -plist` (points de montage) puis `diskutil info -plist diskN` |
 | Windows | PowerShell `Get-Disk \| ConvertTo-Json` + `Get-Partition` pour les lettres |
+
+Sous macOS (2026-12-11), `diskutil info` d'un disque entier ne donne pas
+les points de montage de ses partitions : `devices/macos.py::
+_mountpoints_by_whole_disk` les lit dans `diskutil list -plist` sans
+filtre, partitions **et** volumes APFS des conteneurs dont le disque est
+le « Physical Store » (instantané système `/` compris). Structure relevée
+sur de vrais Mac (CI GitHub, macOS 15 Intel et 26 Apple Silicon). Effets :
+`/` monté depuis le disque = disque système, même externe (Mac démarré sur
+un SSD USB) ; un SSD externe qui contient l'app est refusé ; raccourcis
+doublons, nom de carte du tri et témoin SF3000 marchent enfin sous macOS
+(liste vide avant).
 
 Sous Windows, `devices/windows.py::list_devices` croise `Get-Disk` avec
 `Win32_DiskDrive.MediaType` (`Get-CimInstance`, par index de disque) pour

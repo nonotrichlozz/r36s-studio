@@ -1,37 +1,38 @@
 # Packaging, CI et diffusion
 
-> ⚠️ **Publier UNIQUEMENT avec `scripts/publish_release.sh`, jamais
-> `gh release edit --draft=false`.** Ce dernier publie le brouillon avec
-> son installeur attaché, téléchargeable par tous depuis GitHub alors qu'il
-> est vendu en boutique. Incident du 2026-10-17 : v0.1.2 à v0.1.13 publiées
-> avec `R36S-Studio-Setup.exe` (7 téléchargements au total), retiré le
-> 2026-10-18.
-
 **Diffusion (à jour, prime sur les paragraphes historiques ci-dessous).**
-Modèle : code public, installeurs **vendus sur une boutique**, jamais
-téléchargeables depuis GitHub. `release.yml` (tag `v*` = `v` +
+Modèle (2026-11-14 : plus de vente, boutique abandonnée) : code public,
+installeur **gratuit, joint à la Release GitHub** -- la mise à jour
+automatique le télécharge de là. `release.yml` (tag `v*` = `v` +
 `APP_VERSION`, sinon échec ; **ou** simple push sur `main` qui change
-`APP_VERSION` -- le tag est alors créé à la publication du brouillon, et
-rien n'est construit si ce tag ou une Release de ce nom existe déjà) crée une Release **brouillon** (visible des
-seuls membres du dépôt) avec `R36S-Studio-Setup.exe` (Inno Setup,
+`APP_VERSION` -- le tag est alors créé à la publication, et rien n'est
+construit si ce tag ou une Release de ce nom existe déjà) **publie
+directement** la Release, marquée « Latest », jamais en brouillon (un
+brouillon est invisible pour `/releases/latest` : 0.1.21, 0.1.24, 0.1.25
+oubliées ainsi), avec `R36S-Studio-Setup.exe` (Inno Setup,
 `packaging/windows_installer.iss` : sans UAC, `{localappdata}\Programs`,
 `AppId` fixe — ne jamais le changer, sinon une mise à jour s'installe à
-côté de l'ancienne). **Windows uniquement pour l'instant** (2026-10-07) :
-le job `publish` n'attend que le job Windows et ne joint que son
-installeur -- il attendait aussi macOS, qui échoue, si bien que rien
-n'était jamais publié. `R36S-Studio-macOS.dmg` (`build_macos.sh dmg`) et
-`R36S-Studio-Linux.tar.gz` (pas encore d'AppImage) sont toujours
-construits pour le retour de CI, sans bloquer ni être joints ; les
-rajouter à `publish` (`needs` + `download-artifact`) et remettre leurs
-instructions (commentées dans `packaging/RELEASE_NOTES.md`) quand ils
-passeront. Test de fumée Windows : installation `/VERYSILENT`, présence
+côté de l'ancienne), **et depuis le 2026-12-11 deux images macOS**,
+`R36S-Studio-macOS-AppleSilicon.dmg` (`macos-latest`) et
+`R36S-Studio-macOS-Intel.dmg` (`macos-15-intel`, dernière image Intel de
+GitHub, annoncée jusqu'en 2027) : une par puce, pas d'universal2
+(`cryptography` ≥ 49, `cffi`, `psutil`, `backports.zstd` sans roue
+universal2). `publish` attend Windows et les deux Mac (un job Mac en
+échec : le relancer, ne pas publier sans). `build_macos.sh dmg` contrôle
+lui-même l'image : signature ad hoc vérifiée, puce (`lipo`), `--version`
+depuis l'image montée. Versions embarquées : `packaging/
+macos-constraints.txt` (PySide6 < 6.10 : macOS 12 et plus ;
+`cryptography` < 49), aussi utilisé par les tests macOS de `build.yml`.
+`R36S-Studio-Linux.tar.gz` (pas encore d'AppImage) reste construit sans
+bloquer ni être joint (instructions commentées dans
+`packaging/RELEASE_NOTES.md`). Signature Developer ID et notarisation : non
+faites (99 $/an), marche à suivre dans `packaging/README.md`. Test de fumée Windows : installation `/VERYSILENT`, présence
 de `_internal` et de `python3XX.dll` (un exe sans son dossier donne
 « Failed to load Python DLL », signalé par un testeur), puis
 `R36S Studio.exe --version`. Artefacts Actions : passage entre jobs uniquement, rétention
 1 jour (sur un dépôt public, tout compte connecté peut les télécharger) ;
-`build.yml` n'en produit plus. `scripts/publish_release.sh <tag>` retire
-tous les fichiers du brouillon, refuse de continuer s'il en reste, puis
-publie (code + notes `packaging/RELEASE_NOTES.md`). Licence : PolyForm
+`build.yml` n'en produit plus. Notes de Release :
+`packaging/RELEASE_NOTES.md`. Licence : PolyForm
 Strict 1.0.0 (`LICENSE`, en-tête de deux lignes dans chaque `.py`).
 `THIRD_PARTY_NOTICES.txt` (textes officiels, jamais réécrits de mémoire)
 et `LICENSE.txt` sont livrés avec l'installeur, le `.dmg` et le `.tar.gz`.
@@ -46,28 +47,43 @@ Actions »). Icône :
 **Vérification des mises à jour** (`update_check.py`, `UpdateCheckRunner`,
 `UpdateControls`/`UpdateDialog` sur les deux accueils) : lancée par
 `app.py::run` (jamais par le constructeur de `MainWindow`, donc jamais en
-test), à chaque démarrage depuis 2026-11-08 (avant : une fois par jour),
-désactivable (`check_updates`). Toute erreur réseau = silence. Dernière
+test), à chaque démarrage depuis 2026-11-08 (avant : une fois par jour) ;
+chaque recherche et son résultat sont écrits dans le journal (`update_log_*`,
+`UpdateCheckRunner.checked`, 2026-11-10 : une recherche sans rien de neuf
+passait pour absente),
+désactivable (`check_updates`). Chaque recherche écrit une ligne
+`[diagnostic] mises à jour : installée X, en ligne Y, conclusion : …`
+(raison de l'échec comprise). Source : `/releases/latest`, qui **ignore
+les brouillons** -- une version restée en brouillon n'est jamais
+signalée (2026-11-14 : 0.1.21, 0.1.24, 0.1.25 oubliées en brouillon).
+Dernière
 version trouvée mémorisée (`latest_update_tag`/`latest_update_notes`) :
 badge aux lancements suivants sans réseau, jusqu'à ce qu'`APP_VERSION` la
 rattrape. Bouton « Obtenir la nouvelle version » → `update_check.
-STORE_URL` = page de la dernière Release GitHub (2026-10-12 : la boutique
-n'existe pas encore et les Releases 0.1.2+ sont publiées avec
-l'installeur ; `docs/site/` affichait « Bientôt disponible », sans
-téléchargement). À remplacer par l'adresse de la boutique quand elle
-existera. Badge
+STORE_URL` = page de la dernière Release GitHub (`docs/site/` y
+redirige aussi). Badge
 masqué tant qu'une opération est en cours, réévalué à chaque
 `_on_worker_finished`.
 
-**Mise à jour automatique (2026-11-08, Windows empaqueté seulement,
-`update_check.auto_install_supported`)** : `fetch_latest_release` lit
-l'asset `R36S-Studio-Setup.exe` de la dernière Release -- adresse sous
+**Mise à jour automatique (2026-11-08 Windows, 2026-12-11 macOS ; app
+empaquetée seulement, `update_check.auto_install_supported`)** :
+`fetch_latest_release` lit l'asset `installer_asset_name()` de la dernière
+Release (`R36S-Studio-Setup.exe`, ou sous macOS le `.dmg` de la puce de
+`platform.machine()`) -- adresse sous
 `github.com/nonotrichlozz/r36s-studio/releases/download/`, taille
 ≤ 512 Mio et SHA-256 du champ `digest` exigées, sinon pas d'installation
 automatique (repli : bouton vers la page). `UpdateDownloadRunner`
 télécharge en arrière-plan dans `%TEMP%\R36S Studio\mise-a-jour\`
-(`.part`, renommé seulement si taille et SHA-256 justes ; fichier déjà
-juste réutilisé). Installeur prêt : la fenêtre « Installer maintenant »
+(écrit sous son nom final, sans renommage depuis le 2026-12-12 :
+l'antivirus refusait parfois le renommage `.part` -> `.exe`, `WinError 5`,
+et l'erreur, non rattrapée dans le thread, faisait retomber le bouton sur
+la page GitHub sans rien au journal ; chemin rendu seulement si taille et
+SHA-256 justes, fichier faux effacé ; fichier déjà juste réutilisé).
+Clic sur la mise à jour avant la fin du téléchargement (ou après un
+échec) : « Installer maintenant » quand même, bouton « Téléchargement en
+cours… », téléchargement relancé si besoin, installation dès qu'il est
+vérifié (`_install_when_ready`) ; la page GitHub n'est plus qu'un dernier
+recours si ce téléchargement échoue. Installeur prêt : la fenêtre « Installer maintenant »
 s'ouvre d'elle-même une fois par lancement, seulement au repos
 (`_is_idle_for_update` : pas d'opération du journal, pas de copie KNULLI,
 pas d'écran d'installation guidée). Clic : `launch_installer` (détaché,
@@ -79,6 +95,12 @@ retirer `skipifsilent` relançait l'app pendant le test d'installation
 silencieuse de `release.yml`, dont `Start-Process -Wait` attendait alors
 la fermeture de l'app, à l'infini. Ne fonctionne qu'à partir de la version qui contient ce code :
 une 0.1.22 ou antérieure se met à jour une dernière fois à la main.
+**macOS** : même téléchargement vérifié (`R36S-Studio-macOS-<puce>-<tag>.dmg`) ;
+« Installer maintenant » fait `open` sur le `.dmg` (le Finder montre l'app
+à glisser sur Applications, « Remplacer ») puis quitte -- remplacer le
+bundle soi-même n'a jamais été essayé sur un Mac. Chaque construction ayant
+une signature ad hoc différente, l'Accès complet au disque est à redonner
+après chaque mise à jour (`FullDiskAccessScreen` guide).
 
 À lire quand tu touches à `packaging/`, aux fichiers `.spec`, à `.github/workflows/build.yml` ou à la publication d'une release.
 
@@ -136,7 +158,7 @@ incomplète.
 **Linux, `.tar.gz` plutôt qu'AppImage** : le brief (§6 ci-dessous)
 évoque un AppImage pour Linux, mais un AppImage complet demande au
 minimum une icône dédiée et un fichier `.desktop` — ni l'un ni l'autre
-n'existe encore dans ce dépôt (`icon=None` aussi côté macOS/Windows). Un
+n'existe encore dans ce dépôt (Windows et macOS ont la leur). Un
 simple dossier PyInstaller onedir compressé en `.tar.gz` couvre le besoin
 immédiat (un artefact téléchargeable et exécutable par OS) sans
 introduire un outil de packaging supplémentaire non vérifiable ici. Idée
@@ -197,9 +219,8 @@ double-clic (temps de chargement de Python/Qt), avant la construction de
 cette détection initiale du thread principal pour afficher l'accueil
 immédiatement.
 
-Aucune icône configurée côté Windows (`icon=None`, comme macOS/Linux) --
-à ajouter avant une vraie diffusion, pas bloquant pour cette
-vérification.
+Icônes : `packaging/r36s_studio.ico` (Windows) et `r36s_studio.icns`
+(macOS, même image) ; Linux n'en a pas encore.
 
 **Signature :**
 

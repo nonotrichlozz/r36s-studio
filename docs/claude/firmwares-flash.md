@@ -134,6 +134,28 @@ repatchés en 60 Hz. Croisé avec `identify/hardware_table.py` : Panel 4 y
 était déjà (R36S), 2537 et HL-R50S-V30 ajoutés en famille R36S (dArkOSen
 ne vise que les consoles d'origine).
 
+**ZyperOS** (`tarikbc/ZyperOS`, ajouté le 2026-12-19, v0.1.41) : firmware libre
+(GPL-3.0), fork de TortOS, 45 systèmes émulés. Image R36S attachée aux
+releases GitHub en `.img.xz` (`ZyperOS-v1.1.2-r36s.img.xz`, 383 381 564 octets,
+1104 Mio décompressée, flux xz valide ; partitions dont `R36SBOOT` en FAT16),
+`SHA256SUMS` publié dans la release (SHA-256 de l'image R36S relevée et
+recalculée sur le fichier téléchargé : `e6916c12…`, voir
+`identify/firmware_catalog.py::ZYPEROS_R36S_FILE`). Téléchargement automatique
+(`auto_download`), motif limité au `-r36s.img.xz` (les autres consoles et les
+`.zpk` de mise à jour sont ignorés). **Vraie R36S seulement** (`r36s_only`) :
+le guide officiel (zyperos.com/blog/install-custom-firmware-r36s/) liste
+comme cartes mères prises en charge R36S-V12 (panneau 0/4), V21, V22, V30,
+Y02, R36XX-V21, HL-R36H, RK3326-D3 et dit que les clones (G80CA-MB, K36…) et
+la R36S Plus ne le sont pas ; la page d'accueil de ZyperOS annonce au
+contraire des clones depuis la 1.1.2 : contradiction non tranchée, on suit le
+guide, plus prudent. L'écran est choisi dans l'installateur officiel
+(étape « Board ») ; avec l'image brute, il se règle après coup dans
+`r36s-boot.txt` du lecteur `R36SBOOT` (consigne `zyperos_first_boot_note`).
+Partition de jeux : lecteur `ZYPEROS`, **non reconnu** par R36S Studio pour
+« Copier des jeux » (dossiers de ROMs propres à ZyperOS, aucun test) : les
+jeux se copient à la main pour l'instant. Jamais flashé sur une vraie R36S
+depuis l'app.
+
 Les deux dépôts ne se prêtent pas au même traitement, ce qui explique la
 dissymétrie entre les deux options :
 - **dArkOS** (`identify/releases.py`) : les images ne sont pas hébergées
@@ -416,7 +438,7 @@ Contenu de l'image vérifié en lecture seule : `extlinux.conf.r36s` (ligne
   partition ROCKNIX par le worker élevé juste après le flash sous Windows,
   copie, démarrage de la console).
 
-**KNULLI sur R36S (2026-10-19, expérimental, jamais flashé sur la console).**
+**KNULLI sur R36S (2026-10-19 ; flashé sur une R36S noire d'origine le 2026-10-20 : démarrage avec l'image après greffe de l'écran d'usine, `partitions.md`).**
 Depuis la release Scarab 20260511, KNULLI publie une image dédiée « Game
 Console R36S » (`knulli-cfw/knulli-linux`). Entrée `knulli` du catalogue,
 juste après ROCKNIX, `auto_download` (`identify/firmware_catalog.py::
@@ -444,7 +466,9 @@ KNULLI_R36S_DOWNLOAD`) :
   noyau (`boot.ini`), modèle « Game Console R35S/R36S fix by lxc ».
 - **Écran** : aucun sélecteur ni fichier de rechange, aucun menu. Issue #64
   (écran noir, R36S V21 écran P4) : remplacer `boot/rk3326-rg351mp-linux.dtb`
-  par le .dtb noyau d'origine. L'app ne change rien automatiquement : l'écran
+  par le .dtb noyau d'origine -- **faux sur notre R36S** (plus de démarrage
+  du tout) : l'app greffe seulement les réglages d'écran (`dtb_graft.py`).
+  L'app ne change rien automatiquement : l'écran
   d'origine mis de côté est posé dans `ecran-d-origine/` et « Choisir l'écran
   de la console » ne peut remplacer que ce fichier (`partitions.md`).
   `firmware.sig` (MD5 des fichiers de démarrage) ne sert qu'aux mises à jour
@@ -492,3 +516,41 @@ contrôler au premier essai.
   sur arch-r.io/overlay-generator (ou par leur Flasher). R36S Studio ne le
   pose pas : la consigne de premier démarrage renvoie vers le générateur si
   l'écran reste noir. Piste : le générer depuis le .dtb d'origine sauvegardé.
+
+**dArkOSen : téléchargement automatique et archives 7-Zip (2026-12-08).**
+dArkOSen publie son image en archive 7-Zip découpée sur ses releases
+GitHub (`dArkOSen_R36_11112026.7z.001` + `.002`, 2,7 Go, noms relevés sur
+les fichiers téléchargés par Arétro). L'entrée `darkosen` passe de lien
+manuel à `auto_download` (`DARKOSEN_R36S_DOWNLOAD`, `archive_morceaux`) et
+`r36s_only` (son README exclut tout clone : même contrôle de la carte que
+KNULLI avant la Confirmation).
+- `telechargement.resoudre_morceaux` : `/releases?per_page=10`, la plus
+  récente release (ni brouillon ni préversion) qui a **tous** les morceaux
+  d'une seule archive (`.001` à `.00N` sans trou, ou un `.7z` entier), chacun
+  avec son `digest` SHA-256 -- la dernière release peut n'être qu'un
+  script (« debloat »). Sinon `FIRMWARE_NOT_FOUND`.
+- `MainWindow` télécharge les morceaux un par un (`RocknixDownloadRunner`,
+  `reuse_existing` : un morceau déjà dans `Firmwares/`, de la bonne taille
+  et à la bonne SHA-256, n'est pas repris), puis décompresse.
+- `imaging/archive_7z.py` : morceaux lus bout à bout (`_ConcatReader`),
+  py7zr sur un seul thread (objet fichier), CRC32 contrôlée par py7zr,
+  plus gros `.img` de l'archive écrit en `.part` puis renommé, place libre
+  vérifiée avant (taille + 256 Mo), annulation coopérative. Codes
+  `ARCHIVE_PART_MISSING`/`NO_IMAGE`/`NO_SPACE`/`CORRUPT`/`CANCELLED`.
+- **Parcourir** accepte aussi `*.7z` et `*.7z.001` (mode expert et
+  parcours « Ma console ne démarre plus ») : `_proceed_to_flash_confirmation`
+  décompresse d'abord toute archive 7-Zip (nom ou en-tête), puis reprend
+  avec le `.img`. Firmware reconnu par le nom de l'archive d'origine
+  (`_extracted_image`).
+- **Premier vrai essai (2026-12-08, Windows, 0.1.28)** : morceaux trouvés
+  et vérifiés (noms et `digest` confirmés), décompression en ~5 min 30, puis
+  `[WinError 5] Accès refusé` au renommage `.part` -> `.img` (fichier de 8 Go
+  tout juste écrit, très probablement encore ouvert par l'antivirus), pris à
+  tort pour une archive abîmée. 0.1.29 : renommage réessayé pendant 60 s --
+  toujours refusé au bout de la minute (2e essai, 01:45). 0.1.30 : **plus de
+  renommage** : image écrite directement sous son nom final, témoin
+  `<image>.incomplet` présent pendant l'écriture et retiré seulement
+  après la CRC ; une image sans témoin, de la bonne taille et à la CRC32
+  annoncée par l'archive est réutilisée (relecture ~1 min au lieu de
+  5 min 30). Image ouverte ailleurs : `ARCHIVE_LOCKED`. Flash de l'image
+  obtenue pas encore vu.

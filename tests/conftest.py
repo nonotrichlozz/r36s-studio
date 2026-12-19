@@ -152,6 +152,16 @@ def _forbid_real_subprocess(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _reference_texts(monkeypatch):
+    """Textes de référence (ceux de Windows) quel que soit l'OS qui lance la
+    suite : sous macOS, `tr()` choisirait sinon les variantes `<clé>_mac`.
+    Les tests de ces variantes remettent `MAC_TEXTS` à True."""
+    from r36s_studio.gui import strings
+
+    monkeypatch.setattr(strings, "MAC_TEXTS", False)
+
+
+@pytest.fixture(autouse=True)
 def _default_full_disk_access_granted(request, monkeypatch):
     """`gui.elevate.has_full_disk_access` lit un vrai dossier protégé par
     TCC (§3) -- sur une machine de dev réellement macOS, son résultat

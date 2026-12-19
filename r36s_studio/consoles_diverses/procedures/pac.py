@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """En-tête d'un paquet Spreadtrum/Unisoc (`.pac`), lu avant tout flash.

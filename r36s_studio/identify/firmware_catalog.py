@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Catalogue des firmwares proposés à l'étape de flash (§4.6, mode expert
@@ -71,6 +71,11 @@ class AutoDownload:
     motif_fichier: str
     url_directe: str
     sha256_connus: Tuple[Tuple[str, str], ...]
+    # Image livrée en archive 7-Zip (entière ou en morceaux `.7z.001`...) :
+    # morceaux pris dans la release la plus récente qui les a tous
+    # (`telechargement.resoudre_morceaux`), puis décompressés avant la
+    # Confirmation (`imaging/archive_7z.py`). `url_directe` inutilisée.
+    archive_morceaux: bool = False
 
 
 KNULLI_R36S_DOWNLOAD = AutoDownload(
@@ -110,6 +115,46 @@ ARCHR_CLONE_DOWNLOAD = AutoDownload(
     motif_fichier=r"^ArchR-R36S\.aarch64-\d{8}-clone\.img\.gz$",
     url_directe=f"{ARCHR_RELEASES_URL}/download/{ARCHR_FALLBACK_TAG}/{ARCHR_CLONE_FILE}",
     sha256_connus=((ARCHR_CLONE_FILE, ARCHR_CLONE_SHA256),),
+)
+
+
+# ZyperOS (2026-12-19) : firmware libre (GPL-3.0), fork de TortOS, image pour
+# la R36S attachée aux releases GitHub (`tarikbc/ZyperOS`) en `.img.xz`, avec un
+# fichier `SHA256SUMS` publié. Relevé le 2026-12-19 sur la v1.1.2 :
+# `ZyperOS-v1.1.2-r36s.img.xz` (383 381 564 octets). Seule l'image « r36s »
+# est visée par le motif (les autres consoles ont chacune la leur). Le guide
+# officiel R36S ne liste comme cartes mères que les vraies R36S (V12, V21,
+# V22, V30, Y02, R36XX-V21, R36H, RK3326-D3) et dit que les clones ne sont pas
+# pris en charge, d'où `r36s_only`. Le réglage de l'écran se fait dans leur
+# installateur ; avec l'image brute il se change après coup dans le fichier
+# `r36s-boot.txt` du lecteur R36SBOOT. Jamais flashée sur une vraie R36S
+# depuis R36S Studio.
+ZYPEROS_RELEASES_URL = "https://github.com/tarikbc/ZyperOS/releases"
+ZYPEROS_FALLBACK_TAG = "v1.1.2"
+ZYPEROS_R36S_FILE = "ZyperOS-v1.1.2-r36s.img.xz"
+ZYPEROS_R36S_SHA256 = "e6916c12ea87da2cdeead47744815531a896af1338d3362a8f237d6e009e3b9b"
+
+ZYPEROS_R36S_DOWNLOAD = AutoDownload(
+    depot="tarikbc/ZyperOS",
+    motif_fichier=r"^ZyperOS-v\d+\.\d+\.\d+-r36s\.img\.xz$",
+    url_directe=f"{ZYPEROS_RELEASES_URL}/download/{ZYPEROS_FALLBACK_TAG}/{ZYPEROS_R36S_FILE}",
+    sha256_connus=((ZYPEROS_R36S_FILE, ZYPEROS_R36S_SHA256),),
+)
+
+
+# dArkOSen (2026-12-08) : image publiée sur les releases GitHub en archive
+# 7-Zip découpée (`dArkOSen_R36_11112026.7z.001` + `.002`, 2,7 Go en tout,
+# nom relevé sur les fichiers téléchargés par Arétro). La release la plus
+# récente peut ne contenir qu'un script (« debloat ») : on prend la plus
+# récente qui a tous les morceaux, avec le `digest` SHA-256 de GitHub pour
+# chacun -- sans lui, rien n'est téléchargé. Jamais essayé de bout en bout
+# depuis l'app.
+DARKOSEN_R36S_DOWNLOAD = AutoDownload(
+    depot="djparentx/dArkOSen-R36S",
+    motif_fichier=r"^dArkOSen_R36_\d{8}\.7z(\.\d{3})?$",
+    url_directe="",
+    sha256_connus=(),
+    archive_morceaux=True,
 )
 
 
@@ -159,15 +204,18 @@ FIRMWARE_CATALOG: Tuple[FirmwareEntry, ...] = (
     # lançait, avec l'écran d'origine reposé (`partitions/screen_backup.py`).
     # « maintenu » (vérifié le 2026-09-29, voir `identify/
     # releases.py::DARKOSEN_R36S_RELEASES_URL`). Jamais `is_clone_safe` :
-    # son README l'exclut explicitement de tout clone. Lien manuel : l'image
-    # est attachée à la release mais en 7-Zip découpé, que l'app ne
-    # décompresse pas (téléchargement automatique à part, non fait).
+    # son README l'exclut explicitement de tout clone -- d'où `r36s_only`
+    # (même contrôle de la carte que KNULLI avant la Confirmation).
+    # Téléchargement automatique depuis le 2026-12-08 (archive 7-Zip en
+    # morceaux, décompressée par l'app : `DARKOSEN_R36S_DOWNLOAD`).
     FirmwareEntry(
         "darkosen",
         "file_firmware_darkosen_title",
         "file_firmware_darkosen_desc",
         status="maintained",
-        releases_url=DARKOSEN_R36S_RELEASES_URL,
+        releases_url=None,
+        auto_download=DARKOSEN_R36S_DOWNLOAD,
+        r36s_only=True,
     ),
     FirmwareEntry(
         "arkos",
@@ -222,6 +270,18 @@ FIRMWARE_CATALOG: Tuple[FirmwareEntry, ...] = (
         auto_download=ARCHR_CLONE_DOWNLOAD,
         first_boot_note_key="archr_first_boot_note",
     ),
+    # ZyperOS (2026-12-19) : expérimental tant qu'il n'a pas été flashé sur une
+    # vraie R36S avec R36S Studio. Vraie R36S seulement (guide officiel).
+    FirmwareEntry(
+        "zyperos",
+        "file_firmware_zyperos_title",
+        "file_firmware_zyperos_desc",
+        status="experimental",
+        releases_url=None,
+        auto_download=ZYPEROS_R36S_DOWNLOAD,
+        r36s_only=True,
+        first_boot_note_key="zyperos_first_boot_note",
+    ),
     FirmwareEntry(
         "emuelec",
         "file_firmware_emuelec_title",
@@ -265,6 +325,8 @@ FIRMWARE_CATALOG: Tuple[FirmwareEntry, ...] = (
 FIRMWARE_BY_ID: Dict[str, FirmwareEntry] = {entry.id: entry for entry in FIRMWARE_CATALOG}
 
 __all__ = [
+    "ZYPEROS_R36S_DOWNLOAD",
+    "DARKOSEN_R36S_DOWNLOAD",
     "ARCHR_CLONE_DOWNLOAD",
     "ARCHR_R36S_DOWNLOAD",
     "AutoDownload", "FirmwareEntry", "FIRMWARE_CATALOG", "FIRMWARE_BY_ID", "KNULLI_R36S_DOWNLOAD"]

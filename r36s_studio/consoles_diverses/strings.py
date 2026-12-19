@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Arnaud
+# Copyright (c) 2026 Arétro
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """Chaînes propres au package `consoles_diverses/`, isolées de
@@ -48,6 +48,67 @@ STRINGS = {
     "category_mises_a_jour": "Mises à jour",
     "categories_without_options": "Rien trouvé pour : {liste}",
     "install_button": "⬇ Télécharger et installer",
+    "treefrog_install_button": "⬇ Installer sur ma carte SD",
+    "treefrog_title": "TreeFrogUI pour {modele}",
+    "treefrog_intro": "R36S Studio prépare la carte SD de ta console pour TreeFrogUI, en suivant le guide officiel du projet : tout est téléchargé à la source et vérifié avant d'écrire quoi que ce soit sur la carte. TreeFrogUI est un projet de tzubertowski (licence CC BY-NC-SA 4.0, usage personnel uniquement).",
+    "treefrog_page_button": "Ouvrir le guide officiel",
+    "treefrog_card_title": "Choisis la carte SD de ta console",
+    "treefrog_refresh": "Rafraîchir",
+    "treefrog_cards_searching": "Recherche des cartes SD branchées…",
+    "treefrog_cards_none": "Aucune carte SD trouvée. Branche la carte de ta console sur l'ordinateur, puis clique sur Rafraîchir.",
+    "treefrog_card_line": "{racine}  {nom}  —  {taille}, {libre} libres",
+    "treefrog_card_unreadable": "{nom}  —  {taille}, illisible par l'ordinateur",
+    "treefrog_chosen_card": "Carte choisie : {carte}",
+    "treefrog_state_treefrog": "TreeFrogUI est déjà sur cette carte.",
+    "treefrog_state_sauvegarde": "Cette carte est prête : c'est la sauvegarde {modele} demandée par TreeFrogUI.",
+    "treefrog_state_usine": "Cette carte ressemble à la carte d'origine de la console. Le guide de TreeFrogUI interdit de l'installer dessus (son, boutons ou écran ne marcheraient pas) : il faut d'abord y mettre la sauvegarde {modele} fournie par le projet.",
+    "treefrog_state_autre": "Cette carte ne contient pas le système de la {modele}. Il faut d'abord y mettre la sauvegarde fournie par le projet.",
+    "treefrog_state_illisible": "L'ordinateur ne sait pas lire cette carte telle qu'elle est. Il faut d'abord y mettre la sauvegarde {modele} fournie par le projet.",
+    "treefrog_action_maj": "Mettre à jour (conseillé)",
+    "treefrog_action_maj_desc": "Copie le fichier de mise à jour officiel sur la carte ; la console l'installe toute seule au prochain démarrage. Tes jeux et sauvegardes restent. Ne marche que depuis la version juste avant : sinon, choisis « Tout réinstaller ».",
+    "treefrog_action_complete": "Tout réinstaller",
+    "treefrog_action_complete_desc": "Recopie tout TreeFrogUI sur la carte, en remplaçant ses fichiers. Rien d'autre n'est supprimé.",
+    "treefrog_action_restaurer": "Repartir de zéro",
+    "treefrog_action_restaurer_desc": "Efface toute la carte, y met la sauvegarde {modele} (environ 1 Go une fois copiée), puis TreeFrogUI.",
+    "treefrog_restore_warning": "Si tu repars de zéro, tout ce qui est sur la carte sera effacé, jeux compris. Copie d'abord sur l'ordinateur ce que tu veux garder.",
+    "treefrog_move_games": "Déplacer mes jeux pour que TreeFrogUI les voie",
+    "treefrog_move_line": "{source} → {destination} : {nombre} fichier(s)",
+    "treefrog_move_games_desc": "TreeFrogUI ne lit que le dossier roms. Les jeux des dossiers du menu d'origine ci-dessus y seront déplacés, rien n'est supprimé. Un jeu déjà présent à l'arrivée reste où il est.",
+    "treefrog_log_txt": "Créer le fichier de diagnostic (log.txt)",
+    "treefrog_log_txt_desc": "À cocher seulement si la console ne démarre pas sur TreeFrogUI : elle notera alors son démarrage dans ce fichier.",
+    "treefrog_install": "Installer",
+    "treefrog_other_card": "Choisir une autre carte",
+    "treefrog_working_title": "Installation de TreeFrogUI",
+    "treefrog_keep_card": "Ne retire pas la carte pendant l'installation.",
+    "treefrog_step_release": "Recherche de la dernière version de TreeFrogUI…",
+    "treefrog_step_telechargement": "Téléchargement",
+    "treefrog_step_formatage": "Effacement de la carte… (Windows peut demander une autorisation)",
+    "treefrog_step_sauvegarde": "Copie de la sauvegarde sur la carte",
+    "treefrog_step_copie": "Copie de TreeFrogUI sur la carte",
+    "treefrog_step_verification": "Vérification de la carte…",
+    "treefrog_step_ejection": "Éjection de la carte… (Windows peut demander une autorisation)",
+    "treefrog_error_reseau": "Le téléchargement a été interrompu. Vérifie ta connexion, puis clique sur Réessayer : il reprendra où il s'était arrêté.",
+    "treefrog_error_empreinte": "Un fichier téléchargé ne correspond pas à l'original. Il a été supprimé et rien n'a été écrit sur la carte.",
+    "treefrog_error_release": "Impossible de trouver la dernière version de TreeFrogUI sur GitHub. Rien n'a été écrit sur la carte.",
+    "treefrog_error_url": "Adresse de téléchargement refusée. Rien n'a été écrit sur la carte.",
+    "treefrog_error_disque": "Impossible d'écrire sur le disque de l'ordinateur (place libre ?). Rien n'a été écrit sur la carte.",
+    "treefrog_error_annule": "Installation arrêtée. Si la copie avait commencé, relance l'installation pour la terminer.",
+    "treefrog_error_place": "Il n'y a pas assez de place sur la carte.",
+    "treefrog_error_format": "La carte n'a pas pu être effacée.",
+    "treefrog_error_format_refus": "Autorisation refusée : la carte n'a pas été touchée.",
+    "treefrog_error_carte": "La carte n'est plus visible sur l'ordinateur. Rebranche-la, puis réessaie.",
+    "treefrog_error_archive": "Le fichier téléchargé n'a pas pu être ouvert.",
+    "treefrog_error_copie": "La copie sur la carte a échoué : elle est peut-être protégée en écriture ou abîmée. Relance l'installation.",
+    "treefrog_error_verification": "Après la copie, des fichiers manquent ou sont incomplets sur la carte. Relance l'installation.",
+    "treefrog_error_inattendu": "Une erreur inattendue s'est produite. Le détail est dans le journal.",
+    "treefrog_error_page_hint": "Si ça recommence, le projet a peut-être changé ses fichiers : consulte son guide officiel.",
+    "treefrog_done_title": "C'est prêt",
+    "treefrog_done_complete": "TreeFrogUI {version} est installé sur la carte.",
+    "treefrog_done_maj": "La mise à jour {version} est sur la carte. Au prochain démarrage, la console l'installe puis supprime le fichier. Si ça échoue, un fichier update.log apparaît sur la carte : choisis alors « Tout réinstaller ».",
+    "treefrog_done_games": "{nombre} fichier(s) de jeux déplacé(s) dans roms ; {laisses} laissé(s) en place (déjà présents à l'arrivée).",
+    "treefrog_done_log": "Diagnostic : après un démarrage, ouvre log.txt sur l'ordinateur et cherche la ligne « === zhijack boot [{dossier}] ». Si le nom entre crochets est différent, ce n'est pas la bonne console qui a été choisie. Supprime log.txt pour arrêter le diagnostic.",
+    "treefrog_done_next": "La carte est éjectée. Remets-la dans la console et allume-la : le menu d'origine s'affiche, puis TreeFrogUI démarre tout seul.",
+    "treefrog_done_next_not_ejected": "Retire la carte proprement depuis l'ordinateur, remets-la dans la console et allume-la : le menu d'origine s'affiche, puis TreeFrogUI démarre tout seul.",
     "no_options_at_all_message": "Peu d'informations trouvées pour cette console.",
     "incompatibles_title": "Ne pas installer : {liste}",
     "open_page_button": "Ouvrir la page",
@@ -59,6 +120,16 @@ STRINGS = {
     "no_info_title": "Aucune information trouvée",
     "no_info_message": "Le serveur n'a trouvé aucune information sur cette console.",
     "retry_button": "Réessayer",
+    "version_title": "Quelle version de {nom} as-tu ?",
+    "version_aide_r36sx": (
+        "Le numéro est écrit sur la carte électronique, à l'intérieur de la console "
+        "(par exemple « R36S-V2.7 »). Il peut aussi apparaître dans le menu Système "
+        "de la console, sur une ligne qui commence par « R36S- »."
+    ),
+    "version_sans_fiche": (
+        "La {nom} n'est pas encore prise en charge par R36S Studio. "
+        "N'installe pas les fichiers d'une autre version : ils ne lui conviennent pas."
+    ),
     # Aucune clé saisie : l'écran l'explique d'emblée plutôt que de rester
     # vide sous le champ de recherche -- sans bloquer (le catalogue vérifié
     # se consulte sans clé).
@@ -104,6 +175,7 @@ STRINGS = {
     "procedures_title": "Installations guidées",
     "procedure_button": "Installer pas à pas",
     "procedure_experimental": "Expérimental : cette installation n'a pas encore été vérifiée sur la console.",
+    "procedure_desactivee_adb": "Cette installation se lance depuis « Console Android », console allumée et branchée.",
     "procedure_desactivee_mode": "Pas encore possible depuis R36S Studio : cette installation ne passe pas par le câble USB.",
     "procedure_desactivee_etape": "Pas encore possible depuis R36S Studio : une étape n'est pas encore prise en charge sans risque pour les données de la console.",
     "procedure_desactivee_systeme": "Non disponible sur ce système : cette installation demande un ordinateur {systemes}.",

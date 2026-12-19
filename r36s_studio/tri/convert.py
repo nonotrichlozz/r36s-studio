@@ -2,7 +2,8 @@
 # Licence : PolyForm Strict 1.0.0, voir LICENSE
 
 """« Convertir des jeux » (docs/tri-roms.md) : `.7z` → `.zip`, disques
-PlayStation → `.chd`, et jeux 3DS → `.cci` décrypté.
+PlayStation → `.chd` (ou, à la demande, `.chd` → `.img` + `.cue`), et jeux
+3DS → `.cci` décrypté.
 
 **`.7z` → `.zip`.** Un jeu dans un format que le firmware ne lit pas
 s'affiche mais ne démarre pas (TreeFrogUI : `picoarch` ne décompresse que
@@ -30,6 +31,15 @@ dossier temporaire caché, **vérifié** (`chdman verify`), puis renommé à cô
 de l'original. Un `.cue` dont une piste manque, ou cité par un `.m3u`
 (multi-disques : le `.m3u` pointerait vers un fichier mis de côté), est
 laissé tel quel avec la raison.
+
+**`.chd` → `.img` + `.cue` (sens inverse, `chd_to_img=True`).** Pour les
+consoles restées sur leur système d'origine (fausses R36S au menu cubegm) :
+elles lisent `.img`/`.iso`/`.pbp` mais pas le `.chd`. Chaque `.chd` dont
+l'en-tête dit que c'est un CD (`chd_kind`) est vérifié (`chdman verify`),
+puis extrait par `chdman extractcd` en un `.cue` et un seul `.img` à côté.
+Un `.chd` de disque dur (arcade), de GD-ROM (Dreamcast) ou d'un dossier
+d'une autre console à CD est laissé tel quel. Dans ce mode, aucun disque
+n'est proposé en `.chd` (les deux sens s'annuleraient).
 
 **Jeux 3DS → `.cci` décrypté.** Chaque `.cia` (dans n'importe quel
 dossier : l'extension n'appartient qu'à la 3DS) et chaque `.3ds` (dans un
@@ -96,6 +106,10 @@ __all__ = [
     "ChdmanMissing",
     "RomConvertoMissing",
     "CHD_REASON",
+    "IMG_REASON",
+    "chd_kind",
+    "img_cue_target",
+    "convert_chd_to_img",
     "CCI_REASON",
     "PS1_FOLDER_NAMES",
     "N3DS_FOLDER_NAMES",
@@ -128,7 +142,21 @@ N3DS_FOLDER_NAMES = frozenset({"3ds", "n3ds"})
 # `PlannedMove.reason` d'un jeu 3DS à décrypter en `.cci`.
 CCI_REASON = "convert_cci"
 _N3DS_SUFFIXES = (".cia", ".3ds")
-_TARGET_SUFFIX = {CHD_REASON: ".chd", CCI_REASON: ".cci"}
+# `PlannedMove.reason` d'un `.chd` à remettre en `.img` + `.cue` (sens inverse).
+IMG_REASON = "convert_img"
+_TARGET_SUFFIX = {CHD_REASON: ".chd", CCI_REASON: ".cci", IMG_REASON: ".cue"}
+# Dossiers d'autres consoles à CD : un `.chd` qui s'y trouve n'est pas un jeu
+# PlayStation, il n'est jamais extrait en `.img` (noms courants des firmwares
+# EmulationStation et de MinUI/TreeFrogUI).
+_OTHER_CD_FOLDER_NAMES = frozenset(
+    {
+        "segacd", "megacd", "sega_cd", "mega_cd", "scd", "md_cd",
+        "pcenginecd", "pce-cd", "pcecd", "tg16cd", "tg-cd", "turbografxcd",
+        "saturn", "dreamcast", "dc", "naomi", "atomiswave",
+        "3do", "neocd", "neogeocd", "pcfx", "cdi", "amigacd32", "cd32", "cdtv",
+        "ps2", "psp", "gamecube", "gc", "wii", "mame", "arcade", "fbneo",
+    }
+)
 
 
 class ConversionFailed(Exception):
@@ -136,7 +164,7 @@ class ConversionFailed(Exception):
         super().__init__(reason)
         # "password" | "unsafe_entry" | "empty" | "corrupt" | "verify" | "io" | "zip_exists"
         # | "chd_exists" | "chdman" | "no_disc" | "missing_tracks"
-        # | "cci_exists" | "rom_converto" | "still_encrypted"
+        # | "cci_exists" | "rom_converto" | "still_encrypted" | "img_exists" | "not_cd"
         self.reason = reason
 
 
@@ -167,12 +195,14 @@ def build_convert_plan(
     ignored_dirs: Iterable[str] = (),
     on_progress: Optional[Callable[[int], None]] = None,
     should_cancel: Optional[Callable[[], bool]] = None,
+    chd_to_img: bool = False,
 ) -> SortPlan:
     """`moves` : jeux à convertir (`folder` = dossier d'origine, pour
     l'aperçu ; `reason` = `convert` pour un `.7z` → `.zip`, `convert_chd`
-    pour un disque PlayStation) ; `left_in_place` : jeux laissés tels quels,
-    avec la raison. Même refus d'office que le filtre (racine d'un disque
-    sauf une carte retenue par `safety`, dossier personnel entier)."""
+    pour un disque PlayStation, `convert_img` pour un `.chd` à remettre en
+    `.img` + `.cue` si `chd_to_img`) ; `left_in_place` : jeux laissés tels
+    quels, avec la raison. Même refus d'office que le filtre (racine d'un
+    disque sauf une carte retenue par `safety`, dossier personnel entier)."""
     card_volume = safe_card_volume(root)
     if is_filesystem_root(root) and card_volume is None:
         raise SortRootRefused(root, "filesystem_root")
@@ -215,9 +245,119 @@ def build_convert_plan(
         else:
             plan.moves.append(move("convert"))
 
-    _plan_discs(plan, [path for path in files if _in_ps1_folder(path)], root_path, should_cancel)
+    chd_files = [path for path in files if path.suffix.lower() == ".chd"]
+    if chd_to_img:
+        _plan_chd_to_img(plan, chd_files, root_path, should_cancel)
+    else:
+        # Menu d'origine (cubegm, `filelist.csv` à côté du jeu) : il ne lit
+        # jamais le `.chd`, la case n'a pas besoin d'être cochée (cas réel :
+        # dossier `PS` d'une fausse R36S, « rien à convertir »).
+        _plan_chd_to_img(plan, [path for path in chd_files if _in_cubegm_list(path)], root_path, should_cancel)
+        for path in chd_files:
+            if not _in_cubegm_list(path):
+                folder = path.parent.relative_to(root_path).as_posix()
+                plan.left_in_place.append(PlannedMove([path], None, folder, "chd_box_unchecked", "", _total_size([path])))
+        _plan_discs(plan, [path for path in files if _in_ps1_folder(path)], root_path, should_cancel)
     _plan_3ds(plan, [path for path in files if _is_3ds_game(path)], root_path)
     return plan
+
+
+_CHD_MAGIC = b"MComprHD"
+# Étiquettes de métadonnées d'un `.chd` (MAME, `src/lib/util/chd.h`).
+_CHD_CD_TAGS = frozenset({b"CHCD", b"CHTR", b"CHT2"})
+_CHD_GD_TAGS = frozenset({b"CHGT", b"CHGD"})
+_CHD_MAX_METADATA = 256
+
+
+def _chd_header(path: Path) -> Optional[Tuple[int, int]]:
+    """(taille logique en octets, position de la première métadonnée) d'un
+    `.chd` v3 à v5 ; `None` si ce n'en est pas un (ou version sans
+    métadonnées)."""
+    try:
+        with open(path, "rb") as handle:
+            header = handle.read(64)
+    except OSError:
+        return None
+    if len(header) < 56 or header[:8] != _CHD_MAGIC:
+        return None
+    version = int.from_bytes(header[12:16], "big")
+    if version in (3, 4):
+        return int.from_bytes(header[28:36], "big"), int.from_bytes(header[36:44], "big")
+    if version == 5:
+        return int.from_bytes(header[32:40], "big"), int.from_bytes(header[48:56], "big")
+    return None
+
+
+def chd_kind(path: Path) -> Optional[str]:
+    """Nature du disque d'un `.chd`, lue dans ses métadonnées : `cd`, `gd`
+    (GD-ROM Dreamcast), `hd` (disque dur, arcade), `dvd`, `other`, ou `None`
+    si ce n'est pas un `.chd` lisible. Lecture seule, quelques octets."""
+    header = _chd_header(path)
+    if header is None:
+        return None
+    _logical, offset = header
+    try:
+        size = path.stat().st_size
+        with open(path, "rb") as handle:
+            for _ in range(_CHD_MAX_METADATA):
+                if offset == 0 or offset + 16 > size:
+                    break
+                handle.seek(offset)
+                entry = handle.read(16)
+                if len(entry) < 16:
+                    break
+                tag = entry[:4]
+                if tag in _CHD_CD_TAGS:
+                    return "cd"
+                if tag in _CHD_GD_TAGS:
+                    return "gd"
+                if tag == b"GDDD":
+                    return "hd"
+                if tag == b"DVD ":
+                    return "dvd"
+                offset = int.from_bytes(entry[8:16], "big")
+    except OSError:
+        return None
+    return "other"
+
+
+# Liste de jeux du menu d'origine des fausses R36S / SF3000 (cubegm) : un
+# `filelist.csv` dans le dossier de chaque console (`D:\PS\filelist.csv`).
+CUBEGM_LIST_NAME = "filelist.csv"
+
+
+def _in_cubegm_list(path: Path) -> bool:
+    return (path.parent / CUBEGM_LIST_NAME).is_file()
+
+
+def img_cue_target(source: Path) -> Path:
+    """Le `.cue` à écrire pour le `.chd` `source` (l'`.img` porte le même
+    nom). Dans un dossier du menu d'origine, les virgules du nom sont
+    retirées : une virgule couperait la ligne de `filelist.csv`
+    (« Asterix (Europe) (En,Fr,De,Nl) » → « Asterix (Europe) (En Fr De Nl) »)."""
+    stem = source.stem
+    if _in_cubegm_list(source):
+        stem = " ".join(stem.replace(",", " ").split())
+    return source.with_name(stem + ".cue")
+
+
+def _plan_chd_to_img(
+    plan: SortPlan, files: List[Path], root_path: Path, should_cancel: Optional[Callable[[], bool]]
+) -> None:
+    """Sens inverse : chaque `.chd` de CD (hors dossier d'une autre console
+    à CD) est proposé en `.img` + `.cue`. Lecture seule."""
+    for path in files:
+        if should_cancel is not None and should_cancel():
+            raise SortCancelled()
+        move = partial(PlannedMove, [path], None, path.parent.relative_to(root_path).as_posix(), size_bytes=_total_size([path]))
+        if any(part.lower() in _OTHER_CD_FOLDER_NAMES for part in path.parts[:-1]):
+            plan.left_in_place.append(move("chd_other_console"))
+        elif chd_kind(path) != "cd":
+            plan.left_in_place.append(move("chd_not_cd"))
+        elif img_cue_target(path).exists() or img_cue_target(path).with_suffix(".img").exists():
+            plan.left_in_place.append(move("img_exists"))
+        else:
+            plan.moves.append(move(IMG_REASON))
 
 
 def _is_3ds_game(path: Path) -> bool:
@@ -736,6 +876,80 @@ def convert_3ds_to_cci(source: Path, target: Path, should_cancel: Optional[Calla
             shutil.rmtree(workdir, ignore_errors=True)
 
 
+def _cue_files(cue: Path) -> List[str]:
+    """Noms cités par les lignes `FILE` d'un `.cue`."""
+    names = []
+    for line in cue.read_text(encoding="utf-8", errors="replace").splitlines():
+        stripped = line.strip()
+        if stripped.upper().startswith("FILE "):
+            rest = stripped[5:].strip()
+            if rest.startswith('"') and '"' in rest[1:]:
+                names.append(rest[1 : rest.index('"', 1)])
+            else:
+                names.append(rest.rsplit(" ", 1)[0])
+    return names
+
+
+def convert_chd_to_img(source: Path, target_cue: Path, should_cancel: Optional[Callable[[], bool]] = None) -> Path:
+    """Écrit `target_cue` et l'`.img` du même nom (une seule piste de
+    données, toutes pistes comprises) à partir du `.chd` `source`, qui reste
+    en place. Renvoie le chemin de l'`.img`. `chdman verify` d'abord (un
+    `.chd` abîmé n'est jamais extrait), puis `chdman extractcd` dans un
+    dossier caché ; le `.cue` doit citer l'`.img` seul, qui doit exister et
+    ne pas être vide. Lève `ChdmanMissing`, `ConversionFailed` (rien n'est
+    laissé derrière) ou `InsufficientDiskSpace` (rien n'est écrit)."""
+    chdman = find_chdman()
+    if chdman is None:
+        raise ChdmanMissing()
+    target_img = target_cue.with_suffix(".img")
+    workdir: Optional[Path] = None
+    try:
+        if chd_kind(source) != "cd":
+            raise ConversionFailed("not_cd")
+        header = _chd_header(source)
+        logical = header[0] if header is not None else 0
+        # Le disque décompressé : au plus sa taille logique (un `.cue` en plus).
+        _check_disk_space(source.parent, max(logical, source.stat().st_size) + 1024 * 1024)
+        workdir = Path(tempfile.mkdtemp(prefix=".r36s_conversion_", dir=source.parent))
+        _run_chdman(chdman, ["verify", "-i", str(source)], workdir / "verify.log", should_cancel)
+        built_cue = workdir / target_cue.name
+        built_img = workdir / target_img.name
+        _run_chdman(
+            chdman,
+            ["extractcd", "-i", str(source), "-o", str(built_cue), "-ob", str(built_img)],
+            workdir / "extractcd.log",
+            should_cancel,
+        )
+        if not built_cue.is_file() or not built_img.is_file() or built_img.stat().st_size == 0:
+            raise ConversionFailed("verify")
+        cited = _cue_files(built_cue)
+        if not cited or any(PurePosixPath(name.replace("\\", "/")).name != built_img.name for name in cited):
+            raise ConversionFailed("verify")
+        if any(name != built_img.name for name in cited):
+            # Ancien chdman : chemin complet du dossier caché dans le `.cue`.
+            # Le nom seul, pour qu'il suive le fichier à côté du `.chd`.
+            text = built_cue.read_text(encoding="utf-8", errors="replace")
+            for name in set(cited):
+                text = text.replace(f'"{name}"', f'"{built_img.name}"')
+            built_cue.write_text(text, encoding="utf-8")
+        if target_cue.exists() or target_img.exists():
+            raise ConversionFailed("img_exists")
+        os.replace(built_img, target_img)
+        try:
+            os.replace(built_cue, target_cue)
+        except OSError:
+            target_img.unlink()
+            raise
+        return target_img
+    except (ConversionFailed, InsufficientDiskSpace, ChdmanMissing, _ConversionCancelled):
+        raise
+    except OSError as exc:
+        raise ConversionFailed("io") from exc
+    finally:
+        if workdir is not None:
+            shutil.rmtree(workdir, ignore_errors=True)
+
+
 def _pick_disc(names: List[str]) -> Optional[str]:
     cues = [name for name in names if name.lower().endswith(".cue")]
     isos = [name for name in names if name.lower().endswith(".iso")]
@@ -747,10 +961,18 @@ def _pick_disc(names: List[str]) -> Optional[str]:
 
 
 def _append_entry(
-    journal: Path, source: Path, original: Path, created: Path, extras: Sequence[Tuple[Path, Path]] = ()
+    journal: Path,
+    source: Path,
+    original: Path,
+    created: Path,
+    extras: Sequence[Tuple[Path, Path]] = (),
+    created_extras: Sequence[Path] = (),
+    game_list: Optional[dict] = None,
 ) -> None:
     """`extras` : les autres fichiers du même jeu (pistes `.bin` d'un `.cue`)
-    mis de côté avec lui -- remis ensemble, jamais l'un sans l'autre."""
+    mis de côté avec lui -- remis ensemble, jamais l'un sans l'autre.
+    `created_extras` : les autres fichiers créés (l'`.img` à côté du `.cue`),
+    retirés avec lui à l'annulation."""
     record = {
         "source": str(source),
         "destination": str(original),
@@ -760,9 +982,73 @@ def _append_entry(
     }
     if extras:
         record["extras"] = [{"source": str(extra_source), "destination": str(extra_dest)} for extra_source, extra_dest in extras]
+    if created_extras:
+        record["created_extras"] = [{"path": str(path), "size": path.stat().st_size} for path in created_extras]
+    if game_list:
+        record["game_list"] = game_list
     with open(journal, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(record, ensure_ascii=False) + "\n")
         handle.flush()
+
+
+def _read_cubegm_list(path: Path) -> Tuple[List[str], bool]:
+    """Lignes de `filelist.csv` (sans fin de ligne) et présence du BOM."""
+    raw = path.read_bytes()
+    bom = raw.startswith(b"\xef\xbb\xbf")
+    text = raw[3:].decode("utf-8", errors="replace") if bom else raw.decode("utf-8", errors="replace")
+    return [line for line in text.splitlines() if line.strip()], bom
+
+
+def _write_cubegm_list(path: Path, lines: List[str], bom: bool) -> None:
+    """Même format que le menu d'origine : UTF-8 (BOM gardé), CRLF."""
+    data = "".join(line + "\r\n" for line in lines).encode("utf-8")
+    temporary = path.with_name(path.name + ".r36s_tmp")
+    temporary.write_bytes((b"\xef\xbb\xbf" if bom else b"") + data)
+    os.replace(temporary, path)
+
+
+def _add_to_cubegm_list(chd: Path, img: Path) -> Optional[dict]:
+    """Le menu d'origine n'affiche que les jeux de `filelist.csv` : la ligne
+    du `.chd` (s'il y en avait une) pointe désormais vers l'`.img`, sinon une
+    ligne est ajoutée (`fichier,nom,nom`). Renvoie de quoi l'annuler
+    (`old`/`new`), ou `None` si la liste n'a pas pu être modifiée -- l'`.img`
+    reste, le jeu n'apparaît simplement pas dans le menu."""
+    path = chd.parent / CUBEGM_LIST_NAME
+    try:
+        lines, bom = _read_cubegm_list(path)
+        prefix = chd.name.lower() + ","
+        old = next((line for line in lines if line.lstrip("\ufeff").lower().startswith(prefix)), None)
+        title = img.stem.split(" (")[0].strip() or img.stem
+        if old is not None:
+            new = img.name + old.lstrip("\ufeff")[len(chd.name):]
+            lines[lines.index(old)] = new
+        else:
+            new = f"{img.name},{title},{title}"
+            lines.append(new)
+        _write_cubegm_list(path, lines, bom)
+    except OSError:
+        return None
+    return {"path": str(path), "old": old, "new": new}
+
+
+def _remove_from_cubegm_list(game_list: dict) -> None:
+    """Annulation : remet la ligne d'origine, ou retire celle ajoutée."""
+    path = Path(game_list["path"])
+    try:
+        lines, bom = _read_cubegm_list(path)
+    except OSError:
+        return
+    new, old = game_list.get("new"), game_list.get("old")
+    if new not in lines:
+        return
+    if old is not None:
+        lines[lines.index(new)] = old
+    else:
+        lines.remove(new)
+    try:
+        _write_cubegm_list(path, lines, bom)
+    except OSError:
+        pass
 
 
 def _set_aside(root: Path, members: Sequence[Path]) -> List[Tuple[Path, Path]]:
@@ -796,7 +1082,7 @@ def apply_conversion(
     annulables) ; `ChdmanMissing` et `RomConvertoMissing` sont levés avant
     de toucher à quoi que ce soit."""
     _check_writable(plan.root)
-    if any(move.reason == CHD_REASON for move in plan.moves) and find_chdman() is None:
+    if any(move.reason in (CHD_REASON, IMG_REASON) for move in plan.moves) and find_chdman() is None:
         raise ChdmanMissing()
     if (
         any(move.reason == CCI_REASON and _needs_rom_converto(move.members[0]) for move in plan.moves)
@@ -816,12 +1102,18 @@ def apply_conversion(
             result.missing_sources.append(gone[0])
             continue
         source = move.members[0]
-        target = source.with_suffix(_TARGET_SUFFIX.get(move.reason, ".zip"))
-        if target.exists():
+        if move.reason == IMG_REASON:
+            target = img_cue_target(source)
+        else:
+            target = source.with_suffix(_TARGET_SUFFIX.get(move.reason, ".zip"))
+        also_created: List[Path] = [target.with_suffix(".img")] if move.reason == IMG_REASON else []
+        if target.exists() or any(path.exists() for path in also_created):
             result.skipped_existing.append(move)
             continue
         try:
-            if move.reason == CHD_REASON:
+            if move.reason == IMG_REASON:
+                convert_chd_to_img(source, target, should_cancel)
+            elif move.reason == CHD_REASON:
                 convert_disc_to_chd(move.members, target, should_cancel)
             elif move.reason == CCI_REASON:
                 convert_3ds_to_cci(source, target, should_cancel)
@@ -832,10 +1124,11 @@ def apply_conversion(
             except ConversionFailed:
                 # Retour à l'état de départ : jamais un `.zip`/`.chd`/`.cci` et son
                 # original côte à côte (la console afficherait le jeu deux fois).
-                try:
-                    target.unlink()
-                except OSError:
-                    pass
+                for created in [target, *also_created]:
+                    try:
+                        created.unlink()
+                    except OSError:
+                        pass
                 raise
         except _ConversionCancelled:
             result.cancelled = True
@@ -848,7 +1141,10 @@ def apply_conversion(
                 return result
             continue
         consecutive_failures = 0
-        _append_entry(journal, source, moved[0][1], target, moved[1:])
+        game_list = None
+        if move.reason == IMG_REASON and _in_cubegm_list(source):
+            game_list = _add_to_cubegm_list(source, also_created[0])
+        _append_entry(journal, source, moved[0][1], target, moved[1:], also_created, game_list)
         result.moved_files += 1
         if on_progress is not None:
             on_progress(result.moved_files, total)
@@ -879,7 +1175,12 @@ def undo_conversion(root: str, journal_name: str = CONVERT_JOURNAL_FILENAME) -> 
                 conflict = "source_occupied"
             if conflict is not None:
                 break
-        if conflict is None and (not created.is_file() or created.stat().st_size != entry.get("created_size")):
+        created_all = [(created, entry.get("created_size"))] + [
+            (Path(extra["path"]), extra.get("size")) for extra in entry.get("created_extras", [])
+        ]
+        if conflict is None and any(
+            not made.is_file() or made.stat().st_size != size for made, size in created_all
+        ):
             conflict = "created_changed"
         if conflict is None:
             restored: List[Tuple[Path, Path]] = []
@@ -888,7 +1189,10 @@ def undo_conversion(root: str, journal_name: str = CONVERT_JOURNAL_FILENAME) -> 
                     pair_source.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(pair_original), str(pair_source))
                     restored.append((pair_source, pair_original))
-                created.unlink()
+                for made, _size in created_all:
+                    made.unlink()
+                if entry.get("game_list"):
+                    _remove_from_cubegm_list(entry["game_list"])
             except OSError:
                 conflict = "move_failed"
                 for pair_source, pair_original in reversed(restored):  # tout ou rien

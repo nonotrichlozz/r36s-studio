@@ -7389,3 +7389,61 @@ def test_treefrogui_option_opens_its_screen_and_formats_fat32_without_eject(
         "r36s_studio.gui.main_window.elevate.run_elevated_command", side_effect=elevate.ElevationRefusedError()
     ):
         assert window._treefrog_eject("\\\\.\\PhysicalDrive9902") == (False, "ELEVATION_REFUSED")
+
+
+# --- Mettre à jour Arch R (identify/archr_update.py) ------------------------
+
+
+@patch("r36s_studio.gui.main_window.QMessageBox.information")
+@patch("r36s_studio.gui.main_window.detect_card", return_value=(CardSystem.ARKOS, _all_status(StepStatus.AVAILABLE)))
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_archr_update_refused_without_an_archr_card(mock_list, mock_filter, mock_detect, mock_info, qapp):
+    with patch.object(app_config, "load_config", return_value=_EXPERT_MODE_CONFIG):
+        window = MainWindow()
+    with patch.object(window, "_list_safe_devices", return_value=[_make_device()]), patch(
+        "r36s_studio.gui.main_window.ArchrUpdateResolveRunner"
+    ) as resolve:
+        window._start_archr_update()
+    mock_info.assert_called_once()
+    resolve.assert_not_called()
+
+
+@patch("r36s_studio.gui.main_window.detect_card", return_value=(CardSystem.ARCHR, _all_status(StepStatus.AVAILABLE)))
+@patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
+@patch("r36s_studio.gui.main_window.list_devices", return_value=[])
+def test_archr_update_downloads_then_copies_to_the_card(mock_list, mock_filter, mock_detect, qapp):
+    from r36s_studio.identify.archr_update import ArchrUpdate
+
+    with patch.object(app_config, "load_config", return_value=_EXPERT_MODE_CONFIG):
+        window = MainWindow()
+    device = _make_device()
+    update = ArchrUpdate(
+        name="archr-update-20261218.1.tar",
+        url="https://github.com/archr-linux/archr-repo/releases/download/offline/archr-update-20261218.1.tar",
+        size=705_249_280,
+        sha256="4edf33fdd0ed91d5841cc6a57e5479ccf84a7179dde35530742b6f10f86e1179",
+        update_id="20261218.1",
+        from_latest=True,
+    )
+    with patch.object(window, "_list_safe_devices", return_value=[device]), patch(
+        "r36s_studio.gui.main_window.ArchrUpdateResolveRunner"
+    ) as resolve, patch("r36s_studio.gui.main_window.RocknixDownloadRunner") as download, patch(
+        "r36s_studio.gui.main_window.ArchrUpdateCopyRunner"
+    ) as copy:
+        window._start_archr_update()
+        resolve.return_value.start.assert_called_once()
+        assert window._home._archr_update_row.isEnabled() is False  # occupé
+
+        window._on_archr_update_resolved(update)
+        asset, sha = download.call_args.args[:2]
+        assert asset.name == update.name and sha == update.sha256
+
+        window._on_archr_update_downloaded(True, "/tmp/fake-downloads/archr-update-20261218.1.tar")
+        assert copy.call_args.args == (device, "/tmp/fake-downloads/archr-update-20261218.1.tar", update.sha256)
+
+        window._on_archr_update_copied(True, "/Volumes/ARCHR_ROMS/update/archr-update-20261218.1.tar")
+    log = window._log_panel._log_view.toPlainText()
+    assert "20261218.1" in log
+    assert "Mettre à jour depuis la carte" in log or "Update from the card" in log
+    assert window._home._archr_update_row.isEnabled() is True

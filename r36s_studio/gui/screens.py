@@ -1320,6 +1320,7 @@ class HomeScreen(Screen):
     convert_games_requested = Signal()
     # Outil « Installer R36S ROM STORE » (rom_store.py) : dépose l'installateur dans ports/.
     rom_store_requested = Signal()
+    archr_update_requested = Signal()
     # Choix de la langue (i18n.py) -- cet écran ne fait qu'émettre le
     # code choisi, main_window.py le mémorise.
     language_selected = Signal(str)
@@ -1540,7 +1541,14 @@ class HomeScreen(Screen):
             "◆", tr("home_tile_web"), tr("home_tile_web_desc"), self.web_requested
         )
         self._web_row.setVisible(False)
+        # « Mettre à jour Arch R » (`identify/archr_update.py`) : seulement
+        # quand la carte branchée est reconnue comme Arch R (`set_status`).
+        self._archr_update_row, archr_update_badge = self._build_row(
+            "◆", tr("home_tile_archr_update"), tr("home_tile_archr_update_desc"), self.archr_update_requested
+        )
+        self._archr_update_row.setVisible(False)
         tool_rows = (
+            (self._archr_update_row, archr_update_badge),
             (self._find_duplicates_row, duplicates_badge),
             (self._sort_games_row, sort_badge),
             (self._downloads_row, downloads_badge),
@@ -1580,6 +1588,7 @@ class HomeScreen(Screen):
         self._filter_games_row.setEnabled(not busy)
         self._convert_games_row.setEnabled(not busy)
         self._rom_store_row.setEnabled(not busy)
+        self._archr_update_row.setEnabled(not busy)
 
     def set_web_tile_visible(self, visible: bool) -> None:
         self._web_row.setVisible(visible)
@@ -1691,6 +1700,7 @@ class HomeScreen(Screen):
             self._has_device = has_device
             self._update_backup_rows_enabled()
 
+        self._archr_update_row.setVisible(device is not None and card_system == CardSystem.ARCHR)
         self._update_banner(status, device, card_system)
 
     def _update_banner(
@@ -3318,6 +3328,7 @@ class AssistedLandingScreen(Screen):
     expert_mode_requested = Signal()
     language_selected = Signal(str)
     refresh_requested = Signal()
+    archr_update_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -3404,6 +3415,12 @@ class AssistedLandingScreen(Screen):
         pill.setMaximumWidth(560)
         hero_texts.addWidget(pill)
         self._panel = pill  # exposé pour les tests
+        # Carte Arch R branchée : un seul bouton de plus, sous la pastille
+        # (`identify/archr_update.py`), caché pour toute autre carte.
+        self._archr_update_button = QPushButton(tr("assisted_archr_update_button"))
+        self._archr_update_button.clicked.connect(self.archr_update_requested.emit)
+        self._archr_update_button.setVisible(False)
+        hero_texts.addWidget(self._archr_update_button, 0, Qt.AlignLeft)
         hero_texts.addStretch(1)
         hero.addLayout(hero_texts, 3)
 
@@ -3455,6 +3472,7 @@ class AssistedLandingScreen(Screen):
         for tile in self._all_tiles:
             tile.setEnabled(not busy)
         self._expert_button.setEnabled(not busy)
+        self._archr_update_button.setEnabled(not busy)
 
     def set_language(self, code: str) -> None:
         """Miroir de `HomeScreen.set_language`."""
@@ -3473,6 +3491,7 @@ class AssistedLandingScreen(Screen):
         est là. Aucune situation n'est désactivée sans carte (§4.5)."""
         self._update_panel(status, device, card_system)
         self._apply_device_state(device is not None)
+        self._archr_update_button.setVisible(device is not None and card_system == CardSystem.ARCHR)
 
     def _update_panel(
         self, status: Dict[str, StepStatus], device: Optional[Device], card_system: Optional[CardSystem] = None

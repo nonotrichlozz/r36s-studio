@@ -114,6 +114,8 @@ from r36s_studio import rom_store
 from .rom_store_runner import RomStorePrepareRunner
 from .doublons_runner import DoublonsMoveRunner, DoublonsResumeRunner, DoublonsScanRunner, DoublonsUndoRunner
 from .partition_runner import (
+    ArchrUpdateCopyRunner,
+    ArchrUpdateResolveRunner,
     GamesDriveLetterRunner,
     IdentifyRunner,
     OriginalScreenSaveRunner,
@@ -525,6 +527,7 @@ class MainWindow(QMainWindow):
 
         self._mode: Optional[str] = None
         self._device: Optional[Device] = None
+        self._archr_update = None  # archr_update.ArchrUpdate en cours
         self._file_path: Optional[str] = None
         # Étiquette du volume pour « Remettre la carte à zéro » (§4.3 bis,
         # mode expert uniquement) -- choisie via `ResetCardLabelDialog`,
@@ -1035,6 +1038,8 @@ class MainWindow(QMainWindow):
         self._journey_dialog.image_chosen.connect(self._on_journey_image_chosen)
         self._home.find_duplicates_requested.connect(self._start_doublons_tool)
         self._home.rom_store_requested.connect(self._start_rom_store)
+        self._home.archr_update_requested.connect(self._start_archr_update)
+        self._assisted_landing.archr_update_requested.connect(self._start_archr_update)
         self._home.sort_games_requested.connect(self._open_tri_screen)
         self._home.sort_downloads_requested.connect(self._open_downloads_screen)
         self._home.filter_games_requested.connect(self._open_filter_screen)
@@ -2226,6 +2231,88 @@ class MainWindow(QMainWindow):
         self._log_panel.append_log(tr("rom_store_ready_log"))
         self._start_flow("copy_games")
         self._rom_store_source = root
+
+    # --- Mettre à jour Arch R (fichier hors ligne, identify/archr_update.py) --
+
+    def _start_archr_update(self) -> None:
+        """Carte Arch R branchée : cherche la dernière mise à jour hors ligne,
+        la télécharge (SHA-256 vérifiée, gardée dans Firmwares/ et
+        réutilisée si elle y est déjà), puis la copie dans `roms/update/`
+        sur la partition de jeux et la relit. Aucune écriture brute : pas de
+        fenêtre rouge (§5) ; l'installation se fait sur la console."""
+        devices = self._list_safe_devices()
+        device = devices[0] if len(devices) == 1 else None
+        card_system = detect_card(device)[0] if device is not None else None
+        if device is None or card_system != CardSystem.ARCHR:
+            QMessageBox.information(self, tr("app_title"), tr("archr_update_not_archr"))
+            return
+        if self._refuse_non_arkos_card(device, "copy_games"):
+            return  # ARCHR_ROMS pas encore créée (premier démarrage à faire)
+        self._device = device
+        self._main_view.show_home()
+        self._root_stack.setCurrentWidget(self._main_view)
+        self._log_panel.start_operation(tr("execute_title_archr_update"))
+        self._log_panel.append_log(f"[détection] {device.display} ({device.path}) : système archr")
+        self._set_catalogue_install_busy(True)
+        self._last_error_code = None
+        self._last_error_msg = None
+        self._runner = ArchrUpdateResolveRunner(parent=self)
+        self._runner.resolved.connect(self._on_archr_update_resolved)
+        self._runner.start()
+
+    def _on_archr_update_resolved(self, update) -> None:
+        self._archr_update = update
+        if update.from_latest:
+            self._log_panel.append_log(tr("archr_update_found_log", version=update.update_id))
+        else:
+            self._log_panel.append_log(tr("archr_update_fallback_log", version=update.update_id))
+        self._log_panel.append_log(f"[diagnostic] mise à jour Arch R : {update.name} {update.url} sha256={update.sha256}")
+        asset = RocknixAsset(name=update.name, download_url=update.url, size_bytes=update.size)
+        self._runner = RocknixDownloadRunner(asset, update.sha256, parent=self, reuse_existing=bool(update.size))
+        self._runner.progress.connect(self._on_progress)
+        self._runner.error.connect(self._on_worker_error)
+        self._runner.reused.connect(lambda name: self._log_panel.append_log(tr("archive_part_reused_log", name=name)))
+        self._runner.finished_download.connect(self._on_archr_update_downloaded)
+        self._runner.start()
+
+    @Slot(bool, str)
+    def _on_archr_update_downloaded(self, ok: bool, path: str) -> None:
+        if not ok:
+            self._finish_archr_update_error()
+            return
+        self._log_panel.append_log(tr("archr_update_copy_log"))
+        self._runner = ArchrUpdateCopyRunner(self._device, path, self._archr_update.sha256, parent=self)
+        self._runner.progress.connect(self._on_progress)
+        self._runner.error.connect(self._on_worker_error)
+        self._runner.games_partition.connect(
+            lambda mountpoint: self._log_panel.append_log(f"[diagnostic] espace de jeux Arch R : {mountpoint}")
+        )
+        self._runner.previous_updates.connect(self._on_archr_previous_updates)
+        self._runner.finished_copy.connect(self._on_archr_update_copied)
+        self._runner.start()
+
+    def _on_archr_previous_updates(self, names) -> None:
+        if names:
+            self._log_panel.append_log(tr("archr_update_previous_log", names=", ".join(names)))
+
+    @Slot(bool, str)
+    def _on_archr_update_copied(self, ok: bool, path: str) -> None:
+        if not ok:
+            self._finish_archr_update_error()
+            return
+        self._set_catalogue_install_busy(False)
+        self._log_panel.append_log(f"[diagnostic] copiée et relue : {path}")
+        self._log_panel.append_log(tr("archr_update_old_version_note"))
+        self._log_panel.finish_success(
+            tr("archr_update_success", version=self._archr_update.update_id), allow_eject=True, reveal_path=None
+        )
+
+    def _finish_archr_update_error(self) -> None:
+        self._set_catalogue_install_busy(False)
+        code = self._last_error_code or ""
+        self._log_panel.finish_error(
+            friendly_error_message(code), details=error_log_detail(self._last_error_code, self._last_error_msg)
+        )
 
     def _success_message(self) -> str:
         if self._mode == "backup":

@@ -1109,7 +1109,8 @@ STRINGS_EN = {
         ".iso, or a .zip/.7z archive) will be converted to .chd with the chdman tool (the one from "
         "MAME), which must be installed on your computer. In a “3ds” or “n3ds” folder, 3DS games "
         "(.cia, .3ds) will be decrypted to .cci, the format the Azahar emulator reads, with the free "
-        "rom-converto tool. The originals are kept aside, nothing is "
+        "rom-converto tool. Your console can't read .chd files? Tick the box below to do the "
+        "opposite. The originals are kept aside, nothing is "
         "deleted, and you'll see everything before confirming."
     ),
     "convert_choose_folder_button": "Choose the folder to convert…",
@@ -1121,7 +1122,7 @@ STRINGS_EN = {
     "convert_sort_button": "Convert",
     "convert_confirm_title": "Confirm the conversion",
     "convert_confirm_message": (
-        "{count} game(s) will be converted (.zip, .chd or .cci) in “{root}”. Each original is kept in "
+        "{count} game(s) will be converted (.zip, .chd, .cci or .img + .cue) in “{root}”. Each original is kept in "
         "“{folder}”, nothing is deleted, and you can put everything back with "
         "“Undo the conversion”."
     ),
@@ -1132,7 +1133,7 @@ STRINGS_EN = {
     "convert_result_moved": "{count} game(s) converted.",
     "convert_result_failures": (
         "{count} game(s) could not be converted (damaged or protected archive, incomplete disc "
-        "or rejected by chdman, 3DS game rom-converto could not decrypt, see the list below): "
+        "or rejected by chdman, damaged .chd, 3DS game rom-converto could not decrypt, see the list below): "
         "they were left as they are."
     ),
     "convert_result_aborted": (
@@ -1140,7 +1141,7 @@ STRINGS_EN = {
         "have been removed."
     ),
     "convert_result_skipped_existing": (
-        "{count} game(s) left as they are: a file with the same name (.zip, .chd or .cci) already exists."
+        "{count} game(s) left as they are: a file with the same name (.zip, .chd, .cci, .img or .cue) already exists."
     ),
     "convert_undo_button": "Undo the conversion",
     "convert_undo_previous_button": "Undo the previous conversion of this folder",
@@ -1218,6 +1219,24 @@ STRINGS_EN = {
         "then try again."
     ),
     "tri_reason_cci_exists": "a .cci with the same name already exists",
+    "convert_chd_to_img_check": (
+        "My console can't read PlayStation games in .chd: turn them back into .img + .cue"
+    ),
+    "convert_chd_to_img_hint": (
+        "Tick this for a console still on its original system (for example a fake R36S with its "
+        "original games menu): it reads .img, .iso and .pbp files, but not .chd. Each .chd game "
+        "becomes an .img file and a small .cue file, with the chdman tool. You can choose the "
+        "games folder, or the folder where your .chd file is. In the folder of an original games "
+        "menu (with a filelist.csv file), it's done even without ticking, and the game is added "
+        "to the menu's list."
+    ),
+    "tri_reason_chd_box_unchecked": (
+        "already a .chd: if your console can't read it, tick “My console can't read PlayStation "
+        "games in .chd” and try again"
+    ),
+    "tri_reason_img_exists": "an .img or .cue with the same name already exists",
+    "tri_reason_chd_not_cd": "this .chd is not a PlayStation game disc (hard disk, Dreamcast…)",
+    "tri_reason_chd_other_console": "this .chd is stored with another console's games",
     "tri_reason_referenced_by_m3u": (
         "an .m3u playlist (multi-disc game) lists this disc: left as it is so the playlist keeps working"
     ),

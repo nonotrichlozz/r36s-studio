@@ -1502,7 +1502,8 @@ STRINGS = {
         "(.cue avec ses .bin, .iso, ou archive .zip/.7z) seront convertis en .chd, avec l'outil "
         "chdman (celui de MAME) qui doit être installé sur ton ordinateur. Dans un dossier « 3ds » "
         "ou « n3ds », les jeux 3DS (.cia, .3ds) seront décryptés en .cci, le format que lit "
-        "l'émulateur Azahar, avec l'outil gratuit rom-converto. Les originaux sont "
+        "l'émulateur Azahar, avec l'outil gratuit rom-converto. Ta console ne lit pas les .chd ? "
+        "Coche la case plus bas pour faire l'inverse. Les originaux sont "
         "gardés à part, rien n'est supprimé, et tu verras tout avant de confirmer."
     ),
     "convert_choose_folder_button": "Choisir le dossier à convertir…",
@@ -1514,7 +1515,7 @@ STRINGS = {
     "convert_sort_button": "Convertir",
     "convert_confirm_title": "Confirmer la conversion",
     "convert_confirm_message": (
-        "{count} jeu(x) vont être convertis (.zip, .chd ou .cci) dans « {root} ». Chaque original est gardé dans "
+        "{count} jeu(x) vont être convertis (.zip, .chd, .cci ou .img + .cue) dans « {root} ». Chaque original est gardé dans "
         "« {folder} », rien n'est supprimé, et tu pourras tout remettre comme avant avec "
         "« Annuler la conversion »."
     ),
@@ -1525,7 +1526,7 @@ STRINGS = {
     "convert_result_moved": "{count} jeu(x) converti(s).",
     "convert_result_failures": (
         "{count} jeu(x) n'ont pas pu être convertis (archive abîmée ou protégée, disque incomplet "
-        "ou refusé par chdman, jeu 3DS que rom-converto n'a pas pu décrypter, voir la liste "
+        "ou refusé par chdman, .chd abîmé, jeu 3DS que rom-converto n'a pas pu décrypter, voir la liste "
         "ci-dessous) : ils sont restés tels quels."
     ),
     "convert_result_aborted": (
@@ -1533,7 +1534,7 @@ STRINGS = {
         "a peut-être été retiré."
     ),
     "convert_result_skipped_existing": (
-        "{count} jeu(x) laissé(s) tel(s) quel(s) : un fichier du même nom (.zip, .chd ou .cci) existe déjà."
+        "{count} jeu(x) laissé(s) tel(s) quel(s) : un fichier du même nom (.zip, .chd, .cci, .img ou .cue) existe déjà."
     ),
     "convert_undo_button": "Annuler la conversion",
     "convert_undo_previous_button": "Annuler la conversion précédente de ce dossier",
@@ -1615,6 +1616,25 @@ STRINGS = {
         "rom-converto… », puis recommence."
     ),
     "tri_reason_cci_exists": "un .cci du même nom existe déjà",
+    # Sens inverse : .chd → .img + .cue (`tri/convert.py`, `chd_to_img`).
+    "convert_chd_to_img_check": (
+        "Ma console ne lit pas les jeux PlayStation en .chd : les remettre en .img + .cue"
+    ),
+    "convert_chd_to_img_hint": (
+        "À cocher pour une console restée sur son système d'origine (par exemple une fausse R36S "
+        "au menu de jeux d'origine) : elle lit les .img, .iso et .pbp, mais pas les .chd. Chaque "
+        "jeu .chd devient un fichier .img et un petit fichier .cue, avec l'outil chdman. Tu peux "
+        "choisir le dossier de jeux, ou celui où se trouve ton fichier .chd. Dans le dossier d'un "
+        "menu de jeux d'origine (avec un fichier filelist.csv), c'est fait même sans cocher, et le "
+        "jeu est ajouté à la liste du menu."
+    ),
+    "tri_reason_chd_box_unchecked": (
+        "déjà en .chd : si ta console ne le lit pas, coche la case « Ma console ne lit pas les jeux "
+        "PlayStation en .chd » et recommence"
+    ),
+    "tri_reason_img_exists": "un .img ou un .cue du même nom existe déjà",
+    "tri_reason_chd_not_cd": "ce .chd n'est pas un disque de jeu PlayStation (disque dur, Dreamcast…)",
+    "tri_reason_chd_other_console": "ce .chd est rangé avec les jeux d'une autre console",
     "tri_reason_referenced_by_m3u": (
         "une liste .m3u (jeu en plusieurs disques) cite ce disque : laissé tel quel pour ne pas la casser"
     ),

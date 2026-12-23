@@ -909,6 +909,18 @@ STRINGS_EN = {
     "android_uncheck_all_button": "Uncheck all",
     "android_checked_counter": "{checked}/{total} checked",
     "android_raw_output_title": "Technical output (adb)",
+    'home_tile_downloads': 'Sort my downloads',
+    'home_tile_downloads_desc': 'Unzips the games you downloaded and sorts them by console onto your card.',
+    'downloads_title': 'Sort my downloads',
+    'downloads_hint': 'Choose the games folder on your card, then start. Only recognised games are moved: your other files stay where they are.',
+    'downloads_destination_none': 'not chosen yet (the games folder on your card)',
+    'downloads_start_button': 'Sort my Downloads folder',
+    'downloads_choose_folder_button': 'Choose another folder…',
+    'downloads_preview_nothing': 'No recognised game in this folder.',
+    'downloads_preview_summary': '{count} game(s) to sort into {folders} folder(s) of “{destination}”.',
+    'downloads_confirm_message': '{count} game(s) will be sorted into “{destination}”. Unzipped archives are kept in “_originaux”. Nothing is deleted.',
+    'downloads_error_no_destination': 'First choose where to put the games.',
+    'downloads_error_no_downloads': 'Downloads folder not found: choose the folder yourself.',
     "tri_title": "Sort mixed games",
     "tri_hint": (
         "Choose a folder where your games are mixed together. Each game will be moved to its "

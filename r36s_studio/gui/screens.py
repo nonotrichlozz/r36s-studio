@@ -1315,6 +1315,7 @@ class HomeScreen(Screen):
     # le néophyte (§1), ils ne vivent plus qu'ici.
     find_duplicates_requested = Signal()
     sort_games_requested = Signal()
+    sort_downloads_requested = Signal()
     filter_games_requested = Signal()
     convert_games_requested = Signal()
     # Outil « Installer R36S ROM STORE » (rom_store.py) : dépose l'installateur dans ports/.
@@ -1520,6 +1521,9 @@ class HomeScreen(Screen):
         self._sort_games_row, sort_badge = self._build_row(
             "◆", tr("home_tile_sort_games"), tr("home_tile_sort_games_desc"), self.sort_games_requested
         )
+        self._downloads_row, downloads_badge = self._build_row(
+            "◆", tr("home_tile_downloads"), tr("home_tile_downloads_desc"), self.sort_downloads_requested
+        )
         self._filter_games_row, filter_badge = self._build_row(
             "◆", tr("home_tile_filter_games"), tr("home_tile_filter_games_desc"), self.filter_games_requested
         )
@@ -1539,6 +1543,7 @@ class HomeScreen(Screen):
         tool_rows = (
             (self._find_duplicates_row, duplicates_badge),
             (self._sort_games_row, sort_badge),
+            (self._downloads_row, downloads_badge),
             (self._filter_games_row, filter_badge),
             (self._convert_games_row, convert_badge),
             (self._rom_store_row, rom_store_badge),
@@ -1571,6 +1576,7 @@ class HomeScreen(Screen):
         self._web_row.setEnabled(not busy)
         self._find_duplicates_row.setEnabled(not busy)
         self._sort_games_row.setEnabled(not busy)
+        self._downloads_row.setEnabled(not busy)
         self._filter_games_row.setEnabled(not busy)
         self._convert_games_row.setEnabled(not busy)
         self._rom_store_row.setEnabled(not busy)

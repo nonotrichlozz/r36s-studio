@@ -627,3 +627,14 @@ le paquet : `module_collection_mode` des trois `.spec`).
   `[BIOS]` (voir § « Les BIOS ne sont pas des ROMs »), puis les laisser en
   place ou les envoyer vers le dossier BIOS du firmware (`cubegm/bios/`
   pour TreeFrogUI ; à relever pour les autres firmwares).
+
+## Trier mes téléchargements
+
+`tri/downloads.py`, écran `DownloadsScreen`. Décompresse les `.zip`/`.7z`
+à un seul jeu et range les jeux reconnus dans le dossier choisi (la
+carte). Premier niveau du dossier seulement ; **tout ce qui n'est pas un
+jeu reconnu reste en place** (pas de `_non_identifies` : le dossier
+Téléchargements contient des documents personnels). Archives décompressées
+gardées dans `_originaux`, journal `_telechargements_journal.json`, jamais
+d'écrasement. Images de disque non couvertes. Jamais essayé sur une vraie
+carte.

@@ -1297,6 +1297,18 @@ STRINGS = {
     # choisi l'attend. Risque principal : un nom de dossier faux, et la
     # console n'affiche rien -- d'où l'indication, pour chaque système,
     # de la façon dont ses noms ont été vérifiés.
+    'home_tile_downloads': 'Trier mes téléchargements',
+    'home_tile_downloads_desc': 'Décompresse les jeux que tu as téléchargés et les range par console sur ta carte.',
+    'downloads_title': 'Trier mes téléchargements',
+    'downloads_hint': 'Choisis le dossier des jeux de ta carte, puis lance le tri. Seuls les jeux reconnus sont déplacés : tes autres fichiers ne bougent pas.',
+    'downloads_destination_none': 'à choisir (le dossier des jeux de ta carte)',
+    'downloads_start_button': 'Trier mon dossier Téléchargements',
+    'downloads_choose_folder_button': 'Choisir un autre dossier…',
+    'downloads_preview_nothing': 'Aucun jeu reconnu dans ce dossier.',
+    'downloads_preview_summary': '{count} jeu(x) à ranger dans {folders} dossier(s) de « {destination} ».',
+    'downloads_confirm_message': "{count} jeu(x) vont être rangés dans « {destination} ». Les archives décompressées sont gardées dans « _originaux ». Rien n'est supprimé.",
+    'downloads_error_no_destination': "Choisis d'abord où ranger les jeux.",
+    'downloads_error_no_downloads': 'Dossier Téléchargements introuvable : choisis le dossier toi-même.',
     "tri_title": "Ranger des jeux mélangés",
     "tri_hint": (
         "Choisis un dossier où tes jeux sont mélangés. Chaque jeu sera rangé dans le dossier "

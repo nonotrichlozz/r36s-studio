@@ -882,13 +882,17 @@ def undo_conversion(root: str, journal_name: str = CONVERT_JOURNAL_FILENAME) -> 
         if conflict is None and (not created.is_file() or created.stat().st_size != entry.get("created_size")):
             conflict = "created_changed"
         if conflict is None:
+            # Fichier simplement déplacé (« Trier mes téléchargements ») :
+            # le ramener suffit, il n'y a rien de créé à retirer.
+            moved_only = created == original
             restored: List[Tuple[Path, Path]] = []
             try:
                 for pair_source, pair_original in pairs:
                     pair_source.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(pair_original), str(pair_source))
                     restored.append((pair_source, pair_original))
-                created.unlink()
+                if not moved_only:
+                    created.unlink()
             except OSError:
                 conflict = "move_failed"
                 for pair_source, pair_original in reversed(restored):  # tout ou rien

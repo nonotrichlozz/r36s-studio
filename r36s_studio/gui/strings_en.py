@@ -911,6 +911,7 @@ STRINGS_EN = {
     "android_raw_output_title": "Technical output (adb)",
     'home_tile_downloads': 'Sort my downloads',
     'home_tile_downloads_desc': 'Unzips the games you downloaded and sorts them by console onto your card.',
+    'downloads_destination_choose_button': 'Choose the games folder on the card…',
     'downloads_title': 'Sort my downloads',
     'downloads_hint': 'Choose the games folder on your card, then start. Only recognised games are moved: your other files stay where they are.',
     'downloads_destination_none': 'not chosen yet (the games folder on your card)',

@@ -1299,6 +1299,7 @@ STRINGS = {
     # de la façon dont ses noms ont été vérifiés.
     'home_tile_downloads': 'Trier mes téléchargements',
     'home_tile_downloads_desc': 'Décompresse les jeux que tu as téléchargés et les range par console sur ta carte.',
+    'downloads_destination_choose_button': 'Choisir le dossier des jeux de la carte…',
     'downloads_title': 'Trier mes téléchargements',
     'downloads_hint': 'Choisis le dossier des jeux de ta carte, puis lance le tri. Seuls les jeux reconnus sont déplacés : tes autres fichiers ne bougent pas.',
     'downloads_destination_none': 'à choisir (le dossier des jeux de ta carte)',

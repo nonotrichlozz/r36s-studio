@@ -102,6 +102,10 @@ fun MainScreen(viewModel: MainViewModel, keepScreenOn: (Boolean) -> Unit) {
         if (uris.isNotEmpty()) viewModel.onRomsPicked(uris)
     }
 
+    val pickDownloads = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) viewModel.onDownloadsPicked(uris)
+    }
+
     val uriHandler = LocalUriHandler.current
 
     MaterialTheme(colorScheme = AppColors) {
@@ -156,6 +160,13 @@ fun MainScreen(viewModel: MainViewModel, keepScreenOn: (Boolean) -> Unit) {
                     ready = cardReady,
                     enabled = !busy,
                     onClick = viewModel::openBrowser,
+                )
+                Tile(
+                    title = Strings.TILE_DOWNLOADS,
+                    description = Strings.TILE_DOWNLOADS_DESC,
+                    ready = cardReady,
+                    enabled = !busy,
+                    onClick = { if (viewModel.canStartCardAction()) pickDownloads.launch(arrayOf("*/*")) },
                 )
                 Tile(
                     title = Strings.TILE_ROM_STORE,
@@ -280,6 +291,11 @@ fun MainScreen(viewModel: MainViewModel, keepScreenOn: (Boolean) -> Unit) {
             DialogState.ConfirmRomStore -> ConfirmRomStoreDialog(
                 onCancel = viewModel::dismissDialog,
                 onConfirm = viewModel::confirmRomStore,
+            )
+            is DialogState.ConfirmDownloads -> ConfirmDownloadsDialog(
+                dialog = dialog,
+                onCancel = viewModel::dismissDialog,
+                onConfirm = { viewModel.confirmDownloads(dialog) },
             )
             is DialogState.Message -> MessageDialog(text = dialog.text, onDismiss = viewModel::dismissDialog)
         }
@@ -699,6 +715,26 @@ private fun ConfirmRomStoreDialog(onCancel: () -> Unit, onConfirm: () -> Unit) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
             SecondaryButton(Strings.CANCEL, enabled = true, onClick = onCancel)
             PrimaryButton(Strings.CONFIRM_ROM_STORE_GO, enabled = true, onClick = onConfirm)
+        }
+    }
+}
+
+@Composable
+private fun ConfirmDownloadsDialog(dialog: DialogState.ConfirmDownloads, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    DialogPanel(onDismiss = onCancel) {
+        Text(Strings.confirmDownloadsTitle(dialog.games.size), color = Palette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Column(modifier = Modifier.height(220.dp).verticalScroll(rememberScrollState())) {
+            for (game in dialog.games) {
+                Text("${game.name} → ${game.folder}", color = Palette.TextPrimary, fontSize = 13.sp)
+            }
+        }
+        if (dialog.skipped.isNotEmpty()) {
+            Text(Strings.confirmDownloadsSkipped(dialog.skipped.size), color = Palette.TextSecondary, fontSize = 13.sp)
+        }
+        Text(Strings.CONFIRM_DOWNLOADS_NOTE, color = Palette.TextSecondary, fontSize = 13.sp)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+            SecondaryButton(Strings.CANCEL, enabled = true, onClick = onCancel)
+            PrimaryButton(Strings.CONFIRM_DOWNLOADS_GO, enabled = true, onClick = onConfirm)
         }
     }
 }

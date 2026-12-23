@@ -46,6 +46,22 @@ object Strings {
     const val SECTION_SAFETY = "Par sécurité"
     const val SECTION_CARD = "Ta carte"
 
+    // --- Trier mes téléchargements (core/Downloads.kt) ---
+    const val TILE_DOWNLOADS = "Trier mes téléchargements"
+    const val TILE_DOWNLOADS_DESC =
+        "Choisis les jeux que tu as téléchargés : ils sont dézippés et rangés par console sur ta carte."
+    const val CONFIRM_DOWNLOADS_GO = "Ranger"
+    const val CONFIRM_DOWNLOADS_NOTE = "Rien n'est effacé, ni sur la carte ni dans le téléphone."
+    const val OP_DOWNLOADS = "Rangement de tes jeux"
+    const val ERROR_DOWNLOADS_NO_GAME =
+        "Aucun jeu reconnu dans ces fichiers. Les .zip à un seul jeu et les jeux de cartouche sont pris en charge, pas les .7z ni les disques."
+    const val ERROR_DOWNLOADS_NO_SPACE =
+        "Les dossiers des consoles sont introuvables sur cette carte. Rien n'a été écrit. Démarre une fois la console avec la carte, puis réessaie."
+    fun confirmDownloadsTitle(count: Int) = "Ranger $count jeu(x) sur la carte ?"
+    fun confirmDownloadsSkipped(count: Int) = "$count fichier(s) non reconnu(s), laissé(s) de côté."
+    fun logDownloadsNoFolder(name: String, folder: String) = "$name : pas de dossier « $folder » sur la carte, jeu non copié."
+    fun logDownloadsDone(name: String, folder: String) = "$name rangé dans « $folder » et vérifié."
+
     // --- R36S ROM STORE (RomStore.kt) ---
     const val TILE_ROM_STORE = "Installer R36S ROM STORE"
     const val TILE_ROM_STORE_DESC =

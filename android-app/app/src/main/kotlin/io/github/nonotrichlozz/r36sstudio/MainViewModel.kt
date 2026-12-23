@@ -29,6 +29,7 @@ import io.github.nonotrichlozz.r36sstudio.core.CopyVerifyFailedException
 import io.github.nonotrichlozz.r36sstudio.core.UnstableCardReadException
 import io.github.nonotrichlozz.r36sstudio.core.ReplaceInterruptedException
 import io.github.nonotrichlozz.r36sstudio.core.DirectoryFullException
+import io.github.nonotrichlozz.r36sstudio.core.Downloads
 import io.github.nonotrichlozz.r36sstudio.core.ExFatVolume
 import io.github.nonotrichlozz.r36sstudio.core.ExFatWriter
 import io.github.nonotrichlozz.r36sstudio.core.Filesystems
@@ -123,10 +124,14 @@ sealed interface DialogState {
     data class ConfirmCopy(val items: List<CopyItem>, val space: String, val folder: String) : DialogState
     data class ConfirmDelete(val name: String, val sizeBytes: Long, val space: String, val folder: String) : DialogState
     data object ConfirmRomStore : DialogState
+    data class ConfirmDownloads(val games: List<DownloadGame>, val skipped: List<String>) : DialogState
 }
 
 /** Un fichier du téléphone à copier sur la carte. */
 data class CopyItem(val uri: Uri, val name: String, val sizeBytes: Long, val alreadyOnCard: Boolean = false)
+
+/** Un jeu choisi dans le téléphone ; `entryName` : son nom dans le `.zip`, `null` si le fichier est nu. */
+data class DownloadGame(val uri: Uri, val name: String, val entryName: String?, val sizeBytes: Long, val folder: String)
 
 /** Un espace de la carte, tel que l'explorateur le montre. */
 data class BrowserRow(val title: String, val info: String, val readable: Boolean)
@@ -802,6 +807,118 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             writer.verify(added, { FileInputStream(file) }, token, progress)
             log(Strings.LOG_ROM_STORE_DONE, LogKind.SUCCESS)
             log(Strings.LOG_ROM_STORE_NEXT)
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Trier mes téléchargements : dézipper et ranger par console (exFAT)
+    // ------------------------------------------------------------------
+
+    /** Fichiers choisis : on les reconnaît sans rien écrire, puis on demande confirmation. */
+    fun onDownloadsPicked(uris: List<Uri>) {
+        if (busy) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val games = ArrayList<DownloadGame>()
+            val skipped = ArrayList<String>()
+            for (uri in uris) {
+                var name = uri.lastPathSegment ?: "?"
+                try {
+                    val (realName, size) = queryNameAndSize(uri)
+                    name = realName
+                    val game = if (Downloads.extensionOf(name) == "zip") {
+                        Downloads.zippedGame { openUri(uri) }?.let { zipped ->
+                            Downloads.folderFor(zipped.name, zipped.header)?.let {
+                                DownloadGame(uri, zipped.name, zipped.entryName, zipped.sizeBytes, it)
+                            }
+                        }
+                    } else {
+                        val header = ByteArray(Downloads.HEADER_BYTES)
+                        val read = openUri(uri).use { readFully(it, header) }
+                        Downloads.folderFor(name, header.copyOf(read))
+                            ?.takeIf { size >= 0 }
+                            ?.let { DownloadGame(uri, name, null, size, it) }
+                    }
+                    if (game != null) games.add(game) else skipped.add(name)
+                } catch (e: Exception) {
+                    skipped.add(name)
+                }
+            }
+            if (games.isEmpty()) {
+                showMessage(Strings.ERROR_DOWNLOADS_NO_GAME)
+            } else {
+                _state.update { it.copy(dialog = DialogState.ConfirmDownloads(games, skipped)) }
+            }
+        }
+    }
+
+    fun confirmDownloads(dialog: DialogState.ConfirmDownloads) {
+        dismissDialog()
+        if (busy) return
+        val ready = _state.value.card as? CardState.Ready ?: return
+        if (ready.writeProtected) {
+            showMessage(Strings.ERROR_WRITE_PROTECTED)
+            return
+        }
+        startOperation(Strings.OP_DOWNLOADS, Strings.PHASE_COPY, cardOperation = true) { token ->
+            val block = acquire(ready.device).block
+            val readOnly = ReadOnlyBlockDevice(block)
+            var target: PartitionInfo? = null
+            var root: Downloads.GameRoot? = null
+            for (p in PartitionList.read(readOnly)) {
+                val volume = try {
+                    Filesystems.open(VolumeReader(readOnly, p.startBytes, p.sizeBytes))
+                } catch (e: IOException) {
+                    continue
+                }
+                if (volume !is ExFatVolume) continue
+                root = Downloads.findGameRoot(volume.listRoot()) { volume.list(it) } ?: continue
+                target = p
+                break
+            }
+            if (target == null || root == null) {
+                log(Strings.ERROR_DOWNLOADS_NO_SPACE, LogKind.ERROR)
+                return@startOperation
+            }
+            val writer = ExFatWriter(block, target.startBytes, target.sizeBytes)
+            val meter = ProgressMeter(progressListener)
+            val progress = CopyProgress { done, total, work -> meter.update(done, total, work, force = done == total) }
+            // Jeu décompressé ici avant l'écriture : la copie et la relecture le lisent deux fois.
+            val temporary = File(app.cacheDir, "tri-telechargements.tmp")
+            var copied = 0
+            try {
+                for ((index, game) in dialog.games.withIndex()) {
+                    val folder = root.folder(game.folder)
+                    if (folder == null) {
+                        log(Strings.logDownloadsNoFolder(game.name, game.folder), LogKind.ERROR)
+                        continue
+                    }
+                    log(Strings.logCopyStart(index + 1, dialog.games.size, game.name))
+                    setPhase(Strings.PHASE_COPY)
+                    meter.reset()
+                    val entry = game.entryName
+                    val open: () -> InputStream = if (entry == null) {
+                        { openUri(game.uri) }
+                    } else {
+                        val found = temporary.outputStream().use { Downloads.extract({ openUri(game.uri) }, entry, it) }
+                        if (!found) throw IOException("jeu introuvable dans le zip : $entry")
+                        { FileInputStream(temporary) }
+                    }
+                    val size = if (entry == null) game.sizeBytes else temporary.length()
+                    try {
+                        val added = writer.copyFile(root.path + folder, game.name, size, open, token, progress)
+                        setPhase(Strings.PHASE_VERIFY)
+                        meter.reset()
+                        writer.verify(added, open, token, progress)
+                        log(Strings.logDownloadsDone(added.name, folder), LogKind.SUCCESS)
+                        copied++
+                    } catch (e: AlreadyOnCardException) {
+                        log(Strings.logCopyExists(game.name), LogKind.ERROR)
+                    }
+                }
+            } finally {
+                temporary.delete()
+            }
+            if (copied > 0) log(Strings.logCopyAllDone(copied), LogKind.SUCCESS)
         }
     }
 

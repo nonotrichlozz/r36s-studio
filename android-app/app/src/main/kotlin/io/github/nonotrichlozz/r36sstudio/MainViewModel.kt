@@ -896,12 +896,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     setPhase(Strings.PHASE_COPY)
                     meter.reset()
                     val entry = game.entryName
-                    val open: () -> InputStream = if (entry == null) {
-                        { openUri(game.uri) }
-                    } else {
+                    if (entry != null) {
                         val found = temporary.outputStream().use { Downloads.extract({ openUri(game.uri) }, entry, it) }
                         if (!found) throw IOException("jeu introuvable dans le zip : $entry")
-                        { FileInputStream(temporary) }
+                    }
+                    val open: () -> InputStream = {
+                        if (entry == null) openUri(game.uri) else FileInputStream(temporary)
                     }
                     val size = if (entry == null) game.sizeBytes else temporary.length()
                     try {

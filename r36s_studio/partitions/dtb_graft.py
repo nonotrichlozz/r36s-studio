@@ -196,4 +196,139 @@ def graft_panel(base: bytes, donor: bytes) -> Optional[bytes]:
     return header + base[HEADER_SIZE:off_struct] + bytes(out) + strings
 
 
-__all__ = ["InvalidDtb", "graft_panel", "has_panel", "panel_node", "properties", "root_compatible"]
+# --- Fichier d'écran ZyperOS (overlay `rocknix,generic-dsi`, 2026-12-19) ---
+#
+# ZyperOS (noyau ROCKNIX) ne lit pas l'écran dans un .dtb : son `boot.scr`
+# pose `overlays/mipi-panel.dtbo` (quand `r36s-boot.txt` ne nomme aucun
+# `zy_panel`) sur son propre .dtb. Cet overlay décrit la dalle en lignes de
+# texte (`panel_description`, pilote generic-dsi de ROCKNIX) : G (globaux),
+# M (un mode), I (une commande d'initialisation). Format relevé sur les
+# `overlays/panel-*.dtbo` de l'image ZyperOS 1.1.2 et dans la doc de leur
+# script `r36s-panel.py` (GPL : rien n'en est recopié, seulement le format).
+# Délais G et drapeau 0x400 (horloge DSI non continue) : ceux de tous leurs
+# overlays R36S, les délais du .dtb d'usine étant comptés autrement par le
+# pilote du constructeur.
+_ZY_DELAYS = "20,150,20,120,20"
+_ZY_FORMATS = {0: "rgb888", 1: "rgb666", 2: "rgb666_packed", 3: "rgb565"}
+_DSI_CLOCK_NON_CONTINUOUS = 0x400
+
+
+def _u32(props: Dict[Tuple[str, str], bytes], node: str, name: str, default: int) -> int:
+    value = props.get((node, name))
+    return struct.unpack(">I", value[:4])[0] if value and len(value) >= 4 else default
+
+
+def panel_description(stock: bytes) -> Optional[List[str]]:
+    """Lignes `panel_description` de l'écran décrit par un .dtb d'usine,
+    `None` si le fichier n'a pas d'écran lisible (séquence tronquée, aucun
+    mode)."""
+    try:
+        props = properties(stock)
+    except InvalidDtb:
+        return None
+    node = panel_node(props)
+    if node is None:
+        return None
+    seq = props[(node, PANEL_MARKER)]
+    init, i = [], 0
+    while i + 3 <= len(seq):  # chaque commande : type, attente (ms), longueur, octets
+        delay, n = seq[i + 1], seq[i + 2]
+        data = seq[i + 3 : i + 3 + n]
+        if len(data) < n or n == 0:
+            return None
+        init.append(f"I seq={data.hex()}" + (f" wait={delay:x}" if delay else ""))
+        i += 3 + n
+    if i != len(seq) or not init:
+        return None
+
+    timings = node + "/display-timings"
+    modes = sorted({path for path, _name in props if path.startswith(timings + "/")})
+    best = None
+    for mode in modes:
+        get = lambda name: _u32(props, mode, name, 0)  # noqa: E731
+        h = (get("hactive"), get("hfront-porch"), get("hsync-len"), get("hback-porch"))
+        v = (get("vactive"), get("vfront-porch"), get("vsync-len"), get("vback-porch"))
+        clock = get("clock-frequency")
+        if not (clock and h[0] and v[0]):
+            continue
+        # Le mode le plus proche de 60 Hz (certains .dtb d'usine ont un mode
+        # natif à 68-78 Hz et un autre à 60 Hz, celui que veulent les jeux).
+        gap = abs(clock / (sum(h) * sum(v)) - 60)
+        if best is None or gap < best[0]:
+            best = (gap, clock // 1000, h, v)
+    if best is None:
+        return None
+    _gap, khz, h, v = best
+    fmt = _ZY_FORMATS.get(_u32(props, node, "dsi,format", 0), "rgb888")
+    flags = _u32(props, node, "dsi,flags", 3) | _DSI_CLOCK_NON_CONTINUOUS
+    return [
+        f"G size={_u32(props, node, 'width-mm', 52)},{_u32(props, node, 'height-mm', 70)} delays={_ZY_DELAYS} "
+        f"format={fmt} lanes={_u32(props, node, 'dsi,lanes', 4)} flags=0x{flags:x}",
+        f"M clock={khz} horizontal={','.join(map(str, h))} vertical={','.join(map(str, v))} default=1",
+    ] + init
+
+
+def _fdt(tree: List[Tuple[str, List[Tuple[str, bytes]], list]]) -> bytes:
+    """.dtb minimal (v17, table de réservation vide) : `tree` = liste de
+    (nom du nœud, [(propriété, valeur)], enfants), racine comprise."""
+    struct_block, strings = bytearray(), bytearray()
+    offsets: Dict[str, int] = {}
+
+    def node(name, props, children):
+        nonlocal struct_block
+        raw = name.encode() + b"\0"
+        struct_block += struct.pack(">I", FDT_BEGIN_NODE) + raw + b"\0" * (_align4(len(raw)) - len(raw))
+        for prop, value in props:
+            if prop not in offsets:
+                offsets[prop] = len(strings)
+                strings.extend(prop.encode() + b"\0")
+            struct_block += struct.pack(">III", FDT_PROP, len(value), offsets[prop])
+            struct_block += value + b"\0" * (_align4(len(value)) - len(value))
+        for child in children:
+            node(*child)
+        struct_block += struct.pack(">I", FDT_END_NODE)
+
+    for root in tree:
+        node(*root)
+    struct_block += struct.pack(">I", FDT_END)
+    off_rsv = HEADER_SIZE
+    off_struct = off_rsv + 16
+    off_strings = off_struct + len(struct_block)
+    total = off_strings + len(strings)
+    header = struct.pack(">10I", FDT_MAGIC, total, off_struct, off_strings, off_rsv, 17, 16, 0, len(strings), len(struct_block))
+    return header + b"\0" * 16 + bytes(struct_block) + bytes(strings)
+
+
+def zyperos_panel_overlay(stock: bytes) -> Optional[bytes]:
+    """`overlays/mipi-panel.dtbo` pour ZyperOS à partir du .dtb d'usine de la
+    console, `None` si son écran n'est pas lisible. Même structure que les
+    `panel-*.dtbo` de ZyperOS (cible `internal_display` par `__fixups__`)."""
+    lines = panel_description(stock)
+    if lines is None:
+        return None
+    description = b"".join(line.encode("ascii") + b"\0" for line in lines)
+    overlay = [("__overlay__", [("compatible", b"rocknix,generic-dsi\0"), ("panel_description", description)], [])]
+    return _fdt(
+        [
+            (
+                "",
+                [],
+                [
+                    ("fragment@0", [("target", b"\xff\xff\xff\xff")], overlay),
+                    ("__fixups__", [("internal_display", b"/fragment@0:target:0\0")], []),
+                ],
+            )
+        ]
+    )
+
+
+__all__ = [
+    "InvalidDtb",
+    "graft_panel",
+    "has_panel",
+    "panel_description",
+    "panel_node",
+    "properties",
+    "root_compatible",
+    "zyperos_panel_overlay",
+]

@@ -1,14 +1,16 @@
-## Nouveautés de la 0.1.39
+## Nouveautés de la 0.1.42
 
-- **Trouver la R36SX plus facilement.** Dans « Consoles diverses », il
-  suffit maintenant de taper « R36SX ». L'app te demande ensuite quelle
-  version tu as (v2.6 ou v2.7) et t'explique où lire le numéro sur ta
-  console.
-- La R36SX v2.7 mène directement à sa fiche, avec l'installation de
-  TreeFrogUI. La v2.6 n'est pas encore prise en charge : l'app le dit,
-  pour éviter d'installer des fichiers qui ne lui conviennent pas.
-- Rappel de la 0.1.38 : installation de TreeFrogUI sur la carte SD de la
-  R36SX v2.7, testée jusqu'au démarrage de la console.
+- **ZyperOS : l'écran se règle sans ouvrir de fichier.** Si tu installes
+  ZyperOS sur la carte d'origine de ta console, l'app met son écran de côté
+  avant d'effacer et le règle toute seule après l'installation. Avec une
+  carte neuve, si l'écran reste figé ou mal affiché : remets la carte dans
+  l'ordinateur, mode assisté, « Ma console ne démarre plus » → « l'écran
+  reste noir ou figé », puis clique sur la référence écrite sur la carte
+  mère de ta console (par exemple « R36S-V12 · Panel 0 ») et « Essayer cet
+  écran ». Si ce n'est pas le bon, essaie le suivant : ceux déjà essayés
+  sont barrés. Plus besoin d'ouvrir `r36s-boot.txt`.
+- Rappel de la 0.1.41 : ZyperOS pour la R36S, téléchargé et vérifié par
+  l'app.
 
 ## Windows
 

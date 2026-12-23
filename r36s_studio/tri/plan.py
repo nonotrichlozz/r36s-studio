@@ -62,7 +62,9 @@ FILTER_JOURNAL_FILENAME = "_filtre_journal.json"
 # « Convertir des jeux » (`tri/convert.py`) : originaux mis de côté, journal.
 ORIGINALS_DIR_NAME = "_originaux"
 CONVERT_JOURNAL_FILENAME = "_conversion_journal.json"
-_JOURNAL_FILENAMES = frozenset({SORT_JOURNAL_FILENAME, FILTER_JOURNAL_FILENAME, CONVERT_JOURNAL_FILENAME})
+# « Trier mes téléchargements » (`tri/downloads.py`).
+DOWNLOADS_JOURNAL_FILENAME = "_telechargements_journal.json"
+_JOURNAL_FILENAMES = frozenset({SORT_JOURNAL_FILENAME, FILTER_JOURNAL_FILENAME, CONVERT_JOURNAL_FILENAME, DOWNLOADS_JOURNAL_FILENAME})
 _ALWAYS_IGNORED = frozenset(
     {UNIDENTIFIED_DIR_NAME.lower(), FILTERED_DIR_NAME.lower(), ORIGINALS_DIR_NAME.lower(), "_doublons"}
 )

@@ -175,7 +175,7 @@ from .strings import (
     tr_in,
 )
 from .knulli_screen import KnulliCopyScreen
-from .tri_screen import ConvertScreen, FilterScreen, TriScreen
+from .tri_screen import ConvertScreen, DownloadsScreen, FilterScreen, TriScreen
 from .wizard_flow import WizardFlow, WizardJob
 from .worker_runner import WorkerRunner
 
@@ -770,6 +770,7 @@ class MainWindow(QMainWindow):
         # Outil « Ranger mes jeux » (docs/tri-roms.md) -- écran autonome qui
         # gère lui-même ses pages et ses threads : un seul point d'entrée ici.
         self._tri_screen = TriScreen()
+        self._downloads_screen = DownloadsScreen()
         self._filter_screen = FilterScreen()
         # chdman.exe choisi lors d'un lancement précédent : posé avant que
         # l'écran n'affiche s'il est trouvé.
@@ -810,6 +811,7 @@ class MainWindow(QMainWindow):
         self._root_stack.addWidget(self._doublons_results_screen)
         self._root_stack.addWidget(self._doublons_move_progress_screen)
         self._root_stack.addWidget(self._tri_screen)
+        self._root_stack.addWidget(self._downloads_screen)
         self._root_stack.addWidget(self._filter_screen)
         self._root_stack.addWidget(self._convert_screen)
         self._root_stack.addWidget(self._knulli_screen)
@@ -1034,11 +1036,13 @@ class MainWindow(QMainWindow):
         self._home.find_duplicates_requested.connect(self._start_doublons_tool)
         self._home.rom_store_requested.connect(self._start_rom_store)
         self._home.sort_games_requested.connect(self._open_tri_screen)
+        self._home.sort_downloads_requested.connect(self._open_downloads_screen)
         self._home.filter_games_requested.connect(self._open_filter_screen)
         self._home.convert_games_requested.connect(self._open_convert_screen)
         self._home.language_selected.connect(self._on_language_selected)
         self._assisted_landing.language_selected.connect(self._on_language_selected)
         self._tri_screen.back_requested.connect(self._show_startup_screen)
+        self._downloads_screen.back_requested.connect(self._show_startup_screen)
         self._filter_screen.back_requested.connect(self._show_startup_screen)
         self._convert_screen.back_requested.connect(self._show_startup_screen)
         self._convert_screen.chdman_path_changed.connect(self._on_chdman_path_changed)
@@ -3901,6 +3905,12 @@ class MainWindow(QMainWindow):
         self._tri_screen.set_default_firmware(self._app_config.firmware)
         self._tri_screen.show_choose_page()
         self._root_stack.setCurrentWidget(self._tri_screen)
+
+    def _open_downloads_screen(self) -> None:
+        """Ligne « Trier mes téléchargements » (`tri/downloads.py`)."""
+        self._downloads_screen.set_default_firmware(self._app_config.firmware)
+        self._downloads_screen.show_choose_page()
+        self._root_stack.setCurrentWidget(self._downloads_screen)
 
     def _open_filter_screen(self) -> None:
         """Ligne « Filtrer par région et par langue » (docs/tri-roms.md) --

@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -46,6 +47,7 @@ from .boot_sets import (
     _copy_atomic,
     apply_set,
     is_kernel_screen_dtb,
+    is_zyperos_boot,
     knulli_kernel_dtb,
 )
 
@@ -258,11 +260,15 @@ def knulli_donor(folder: PathLike) -> Optional[str]:
 
 
 def install_original_screen(saved_dir: PathLike, boot_root: PathLike) -> Optional[Dict[str, str]]:
-    """Pose les `.dtb` sauvegardés dans `ecran-d-origine/` du BOOT flashé.
+    """Pose les `.dtb` sauvegardés dans `ecran-d-origine/` du BOOT flashé
+    (carte ZyperOS : `install_zyperos_screen`, écran appliqué d'emblée).
     `None` si le firmware écrit n'a aucun `.dtb` à la racine de son BOOT
     (ROCKNIX : écran par overlay, rien à remplacer), ou pour une carte
     KNULLI R36S sans exactement un .dtb noyau sauvegardé. Renvoie
     {nom d'origine: nom posé}."""
+    if is_zyperos_boot(boot_root):
+        donor = install_zyperos_screen(saved_dir, boot_root)
+        return None if donor is None else {donor: ZYPEROS_PANEL_OVERLAY}
     saved = [p.name for p in _usable_screen_files(saved_dir)]
     knulli = knulli_kernel_dtb(boot_root)
     if knulli is not None:
@@ -294,7 +300,8 @@ def placement_lines(saved_dir: PathLike, names: Dict[str, str]) -> List[str]:
             compatible = dtb_graft.root_compatible(source.read_bytes())
         except OSError:
             compatible = None
-        lines.append(f"{source} (compatible {compatible or '?'}) -> {ORIGINAL_SCREEN_DIR}/{placed}")
+        dest = placed if "/" in placed else f"{ORIGINAL_SCREEN_DIR}/{placed}"  # ZyperOS : overlays/mipi-panel.dtbo
+        lines.append(f"{source} (compatible {compatible or '?'}) -> {dest}")
     return lines
 
 
@@ -315,8 +322,33 @@ def apply_knulli_screen_if_safe(boot_root: PathLike) -> bool:
     return True
 
 
+ZYPEROS_PANEL_OVERLAY = "overlays/mipi-panel.dtbo"
+
+
+def install_zyperos_screen(saved_dir: PathLike, boot_root: PathLike) -> Optional[str]:
+    """Carte ZyperOS : l'écran du .dtb d'origine écrit en
+    `overlays/mipi-panel.dtbo`, que son `boot.scr` applique quand
+    `r36s-boot.txt` ne nomme aucun `zy_panel` -- `r36s-boot.txt` n'est
+    jamais modifié. Renvoie le .dtb d'origine utilisé, `None` si aucun ne
+    décrit un écran lisible (rien n'est écrit : ZyperOS garde son panneau 4
+    par défaut)."""
+    donor = knulli_donor(saved_dir)
+    if donor is None:
+        return None
+    overlay = dtb_graft.zyperos_panel_overlay((Path(saved_dir) / donor).read_bytes())
+    if overlay is None:
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "mipi-panel.dtbo"
+        source.write_bytes(overlay)
+        _copy_atomic(source, Path(boot_root) / ZYPEROS_PANEL_OVERLAY)
+    return donor
+
+
 __all__ = [
     "apply_knulli_screen_if_safe",
+    "install_zyperos_screen",
+    "ZYPEROS_PANEL_OVERLAY",
     "BACKUPS_DIR_NAME",
     "ORIGINAL_SCREEN_DIR",
     "has_screen_files",

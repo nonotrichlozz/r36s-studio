@@ -105,6 +105,9 @@ STRINGS = {
     "file_firmware_archr_clone_title": "Arch R (clones R36S)",
     "file_firmware_archr_clone_desc": "Le même système Arch R, version pour les consoles clones de la R36S. Pas encore essayé avec R36S Studio.",
     "archr_first_boot_note": "Laisse le premier démarrage se terminer sans éteindre la console : Arch R agrandit la carte et crée l'espace pour les jeux. Ensuite seulement, remets la carte dans l'ordinateur pour copier tes jeux. Si l'écran reste noir, génère le fichier d'écran de ta console sur arch-r.io/overlay-generator.",
+    "file_firmware_zyperos_title": "ZyperOS (R36S d'origine)",
+    "file_firmware_zyperos_desc": "Système libre et récent, avec son propre menu, 45 consoles émulées, jaquettes, reprise instantanée et RetroAchievements. Image pour la vraie R36S (pas pour les clones). Pas encore essayé avec R36S Studio.",
+    "zyperos_first_boot_note": "Laisse le premier démarrage se terminer sans éteindre la console (environ une minute), puis suis le tutoriel à l'écran. Mets la carte dans l'emplacement TF1 (système) et laisse TF2 vide : les jeux vont sur la même carte, dans le grand espace nommé ZYPEROS. Si Windows propose de formater des disques, clique sur Annuler. Si tu as installé ZyperOS sur la carte d'origine de ta console, son écran est déjà réglé (voir le journal). Sinon, ou si l'écran reste noir, figé ou mal affiché : remets la carte dans l'ordinateur, en mode assisté, choisis « Ma console ne démarre plus », puis « l'écran reste noir ou figé », et clique sur la référence écrite sur la carte mère de ta console (visible en ouvrant le dos).",
     "knulli_copy_games_refused": (
         "Ta carte contient KNULLI : ses jeux ne se copient pas depuis l'ordinateur sur la carte. Rien n'a été modifié. Trois façons de les ajouter :\n"
         "1. Par le Wi-Fi : la console connectée au réseau, ouvre \\\\KNULLI\\share dans l'Explorateur de fichiers (active d'abord le partage SAMBA dans Paramètres système → Services).\n"
@@ -449,7 +452,7 @@ STRINGS = {
     # expert) : la durée en plus et l'espace perdu, annoncés avant de choisir.
     "whole_card_title": "Comment installer ce système ?",
     "whole_card_instruction": (
-        "Ce fichier vient d'une carte de console SF3000, et ta carte est plus grande que lui. "
+        "Ce fichier vient d'une carte au système d'origine de la console (comme la SF3000), et ta carte est plus grande que lui. "
         "Choisis comment l'utiliser."
     ),
     "whole_card_option_whole": "Utiliser toute la carte (recommandé)",
@@ -466,7 +469,7 @@ STRINGS = {
     "whole_card_verify": "Vérifier chaque fichier après la copie (recommandé, environ {minutes} minutes de plus)",
     "whole_card_continue": "Continuer",
     "whole_card_wizard_log": (
-        "Carte de console SF3000 : toute la carte sera utilisée (copie des fichiers un par un, "
+        "Carte au système d'origine de la console : toute la carte sera utilisée (copie des fichiers un par un, "
         "puis vérification de chacun). Durée estimée : environ {minutes} minutes."
     ),
     "whole_card_marker_found": (
@@ -1294,6 +1297,19 @@ STRINGS = {
     # choisi l'attend. Risque principal : un nom de dossier faux, et la
     # console n'affiche rien -- d'où l'indication, pour chaque système,
     # de la façon dont ses noms ont été vérifiés.
+    'home_tile_downloads': 'Trier mes téléchargements',
+    'home_tile_downloads_desc': 'Décompresse les jeux que tu as téléchargés et les range par console sur ta carte.',
+    'downloads_destination_choose_button': 'Choisir le dossier des jeux de la carte…',
+    'downloads_title': 'Trier mes téléchargements',
+    'downloads_hint': 'Choisis le dossier des jeux de ta carte, puis lance le tri. Seuls les jeux reconnus sont déplacés : tes autres fichiers ne bougent pas.',
+    'downloads_destination_none': 'à choisir (le dossier des jeux de ta carte)',
+    'downloads_start_button': 'Trier mon dossier Téléchargements',
+    'downloads_choose_folder_button': 'Choisir un autre dossier…',
+    'downloads_preview_nothing': 'Aucun jeu reconnu dans ce dossier.',
+    'downloads_preview_summary': '{count} jeu(x) à ranger dans {folders} dossier(s) de « {destination} ».',
+    'downloads_confirm_message': "{count} jeu(x) vont être rangés dans « {destination} ». Les archives décompressées sont gardées dans « _originaux ». Rien n'est supprimé.",
+    'downloads_error_no_destination': "Choisis d'abord où ranger les jeux.",
+    'downloads_error_no_downloads': 'Dossier Téléchargements introuvable : choisis le dossier toi-même.',
     "tri_title": "Ranger des jeux mélangés",
     "tri_hint": (
         "Choisis un dossier où tes jeux sont mélangés. Chaque jeu sera rangé dans le dossier "

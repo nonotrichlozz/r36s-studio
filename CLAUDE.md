@@ -258,7 +258,10 @@ Détail et bancs de test : `docs/claude/testing.md`.
   encore publiée (`packaging.md`).
 - « Utiliser toute la carte » (`clone-sf3000`, carte SF3000, Windows et
   macOS) : jamais lancé depuis l'app sur une vraie carte ; durées estimées à
-  recaler au premier essai. macOS (`newfs_exfat`) vu de bout en bout
+  recaler au premier essai. Image FAT32 (carte au menu d'origine
+  reformatée, FAT32 écrit par l'app sur toute la carte) : testée avec
+  succès sur une vraie carte de 128 Go sous Windows (2026-12-17, image
+  de 16 Go). macOS (`newfs_exfat`) vu de bout en bout
   seulement sur une carte virtuelle d'un Mac de la CI (`imaging.md`).
 - **macOS (2026-12-11)** : `.dmg` Apple Silicon et Intel construits et
   contrôlés en CI (signature ad hoc, `--version` depuis l'image montée),
@@ -336,6 +339,13 @@ Détail et bancs de test : `docs/claude/testing.md`.
   carte, la console démarre (2026-12-16) ; parcours exact (carte d'usine
   formatée ou carte déjà prête, mise à jour par `update.zip`) non relevé
   (`consoles_diverses/CLAUDE.md`).
+- ZyperOS sur R36S (catalogue de firmwares, `firmware_catalog.py`, 2026-12-19) :
+  image `.img.xz` téléchargée et SHA-256 vérifiées sur GitHub, jamais flashée
+  sur une vraie R36S depuis l'app ; écran d'origine converti en
+  `overlays/mipi-panel.dtbo` après le flash (`partitions.md`) : fichier
+  identique octet pour octet au `panel-0.dtbo` de ZyperOS pour le même
+  écran, démarrage sur la console à constater ; « Copier des jeux » ne reconnaît pas la
+  partition `ZYPEROS` (`firmwares-flash.md`).
 - Console Android, « Installer sur ma console » (`android/apk.py`, applications
   d'une fiche par `adb install -r`, 2026-11-15) : jamais lancé sur une console.
   Fiche Retroid Pocket Flip 2 / Recompa : lien de téléchargement non ouvert,

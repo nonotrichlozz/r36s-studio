@@ -1183,14 +1183,18 @@ def undo_conversion(root: str, journal_name: str = CONVERT_JOURNAL_FILENAME) -> 
         ):
             conflict = "created_changed"
         if conflict is None:
+            # Fichier simplement déplacé (« Trier mes téléchargements ») :
+            # le ramener suffit, il n'y a rien de créé à retirer.
+            moved_only = created == original
             restored: List[Tuple[Path, Path]] = []
             try:
                 for pair_source, pair_original in pairs:
                     pair_source.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(pair_original), str(pair_source))
                     restored.append((pair_source, pair_original))
-                for made, _size in created_all:
-                    made.unlink()
+                if not moved_only:
+                    for made, _size in created_all:
+                        made.unlink()
                 if entry.get("game_list"):
                     _remove_from_cubegm_list(entry["game_list"])
             except OSError:

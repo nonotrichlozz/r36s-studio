@@ -16,7 +16,7 @@ def test_clone_safe_entries():
 def test_automatic_download_entries():
     manual = [entry.id for entry in FIRMWARE_CATALOG if entry.releases_url is not None]
     automatic = [entry.id for entry in FIRMWARE_CATALOG if entry.releases_url is None]
-    assert automatic == ["darkosen", "rocknix", "knulli", "archr", "archr_clone"]
+    assert automatic == ["darkosen", "rocknix", "knulli", "archr", "archr_clone", "zyperos"]
     assert "rocknix" not in manual
     # Seul KNULLI passe par `auto_download` (ROCKNIX a son choix de variante).
     assert [entry.id for entry in FIRMWARE_CATALOG if entry.auto_download is not None] == [
@@ -24,6 +24,7 @@ def test_automatic_download_entries():
         "knulli",
         "archr",
         "archr_clone",
+        "zyperos",
     ]
 
 
@@ -135,3 +136,33 @@ def test_archr_entries_download_the_matching_image_only():
         assert re.search(entry.auto_download.motif_fichier, fallback)
         assert dict(entry.auto_download.sha256_connus)[fallback]
         assert "overlay-generator" in tr(entry.first_boot_note_key)
+
+
+def test_zyperos_entry_downloads_the_r36s_image_only():
+    """ZyperOS (2026-12-19) : une image par console dans la même release,
+    seule celle de la R36S est visée ; vraie R36S seulement (guide officiel :
+    clones non pris en charge) ; SHA-256 relevée dans le `SHA256SUMS` publié."""
+    import re
+
+    entry = FIRMWARE_BY_ID["zyperos"]
+    assert entry.status == "experimental"
+    assert entry.r36s_only and not entry.is_clone_safe and not entry.is_android
+    assert entry.releases_url is None
+    download = entry.auto_download
+    assert download.depot == "tarikbc/ZyperOS"
+    names = [
+        "ZyperOS-v1.1.2-r36s.img.xz",
+        "ZyperOS-v1.1.2-pixel2.img.xz",
+        "ZyperOS-v1.1.2-brick.img.xz",
+        "ZyperOS-v1.1.2-g350.img.xz",
+        "ZyperOS-v1.1.2-r36s-sources-1.tar",
+        "ZyperOS-v1.1.2-r36s-update.zpk",
+        "ZyperOS-v1.1.2-r36s-system.zpk",
+    ]
+    assert [n for n in names if re.search(download.motif_fichier, n)] == names[:1]
+    assert re.search(download.motif_fichier, "ZyperOS-v1.2.0-r36s.img.xz")
+    fallback = download.url_directe.rsplit("/", 1)[-1]
+    assert re.search(download.motif_fichier, fallback)
+    assert dict(download.sha256_connus)[fallback] == "e6916c12ea87da2cdeead47744815531a896af1338d3362a8f237d6e009e3b9b"
+    note = tr(entry.first_boot_note_key)
+    assert "ZYPEROS" in note and "r36s-boot.txt" not in note  # écran réglé par l'app, jamais à la main

@@ -64,6 +64,9 @@ STRINGS_EN = {
     "file_firmware_archr_clone_title": "Arch R (R36S clones)",
     "file_firmware_archr_clone_desc": "The same Arch R system, built for R36S clone consoles. Not yet tried with R36S Studio.",
     "archr_first_boot_note": "Let the first start finish without turning the console off: Arch R grows the card and creates the games area. Only then put the card back in the computer to copy your games. If the screen stays black, generate your console's screen file at arch-r.io/overlay-generator.",
+    "file_firmware_zyperos_title": "ZyperOS (genuine R36S)",
+    "file_firmware_zyperos_desc": "A free, recent system with its own menu, 45 emulated systems, game art, instant resume and RetroAchievements. Image for the genuine R36S (not for clones). Not yet tried with R36S Studio.",
+    "zyperos_first_boot_note": "Let the first start finish without turning the console off (about a minute), then follow the tutorial on screen. Put the card in slot TF1 (system) and leave TF2 empty: games go on the same card, in the large area named ZYPEROS. If Windows offers to format drives, click Cancel. If you installed ZyperOS on your console's original card, its screen is already set (see the log). Otherwise, or if the screen stays black, frozen or looks wrong: put the card back in the computer, in assisted mode, choose “My console won't start”, then “the screen stays black or frozen”, and click the reference printed on your console's motherboard (visible with the back open).",
     "knulli_copy_games_refused": (
         "Your card has KNULLI: its games aren't copied onto the card from the computer. Nothing was changed. Three ways to add them:\n"
         "1. Over Wi-Fi: with the console on your network, open \\\\KNULLI\\share in the file explorer (first turn on SAMBA sharing in System settings → Services).\n"
@@ -283,7 +286,7 @@ STRINGS_EN = {
     "wizard_create_image_size_hint": "Maximum size of the copy: about {size}.",
     "whole_card_title": "How should this system be installed?",
     "whole_card_instruction": (
-        "This file comes from an SF3000 console card, and your card is larger than it. "
+        "This file comes from a card with the console's original system (like the SF3000), and your card is larger than it. "
         "Choose how to use it."
     ),
     "whole_card_option_whole": "Use the whole card (recommended)",
@@ -299,7 +302,7 @@ STRINGS_EN = {
     "whole_card_verify": "Check every file after copying (recommended, about {minutes} minutes more)",
     "whole_card_continue": "Continue",
     "whole_card_wizard_log": (
-        "SF3000 console card: the whole card will be used (files copied one by one, then each "
+        "Card with the console's original system: the whole card will be used (files copied one by one, then each "
         "one checked). Estimated time: about {minutes} minutes."
     ),
     "whole_card_marker_found": (
@@ -906,6 +909,19 @@ STRINGS_EN = {
     "android_uncheck_all_button": "Uncheck all",
     "android_checked_counter": "{checked}/{total} checked",
     "android_raw_output_title": "Technical output (adb)",
+    'home_tile_downloads': 'Sort my downloads',
+    'home_tile_downloads_desc': 'Unzips the games you downloaded and sorts them by console onto your card.',
+    'downloads_destination_choose_button': 'Choose the games folder on the card…',
+    'downloads_title': 'Sort my downloads',
+    'downloads_hint': 'Choose the games folder on your card, then start. Only recognised games are moved: your other files stay where they are.',
+    'downloads_destination_none': 'not chosen yet (the games folder on your card)',
+    'downloads_start_button': 'Sort my Downloads folder',
+    'downloads_choose_folder_button': 'Choose another folder…',
+    'downloads_preview_nothing': 'No recognised game in this folder.',
+    'downloads_preview_summary': '{count} game(s) to sort into {folders} folder(s) of “{destination}”.',
+    'downloads_confirm_message': '{count} game(s) will be sorted into “{destination}”. Unzipped archives are kept in “_originaux”. Nothing is deleted.',
+    'downloads_error_no_destination': 'First choose where to put the games.',
+    'downloads_error_no_downloads': 'Downloads folder not found: choose the folder yourself.',
     "tri_title": "Sort mixed games",
     "tri_hint": (
         "Choose a folder where your games are mixed together. Each game will be moved to its "

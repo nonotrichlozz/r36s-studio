@@ -52,9 +52,11 @@ from r36s_studio.tri.convert import (
     set_preferred_rom_converto,
     undo_conversion,
 )
+from r36s_studio.tri.downloads import apply_downloads, build_downloads_plan, default_downloads_folder
 from r36s_studio.tri.filter import build_filter_plan
 from r36s_studio.tri.plan import (
     CONVERT_JOURNAL_FILENAME,
+    DOWNLOADS_JOURNAL_FILENAME,
     FILTER_JOURNAL_FILENAME,
     ORIGINALS_DIR_NAME,
     SORT_JOURNAL_FILENAME,
@@ -70,7 +72,7 @@ from .screens import Screen, _format_size
 from .strings import STRINGS, tr
 from .tri_runner import SortApplyRunner, SortPlanRunner, SortUndoRunner
 
-__all__ = ["TriScreen", "FilterScreen", "ConvertScreen", "firmware_display_name"]
+__all__ = ["TriScreen", "DownloadsScreen", "FilterScreen", "ConvertScreen", "firmware_display_name"]
 
 DEFAULT_SORT_FIRMWARE = "rocknix"
 # Page de téléchargement officielle de MAME, qui contient `chdman` (l'outil
@@ -834,6 +836,67 @@ class ConvertScreen(TriScreen):
     def _start_apply(self) -> None:
         super()._start_apply()
         # Une archive à la fois : la barre compte des archives, pas des fichiers.
+        total = len(self._plan.moves) if self._plan is not None else 0
+        self._move_bar.setRange(0, max(1, total))
+        self._move_count_label.setText(self._t("move_count", done=0, total=total))
+
+
+class DownloadsScreen(TriScreen):
+    """« Trier mes téléchargements » (`tri/downloads.py`) : un bouton
+    décompresse les jeux téléchargés et les range sur la carte. Seuls les
+    jeux reconnus bougent. Mêmes pages que le tri."""
+
+    TEXT_PREFIX = "downloads_"
+    JOURNAL_NAME = DOWNLOADS_JOURNAL_FILENAME
+    APPLY = staticmethod(apply_downloads)
+    UNDO = staticmethod(undo_conversion)
+
+    def _build_choose_options(self, root: QVBoxLayout) -> None:
+        super()._build_choose_options(root)
+        self.set_destination(None)
+        start = QPushButton(self._t("start_button"))
+        start.setProperty("role", "primary")
+        start.clicked.connect(self._on_downloads_clicked)
+        root.addWidget(start, 0, Qt.AlignLeft)
+
+    def set_destination(self, path: Optional[str]) -> None:
+        super().set_destination(path)
+        # La destination est obligatoire ici : pas de « sur place ».
+        if not path:
+            self._destination_label.setText(self._t("destination_none"))
+        self._destination_reset_button.setVisible(False)
+
+    def _on_downloads_clicked(self) -> None:
+        folder = default_downloads_folder()
+        if folder is None:
+            self._on_scan_error("NO_DOWNLOADS", "")
+        else:
+            self.start_scan(str(folder))
+
+    def start_scan(self, path: str) -> None:
+        if self._destination is None:
+            self._on_scan_error("NO_DESTINATION", "")
+            return
+        super().start_scan(path)
+
+    def _plan_builder(self, path: str):
+        return partial(build_downloads_plan, path, self.selected_firmware(), self._destination)
+
+    def _preview_summary(self, plan: SortPlan) -> str:
+        if not plan.moves:
+            return self._t("preview_nothing")
+        return self._t(
+            "preview_summary",
+            count=len(plan.moves),
+            folders=len(plan.moves_by_folder()),
+            destination=str(plan.destination),
+        )
+
+    def _confirm_message(self, plan: SortPlan) -> str:
+        return self._t("confirm_message", count=len(plan.moves), destination=str(plan.destination))
+
+    def _start_apply(self) -> None:
+        super()._start_apply()
         total = len(self._plan.moves) if self._plan is not None else 0
         self._move_bar.setRange(0, max(1, total))
         self._move_count_label.setText(self._t("move_count", done=0, total=total))

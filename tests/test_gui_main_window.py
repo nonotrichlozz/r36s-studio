@@ -7261,10 +7261,11 @@ def test_darkosen_failed_part_stops_before_any_extraction(mock_list, mock_filter
 @patch("r36s_studio.gui.main_window.app_config.load_config", return_value=_DARKOSEN_CONFIG)
 @patch("r36s_studio.gui.main_window.filter_devices", return_value=[])
 @patch("r36s_studio.gui.main_window.list_devices", return_value=[])
-def test_archive_chosen_by_browse_is_extracted_then_goes_to_the_clone_check(mock_list, mock_filter, mock_load, mock_save, qapp, tmp_path):
+def test_archive_chosen_by_browse_is_extracted_then_goes_to_the_confirmation(mock_list, mock_filter, mock_load, mock_save, qapp, tmp_path):
     """Parcourir accepte un .7z.001 : l'image en est sortie, puis le chemin
-    habituel reprend -- dArkOSen reconnu par le nom de l'archive (vraie R36S
-    seulement : lecture de la carte avant la fenêtre rouge)."""
+    habituel reprend -- dArkOSen reconnu par le nom de l'archive. Depuis le
+    2026-12-15 (clones pris en charge), plus de lecture de la carte avant la
+    fenêtre rouge."""
     window = _knulli_flash_window()
     archive = tmp_path / "dArkOSen_R36_11112026.7z.001"
     archive.write_bytes(b"7z")
@@ -7287,8 +7288,9 @@ def test_archive_chosen_by_browse_is_extracted_then_goes_to_the_clone_check(mock
 
     assert window._file_path == str(image)
     assert window._auto_download_flash_entry().id == "darkosen"
-    identify_class.instances[0].start.assert_called_once()  # contrôle clone, puis Confirmation
-    assert window._confirm_dialog.isVisible() is False
+    assert identify_class.instances == []  # aucun contrôle « clone »
+    assert window._confirm_dialog.isVisible() is True
+    window._confirm_dialog.close()
 
 
 @patch("r36s_studio.gui.main_window.app_config.save_config")

@@ -25,15 +25,18 @@ enum class FirmwareStatus { MAINTAINED, EXPERIMENTAL, ARCHIVED }
 /**
  * Téléchargement direct depuis la dernière release GitHub, avec SHA-256
  * (mêmes sources et mêmes sommes de repli que
- * `r36s_studio/identify/firmware_catalog.py`).
+ * `r36s_studio/identify/firmware_catalog.py`). Repli `null` : aucune version
+ * relevée à la main (muOS) -- sans réponse de GitHub, rien n'est téléchargé.
  */
 data class DirectDownload(
     val repo: String,
     val pattern: Regex,
-    val fallbackName: String,
-    val fallbackUrl: String,
-    val fallbackSha256: String,
+    val fallbackName: String? = null,
+    val fallbackUrl: String? = null,
+    val fallbackSha256: String? = null,
 )
+
+class NoVerifiedReleaseException : IOException("Aucune version vérifiable trouvée sur GitHub")
 
 /**
  * Un système du catalogue. `download` non nul : « Télécharger et installer »
@@ -67,9 +70,13 @@ class NotEnoughSpaceException(val neededBytes: Long) : IOException("Pas assez de
 object Firmwares {
     private const val ARCHR_RELEASES = "https://github.com/archr-linux/Arch-R/releases"
     private const val KNULLI_RELEASES = "https://github.com/knulli-cfw/knulli-linux/releases"
+    private const val MUOS_RELEASES = "https://github.com/laurorual/MustardOS-R36S-port/releases"
 
     /** Dossier des photos, rempli par `android-app/photos/` (voir son LISEZMOI). */
     private const val PHOTOS = "https://raw.githubusercontent.com/nonotrichlozz/r36s-studio/android-apk/photos/"
+
+    /** Image complète seulement : ni le paquet de mise à jour, ni les sommes, ni les sources. */
+    val MUOS_PATTERN = Regex("^MustardOS-R36S-port-v\\d+(\\.\\d+)+\\.img\\.xz$")
 
     fun photoUrl(firmware: Firmware): String = PHOTOS + firmware.id + ".jpg"
 
@@ -128,6 +135,23 @@ object Firmwares {
                 fallbackName = "knulli-rk3326-r36s-scarab-20260510.img.gz",
                 fallbackUrl = "$KNULLI_RELEASES/download/20260511/knulli-rk3326-r36s-scarab-20260510.img.gz",
                 fallbackSha256 = "068f405b5edcb0414430ce5ed24119ea62a945fe1be088cf9ca0bf22aabda466",
+            ),
+        ),
+        // muOS / MustardOS (2026-12-27) : portage communautaire, une image pour
+        // tous les modèles (`MustardOS-R36S-port-v<version>.img.xz`), SHA-256 du
+        // `digest` GitHub uniquement. Même entrée que `firmware_catalog.py`.
+        Firmware(
+            id = "muos",
+            title = "muOS (MustardOS)",
+            tagline = Strings.FW_MUOS_TAGLINE,
+            description = Strings.FW_MUOS_DESC,
+            audience = Audience.BOTH,
+            status = FirmwareStatus.EXPERIMENTAL,
+            pageUrl = MUOS_RELEASES,
+            note = Strings.FW_MUOS_NOTE,
+            download = DirectDownload(
+                repo = "laurorual/MustardOS-R36S-port",
+                pattern = MUOS_PATTERN,
             ),
         ),
         Firmware(
@@ -249,7 +273,11 @@ object Firmwares {
         } catch (e: Exception) {
             // Repli ci-dessous.
         }
-        return ResolvedAsset(firmware.fallbackName, firmware.fallbackUrl, firmware.fallbackSha256, -1)
+        val name = firmware.fallbackName
+        val url = firmware.fallbackUrl
+        val sha256 = firmware.fallbackSha256
+        if (name == null || url == null || sha256.isNullOrBlank()) throw NoVerifiedReleaseException()
+        return ResolvedAsset(name, url, sha256, -1)
     }
 
     private fun open(url: String): HttpURLConnection {

@@ -1400,6 +1400,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         is VerifyFailedException -> Strings.ERROR_VERIFY
         is SourceUnstableException -> Strings.ERROR_SOURCE_UNSTABLE
         is ChecksumMismatchException -> Strings.ERROR_CHECKSUM
+        is NoVerifiedReleaseException -> Strings.ERROR_NO_VERIFIED_RELEASE
         is NotEnoughSpaceException -> Strings.errorNoSpace(e.neededBytes)
         is BackupWriteException -> Strings.ERROR_BACKUP_WRITE
         is java.net.UnknownHostException, is java.net.SocketException, is java.net.SocketTimeoutException,

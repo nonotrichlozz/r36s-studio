@@ -16,7 +16,7 @@ def test_clone_safe_entries():
 def test_automatic_download_entries():
     manual = [entry.id for entry in FIRMWARE_CATALOG if entry.releases_url is not None]
     automatic = [entry.id for entry in FIRMWARE_CATALOG if entry.releases_url is None]
-    assert automatic == ["darkosen", "rocknix", "knulli", "archr", "archr_clone", "zyperos"]
+    assert automatic == ["darkosen", "rocknix", "knulli", "archr", "archr_clone", "zyperos", "muos"]
     assert "rocknix" not in manual
     # Seul KNULLI passe par `auto_download` (ROCKNIX a son choix de variante).
     assert [entry.id for entry in FIRMWARE_CATALOG if entry.auto_download is not None] == [
@@ -25,6 +25,7 @@ def test_automatic_download_entries():
         "archr",
         "archr_clone",
         "zyperos",
+        "muos",
     ]
 
 
@@ -166,3 +167,31 @@ def test_zyperos_entry_downloads_the_r36s_image_only():
     assert dict(download.sha256_connus)[fallback] == "e6916c12ea87da2cdeead47744815531a896af1338d3362a8f237d6e009e3b9b"
     note = tr(entry.first_boot_note_key)
     assert "ZYPEROS" in note and "r36s-boot.txt" not in note  # écran réglé par l'app, jamais à la main
+
+
+def test_muos_entry_downloads_the_card_image_only():
+    """muOS / MustardOS R36S (2026-12-27) : portage communautaire, une image
+    pour tous les modèles ; seule l'image complète `.img.xz` est visée (pas
+    le paquet de mise à jour, les sommes ni les sources) ; SHA-256 du
+    `digest` GitHub uniquement, jamais d'image non vérifiée."""
+    import re
+
+    entry = FIRMWARE_BY_ID["muos"]
+    assert entry.status == "experimental"
+    assert entry.non_commercial and not entry.r36s_only and not entry.is_clone_safe
+    assert not entry.is_android and entry.releases_url is None
+    download = entry.auto_download
+    assert download.depot == "laurorual/MustardOS-R36S-port"
+    names = [
+        "MustardOS-R36S-port-v1.3.4.img.xz",
+        "MustardOS-R36S-port-v1.3.4.img.xz.sha256",
+        "MustardOS-R36S-port-v1.3.4.p2.img.gz",
+        "MustardOS-R36S-port-v1.3.4.p2.img.sha256",
+        "MustardOS-R36S-port-v1.3.4-source-1.zip",
+        "MustardOS-R36S-port-v1.3.4-source-2.zip",
+    ]
+    assert [n for n in names if re.search(download.motif_fichier, n)] == names[:1]
+    assert re.search(download.motif_fichier, "MustardOS-R36S-port-v1.3.2.1.img.xz")
+    assert download.url_directe == "" and download.sha256_connus == ()
+    note = tr(entry.first_boot_note_key)
+    assert "select-model" in note and "TF1" in note and "exFAT" in note

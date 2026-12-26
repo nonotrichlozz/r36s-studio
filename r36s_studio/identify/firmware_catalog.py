@@ -142,6 +142,26 @@ ZYPEROS_R36S_DOWNLOAD = AutoDownload(
 )
 
 
+# muOS / MustardOS pour R36S (2026-12-27) : portage communautaire non
+# officiel (`laurorual/MustardOS-R36S-port`, annoncé en v1.3.4 sur r/R36S).
+# Une seule image pour tous les modèles, attachée à chaque release GitHub :
+# `MustardOS-R36S-port-v<version>.img.xz` (+ `.sha256`, + paquet de mise à
+# jour `.p2.img.gz` et sources `-source-N.zip`, exclus par le motif). Nommage
+# relevé dans `docs/release-notes.md` du dépôt. SHA-256 = `digest` GitHub de
+# l'asset (aucune somme relevée à la main : pas de repli `url_directe`, rien
+# n'est téléchargé si l'API ne répond pas). Modèle autre que « Panel 0 » :
+# `select-model` sur la petite partition MUOSDIAG, avant le premier démarrage.
+# Composants non commerciaux (cœurs, thèmes CC BY-NC) : ne jamais le vendre.
+MUOS_R36S_RELEASES_URL = "https://github.com/laurorual/MustardOS-R36S-port/releases"
+
+MUOS_R36S_DOWNLOAD = AutoDownload(
+    depot="laurorual/MustardOS-R36S-port",
+    motif_fichier=r"^MustardOS-R36S-port-v\d+(\.\d+)+\.img\.xz$",
+    url_directe="",
+    sha256_connus=(),
+)
+
+
 # dArkOSen (2026-12-08) : image publiée sur les releases GitHub en archive
 # 7-Zip découpée (`dArkOSen_R36_11112026.7z.001` + `.002`, 2,7 Go en tout,
 # nom relevé sur les fichiers téléchargés par Arétro). La release la plus
@@ -282,6 +302,19 @@ FIRMWARE_CATALOG: Tuple[FirmwareEntry, ...] = (
         r36s_only=True,
         first_boot_note_key="zyperos_first_boot_note",
     ),
+    # muOS (2026-12-27) : expérimental, jamais flashé avec R36S Studio.
+    # Panel 0 (vraie R36S V12) par défaut, clones via son sélecteur de modèle :
+    # ni `r36s_only` ni `is_clone_safe`.
+    FirmwareEntry(
+        "muos",
+        "file_firmware_muos_title",
+        "file_firmware_muos_desc",
+        status="experimental",
+        releases_url=None,
+        auto_download=MUOS_R36S_DOWNLOAD,
+        non_commercial=True,
+        first_boot_note_key="muos_first_boot_note",
+    ),
     FirmwareEntry(
         "emuelec",
         "file_firmware_emuelec_title",
@@ -325,6 +358,7 @@ FIRMWARE_CATALOG: Tuple[FirmwareEntry, ...] = (
 FIRMWARE_BY_ID: Dict[str, FirmwareEntry] = {entry.id: entry for entry in FIRMWARE_CATALOG}
 
 __all__ = [
+    "MUOS_R36S_DOWNLOAD",
     "ZYPEROS_R36S_DOWNLOAD",
     "DARKOSEN_R36S_DOWNLOAD",
     "ARCHR_CLONE_DOWNLOAD",

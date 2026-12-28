@@ -5,9 +5,10 @@
 console ne démarre plus », docs/claude/assisted-wizard.md). Sources : la
 carte quand elle est lisible (`identify`), sinon la référence de carte mère
 tapée par l'utilisateur, en saisie libre ; les deux passent par la table de
-dArkOSRE (`hardware_table.py`). « Je ne sais pas » et toute
-référence inconnue -> l'image clone : elle embarque les écrans de rechange,
-donc de bonnes chances de démarrer même sur une console d'origine."""
+dArkOSRE (`hardware_table.py`). Depuis le 2026-12-15, dArkOSen est conseillé
+pour toutes les consoles (clones G80CA et Soy Sauce compris, d'après son
+README ; choix d'Arétro, qui l'a essayé sur ses consoles) ; ArkOS-K36 reste
+à un clic pour une console qui ne serait pas d'origine."""
 
 from __future__ import annotations
 
@@ -52,13 +53,15 @@ def profile_from_reference(reference: str) -> str:
 
 
 def recommended_releases_url(profile: str) -> str:
-    """dArkOSen pour une console d'origine et pour une référence ambiguë
-    (2026-10-14 : il a fait redémarrer une R36S `R36S-V12 2023-08-18` avec
-    l'écran d'origine reposé) ; ArkOS-K36 (archivé depuis mars 2026, mais
-    le seul fait pour les clones) sinon -- le README de dArkOSen exclut tout
-    clone. Ambiguë : K36 reste proposé en second (`clone_fallback_url`)."""
-    return DARKOSEN_R36S_RELEASES_URL if profile in (ORIGIN, AMBIGUOUS) else ARKOS_K36_RELEASES_URL
+    """dArkOSen pour tous les profils depuis le 2026-12-15 : son README
+    annonce les clones G80CA et Soy Sauce, son sélecteur de modèle a 13
+    clones et 8 Soy Sauce (wiki « Compatibility List »), et Arétro le
+    préfère après l'avoir essayé sur ses consoles. Avant : ArkOS-K36
+    (archivé depuis mars 2026) pour les clones et « je ne sais pas »."""
+    return DARKOSEN_R36S_RELEASES_URL
 
 
 def clone_fallback_url(profile: str) -> Optional[str]:
-    return ARKOS_K36_RELEASES_URL if profile == AMBIGUOUS else None
+    """ArkOS-K36 en second bouton, sauf pour une console d'origine
+    reconnue : il embarque des écrans de rechange (`Panels/`)."""
+    return None if profile == ORIGIN else ARKOS_K36_RELEASES_URL

@@ -57,3 +57,12 @@ def test_ambiguous_reference_is_told_to_the_user():
     assert cp.profile_from_reference("R36S-V12 2023-08-18") == cp.AMBIGUOUS  # saisie du 2026-10-14
     assert cp.recommended_releases_url(cp.AMBIGUOUS) == cp.recommended_releases_url(cp.ORIGIN)  # dArkOSen, K36 en second
     assert cp.profile_from_reference("R36S-V12 2023-08-18 Panel 0") == cp.ORIGIN
+
+
+def test_darkosen_compatibility_list_models():
+    """Wiki de dArkOSen, « Compatibility List » (2026-12-15)."""
+    assert family_for_hardware("HL-R45H-V20 2025-11-18") == R36S
+    assert family_for_hardware("R36S-Plus-V20 2025-03-18") == R36S  # sans le lot « 2551 »
+    assert family_for_hardware("RK3326-D3") == R36S
+    assert family_for_hardware("Y3506_V04_20250529") == SOYSAUCE  # lots 2533, 2537, 2548
+    assert cp.profile_from_reference("HL-R46H-V22 2026-03-12") == cp.ORIGIN

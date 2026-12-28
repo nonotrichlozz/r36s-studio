@@ -308,8 +308,10 @@ sauvegarder, éjecter, aide) ; tout reste accessible en mode expert,
   **en saisie libre** (pas de liste fermée : la base s'enrichira avec les
   consoles des clients). Un seul cas documenté : `G80CA-MB V1.2-20250422` =
   clone. **Table de dArkOSRE** (`identify/hardware_table.py`, 2026-10-14,
-  crédit southoz/dArkOSRE-R36) : 28 chaînes `Hardware:` de /proc/cpuinfo ->
-  r36s/clone/soysauce. Ces chaînes sont la propriété `model` racine du
+  crédit southoz/dArkOSRE-R36) : chaînes `Hardware:` de /proc/cpuinfo ->
+  r36s/clone/soysauce ; 54 depuis le 2026-12-15, soit exactement la
+  « Compatibility List » du wiki de dArkOSen (33 R36S/HL, 13 clones, 8
+  soysauce). Ces chaînes sont la propriété `model` racine du
   `.dtb` (noyau Rockchip 4.4) : `identify` la lit sur les `.dtb` de la
   racine du BOOT (`hardware_model`, ignorée si `dtb/r36_devices.ini` existe :
   le `.dtb` y est un choix, pas la console), et la référence tapée passe par
@@ -318,6 +320,10 @@ sauvegarder, éjecter, aide) ; tout reste accessible en mode expert,
   message qui dit pourquoi (sinon l'utilisateur croit que sa saisie n'a
   servi à rien) ; depuis le 2026-10-14 dArkOSen conseillé, ArkOS-K36 en
   second bouton (« Ma console est un clone ») ; soysauce -> UNKNOWN.
+  **Depuis le 2026-12-15** : dArkOSen conseillé pour tous les profils
+  (clones et « je ne sais pas » compris, son sélecteur ayant les modèles
+  clone et Soy Sauce) ; ArkOS-K36 en second bouton (« Si ça ne démarre
+  pas ») pour tout profil sauf `ORIGIN`.
 - **« Je ne sais pas » -> l'image clone** (ArkOS-K36) : c'est elle qui a
   sauvé le testeur, et elle embarque les écrans (`Panels/`) -- bonnes chances
   de démarrer même sur une console d'origine. Console d'origine connue ->

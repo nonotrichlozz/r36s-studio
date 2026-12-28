@@ -14,8 +14,11 @@ le `model` des `.dtb` R36S-V21 vaut `R36S-V21 2024-12-18`, d'où la
 correspondance par préfixe.
 
 Ajouts hors dArkOSRE (marqués dans la table) : modèles du sélecteur de
-dArkOSen `dArkOSen_R36_10152026` (2026-10-14), firmware réservé aux
-consoles d'origine, d'où la famille R36S.
+dArkOSen `dArkOSen_R36_10152026` (2026-10-14), puis tous ceux de la page
+« Compatibility List » du wiki de dArkOSen (djparentx/dArkOSen-R36S,
+relevée le 2026-12-15 : 33 « R36S / RK3326 », 13 « Clone », 8 « Soy
+Sauce »), rangés dans la famille de la section où le wiki les met. Noms
+recopiés tels quels, y compris la date inversée de « R36S-V30 2025-18-11 ».
 
 Non vérifié : qu'un `.dtb` de carte d'usine porte bien ces chaînes
 (aucun disponible au moment de l'écriture)."""
@@ -41,6 +44,31 @@ HARDWARE_TABLE = (
     # Sélecteur de dArkOSen 10152026, absents de r36_devices.ini.
     ("R36S-V21 2024-12-18 2537", R36S),
     ("HL-R50S-V30 2025-12-18", R36S),
+    # Wiki de dArkOSen, « Compatibility List » (2026-12-15), section
+    # « R36S / RK3326 Devices ».
+    ("HL-R36H-ProMax-V20 2025-11-18", R36S),
+    ("HL-R36H-V21 2024-11-18", R36S),
+    ("HL-R40PRO-MAX-V12 2025-09-18", R36S),
+    ("HL-R45H-V11 2025-06-18", R36S),
+    ("HL-R45H-V20 2025-11-18", R36S),
+    ("HL-R45H-V22 2026-03-09", R36S),
+    ("HL-R46H-V20 2025-09-09", R36S),
+    ("HL-R46H-V22 2026-03-12", R36S),
+    ("HL-R50H-V11 2026-03-31 2617", R36S),
+    ("R36S-Plus-V20 2025-03-18 2551", R36S),
+    ("R36S-V21 2024-12-18 2503", R36S),
+    ("R36S-V21 2024-12-18 2529", R36S),
+    ("R36S-V21 2024-12-18 2544", R36S),
+    ("R36S-V21 2024-12-18 2547", R36S),
+    ("R36S-V21 2024-12-18 2551", R36S),
+    ("R36S-V21 2024-12-18 2602", R36S),
+    ("R36S-V21 2024-12-18 2604", R36S),
+    ("R36S-V22 2024-12-18 2534", R36S),
+    ("R36S-V22 2024-12-18 2535", R36S),
+    ("R36S-V22 2024-12-18 2545", R36S),
+    ("R36S-V22 2024-12-18 2548", R36S),
+    ("R36S-V30 2025-18-11 2603", R36S),
+    ("RK3326-D3", R36S),
     ("G80C-MB V1.1-20250319 Panel 8", CLONE),
     ("G80C-MB V1.1-20250319 Panel 9", CLONE),
     ("G80CA-MB V1.2-20250422 Panel 8", CLONE),
@@ -57,6 +85,7 @@ HARDWARE_TABLE = (
     ("Y3506_V03_20241104", SOYSAUCE),
     ("Y3506_v03_20241210", SOYSAUCE),
     ("Y3506_V03_20250317", SOYSAUCE),
+    ("Y3506_V04_20250529 2537", SOYSAUCE),  # wiki de dArkOSen (2026-12-15)
     ("Y3506_V04_20250529 2548", SOYSAUCE),
     ("Y3506_V04_20250529 2533", SOYSAUCE),
     ("Y3506_V05_20251215 2551", SOYSAUCE),

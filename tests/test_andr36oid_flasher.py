@@ -117,8 +117,24 @@ def test_launch_reports_a_tool_that_cannot_start(tmp_path):
         launch(tmp_path / "absent.exe", popen=lambda *a, **k: None)
 
 
-def test_tools_folder_is_in_documents(tmp_path):
+def test_tools_folder_can_be_forced(tmp_path):
     assert andr36oid_flasher.tools_dir(tmp_path) == tmp_path / "Outils" / "andr36oid SD Flasher"
+
+
+def test_tools_folder_is_outside_documents_on_windows(tmp_path, monkeypatch):
+    """Premier essai réel (2026-12-28) : dans Documents, l'outil s'est vu
+    refuser ses renommages (« Accès refusé ») -- sous Windows il va dans
+    LOCALAPPDATA."""
+    monkeypatch.setattr(andr36oid_flasher.platform, "system", lambda: "Windows")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+    assert andr36oid_flasher.tools_dir() == tmp_path / "Local" / "R36S Studio" / "Outils" / "andr36oid SD Flasher"
+    monkeypatch.delenv("LOCALAPPDATA")
+    assert "Documents" in andr36oid_flasher.tools_dir().parts
+
+
+def test_tools_folder_stays_in_documents_elsewhere(monkeypatch):
+    monkeypatch.setattr(andr36oid_flasher.platform, "system", lambda: "Linux")
+    assert "Documents" in andr36oid_flasher.tools_dir().parts
 
 
 def test_catalog_entry_uses_the_official_tool():

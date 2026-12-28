@@ -592,3 +592,22 @@ l'écran choisi par profil ou par le `.dtb` d'origine). Son outil officiel
   seul qui faisait échouer le deuxième essai).
   Jamais lancé depuis l'app ; premier essai prévu sur la R36S noire
   d'origine (V12).
+
+### Premier essai réel (2026-12-28, R36S noire d'origine V12, Windows)
+
+- Android démarre avec le `.dtb` d'origine converti par l'outil (« Use my
+  console's own DTB file », fichier mis de côté par
+  `partitions/screen_backup.py` dans `Ecrans d'origine`, `model`
+  « R36S-V12 2023-08-18 Panel 0 ») ; le profil livré « R36S – Panel 0 »
+  restait bloqué sur les deux lignes d'U-Boot (plus de 40 min). La
+  consigne `andr36oid_tool_note` conseille donc d'abord le `.dtb` d'origine.
+- L'outil range ses téléchargements à côté de son exe : dans
+  `Documents\R36S Studio\outils`, deux renommages refusés (« Accès
+  refusé », antivirus Avast présent) -- `tools_dir()` pointe désormais
+  vers `%LOCALAPPDATA%\R36S Studio\Outils` sous Windows.
+- Le système de jeux optionnel « dArkOS » (coché par défaut dans l'outil,
+  2,1 Go) a échoué à la décompression ; décoché, l'écriture a réussi.
+- Le lecteur de carte interne Realtek PCIe n'est pas vu comme carte
+  amovible par l'outil (« Show all drives (advanced) » nécessaire) ; un
+  disque USB de 2 To est listé en premier (« not a card ») : la consigne
+  ne doit jamais faire choisir une ligne sans vérifier taille et nom.

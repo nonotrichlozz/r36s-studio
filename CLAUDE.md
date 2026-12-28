@@ -346,14 +346,14 @@ Détail et bancs de test : `docs/claude/testing.md`.
   identique octet pour octet au `panel-0.dtbo` de ZyperOS pour le même
   écran, démarrage sur la console à constater ; « Copier des jeux » ne reconnaît pas la
   partition `ZYPEROS` (`firmwares-flash.md`).
-- andr36oid par son outil officiel (`andr36oid_flasher.py`, 2026-12-28) :
-  nom du fichier relevé sur la vraie release v1.1.1 (`windows-amd64`,
-  2026-12-28, après deux refus « Aucun fichier correspondant » sous
-  Windows) ; téléchargement, décompression et ouverture vus sous Windows
-  le 2026-12-28 (v1.1.1 amd64, fenêtre « Your SD card matters ») ;
-  écriture de la carte et démarrage d'andr36oid sur la R36S noire
-  d'origine à constater
-  (`firmwares-flash.md`).
+- andr36oid par son outil officiel (`andr36oid_flasher.py`) : **démarre
+  sur la R36S noire d'origine (V12)** le 2026-12-28, carte écrite par
+  l'outil v1.1.1 avec le `.dtb` d'origine converti (« Use my console's own
+  DTB file ») ; le profil livré « R36S – Panel 0 » restait bloqué sur les
+  deux lignes d'U-Boot. Pendant l'essai : deux « Accès refusé » au
+  renommage dans Documents (outil déplacé dans `%LOCALAPPDATA%`, à
+  revérifier), téléchargement optionnel de dArkOS en échec (décoché).
+  Décompression dans `%LOCALAPPDATA%` pas encore vue (`firmwares-flash.md`).
 - Console Android, « Installer sur ma console » (`android/apk.py`, applications
   d'une fiche par `adb install -r`, 2026-11-15) : jamais lancé sur une console.
   Fiche Retroid Pocket Flip 2 / Recompa : lien de téléchargement non ouvert,

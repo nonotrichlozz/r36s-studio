@@ -11,8 +11,8 @@ carte entre Android et EASYROMS, choisit le profil d'écran de la console
 (ou le `.dtb` d'origine de la console) et relit ce qu'il écrit. R36S
 Studio ne refait pas ce travail : il télécharge la version portable
 Windows de la dernière release GitHub, vérifie sa SHA-256 (`digest` de
-GitHub, jamais de fichier non vérifié), la décompresse dans
-`~/Documents/R36S Studio/Outils/` et l'ouvre. L'outil demande lui-même
+GitHub, jamais de fichier non vérifié), la décompresse dans `tools_dir()`
+(hors de Documents sous Windows) et l'ouvre. L'outil demande lui-même
 l'élévation (UAC) et ses propres confirmations avant d'écrire : R36S
 Studio n'écrit rien sur la carte dans ce parcours.
 
@@ -29,6 +29,7 @@ Aucune dépendance à PySide6 : se teste seul."""
 
 from __future__ import annotations
 
+import os
 import platform
 import shutil
 import subprocess
@@ -84,9 +85,18 @@ def telechargement(system: Optional[str] = None, machine: Optional[str] = None) 
 
 
 def tools_dir(documents_root: Optional[Path] = None) -> Path:
-    """`~/Documents/R36S Studio/Outils/andr36oid SD Flasher` (§5 Dossiers
-    utilisateur : visible, jamais `~/.config`)."""
-    root = documents_root if documents_root is not None else Path.home() / "Documents" / "R36S Studio"
+    """Dossier de l'outil. Sous Windows : `%LOCALAPPDATA%\\R36S Studio\\Outils\\
+    andr36oid SD Flasher`, hors de Documents -- premier essai du 2026-12-28 :
+    l'outil range ses téléchargements à côté de son exe, et dans Documents
+    Windows lui a refusé deux renommages (« Accès refusé », protection
+    anti-rançongiciel de l'antivirus sur Documents). Ailleurs, ou sans
+    LOCALAPPDATA : `~/Documents/R36S Studio/Outils/...` comme avant.
+    `documents_root` (tests) force le dossier de base."""
+    if documents_root is not None:
+        root = documents_root
+    else:
+        local = os.environ.get("LOCALAPPDATA") if platform.system() == "Windows" else None
+        root = Path(local) / "R36S Studio" if local else Path.home() / "Documents" / "R36S Studio"
     return root / TOOLS_DIR_NAME / TOOL_DIR_NAME
 
 

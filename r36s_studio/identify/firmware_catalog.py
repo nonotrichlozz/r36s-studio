@@ -207,6 +207,11 @@ class FirmwareEntry:
     # Consigne de premier démarrage (clé de `gui/strings.py`), affichée dans
     # la Confirmation et après le flash du fichier téléchargé.
     first_boot_note_key: Optional[str] = None
+    # Outil officiel du firmware qui installe lui-même le système
+    # (andr36oid, 2026-12-28, `andr36oid_flasher.py`) : sous Windows, R36S
+    # Studio le télécharge (SHA-256 vérifiée), le décompresse et l'ouvre au
+    # lieu de flasher une image. Ailleurs, `releases_url` comme avant.
+    flasher_tool: bool = False
 
 
 # ArkOS : seul le projet d'origine est archivé (lecture seule depuis
@@ -345,6 +350,10 @@ FIRMWARE_CATALOG: Tuple[FirmwareEntry, ...] = (
         is_android=True,
         releases_url=R36DROID_RELEASES_URL,
     ),
+    # andr36oid (2026-12-28) : son propre outil (« SD Flasher ») partage la
+    # carte entre Android et EASYROMS et règle l'écran ; R36S Studio le
+    # télécharge et l'ouvre (`andr36oid_flasher.py`). À essayer sur la R36S
+    # noire d'origine (V12) : jamais lancé depuis l'app.
     FirmwareEntry(
         "andr36oid",
         "file_firmware_andr36oid_title",
@@ -352,6 +361,8 @@ FIRMWARE_CATALOG: Tuple[FirmwareEntry, ...] = (
         status="experimental",
         is_android=True,
         releases_url=ANDR36OID_RELEASES_URL,
+        flasher_tool=True,
+        first_boot_note_key="andr36oid_tool_note",
     ),
 )
 

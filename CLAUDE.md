@@ -346,6 +346,11 @@ Détail et bancs de test : `docs/claude/testing.md`.
   identique octet pour octet au `panel-0.dtbo` de ZyperOS pour le même
   écran, démarrage sur la console à constater ; « Copier des jeux » ne reconnaît pas la
   partition `ZYPEROS` (`firmwares-flash.md`).
+- andr36oid par son outil officiel (`andr36oid_flasher.py`, 2026-12-28) :
+  téléchargement, décompression et ouverture jamais lancés sur Windows ;
+  nom du fichier relevé dans le `build.yml` de l'outil, pas sur l'API
+  GitHub ; démarrage d'andr36oid sur la R36S noire d'origine à constater
+  (`firmwares-flash.md`).
 - Console Android, « Installer sur ma console » (`android/apk.py`, applications
   d'une fiche par `adb install -r`, 2026-11-15) : jamais lancé sur une console.
   Fiche Retroid Pocket Flip 2 / Recompa : lien de téléchargement non ouvert,

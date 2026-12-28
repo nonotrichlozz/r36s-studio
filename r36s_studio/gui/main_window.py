@@ -59,6 +59,7 @@ from r36s_studio.consoles_diverses.settings_dialog import ConsolesDiversesSettin
 from r36s_studio.consoles_diverses.strings import friendly_error_message as consoles_diverses_friendly_error_message
 from r36s_studio.consoles_diverses import treefrog as consoles_diverses_treefrog
 from r36s_studio.consoles_diverses.telechargement import Telechargement
+from r36s_studio import andr36oid_flasher
 from r36s_studio.consoles_diverses.treefrog_screen import TreeFrogScreen
 from r36s_studio.detect import ARKOS_ONLY_STEPS, CardSystem, arkos_step_refusal, detect_card
 from r36s_studio.devices import Device, list_devices
@@ -113,6 +114,7 @@ from .android_runner import (
 from r36s_studio import rom_store
 from .rom_store_runner import RomStorePrepareRunner
 from .doublons_runner import DoublonsMoveRunner, DoublonsResumeRunner, DoublonsScanRunner, DoublonsUndoRunner
+from .flasher_tool_runner import FlasherToolLaunchRunner
 from .partition_runner import (
     GamesDriveLetterRunner,
     IdentifyRunner,
@@ -1004,6 +1006,7 @@ class MainWindow(QMainWindow):
         self._file_dialog.firmware_changed.connect(self._on_firmware_changed)
         self._file_dialog.source_verify_toggled.connect(self._on_source_verify_toggled)
         self._file_dialog.rocknix_download_requested.connect(self._on_rocknix_download_requested)
+        self._file_dialog.flasher_tool_requested.connect(self._on_flasher_tool_requested)
         self._rocknix_variant_dialog.variant_chosen.connect(self._on_rocknix_variant_chosen)
         self._rocknix_console_dialog.answered.connect(self._on_rocknix_console_answered)
         self._backup_kind_dialog.full_copy_requested.connect(lambda: self._on_backup_kind_chosen("full"))
@@ -2658,6 +2661,73 @@ class MainWindow(QMainWindow):
         self._runner.error.connect(self._on_auto_download_failed)
         self._runner.resolved.connect(self._on_auto_download_resolved)
         self._runner.start()
+
+    # --- andr36oid : outil officiel téléchargé puis ouvert -------------------
+
+    def _on_flasher_tool_requested(self, firmware: str) -> None:
+        """Bouton « Télécharger et ouvrir l'outil officiel » (andr36oid,
+        `andr36oid_flasher.py`) : dernière release GitHub, SHA-256 exigée
+        (`digest`), téléchargement avec progression réelle, décompression,
+        ouverture. R36S Studio n'écrit rien sur la carte : l'outil a ses
+        propres confirmations et demande lui-même l'élévation."""
+        entry = FIRMWARE_BY_ID.get(firmware)
+        pattern = andr36oid_flasher.asset_pattern()
+        if entry is None or not entry.flasher_tool or pattern is None:
+            return
+        self._file_dialog.close()
+        title = tr(entry.title_key)
+        self._flasher_tool_entry = entry
+        telechargement = Telechargement(
+            depot=andr36oid_flasher.REPO,
+            motif_fichier=pattern,
+            url_directe=None,
+            sha256_connus=(),
+            exiger_sha256=True,
+        )
+        self._log_panel.start_operation(tr("execute_title_flasher_tool", firmware=title))
+        self._set_catalogue_install_busy(True)
+        self._last_error_code = None
+        self._last_error_msg = None
+        self._runner = FirmwareResolveRunner(telechargement, parent=self)
+        self._runner.error.connect(self._on_auto_download_failed)
+        self._runner.resolved.connect(self._on_flasher_tool_resolved)
+        self._runner.start()
+
+    def _on_flasher_tool_resolved(self, fichier) -> None:
+        self._log_panel.append_log(tr("catalogue_install_file_log", name=fichier.nom))
+        asset = RocknixAsset(name=fichier.nom, download_url=fichier.url, size_bytes=fichier.taille)
+        # Déjà téléchargé et intact : pas retéléchargé (jamais sans SHA-256).
+        self._runner = RocknixDownloadRunner(asset, fichier.sha256, parent=self, reuse_existing=True)
+        self._runner.progress.connect(self._on_progress)
+        self._runner.error.connect(self._on_worker_error)
+        self._runner.reused.connect(lambda name: self._log_panel.append_log(tr("archive_part_reused_log", name=name)))
+        self._runner.finished_download.connect(self._on_flasher_tool_downloaded)
+        self._runner.start()
+
+    @Slot(bool, str)
+    def _on_flasher_tool_downloaded(self, ok: bool, path: str) -> None:
+        if not ok:
+            self._set_catalogue_install_busy(False)
+            friendly = friendly_error_message(self._last_error_code or "")
+            self._log_panel.finish_error(friendly, details=error_log_detail(self._last_error_code, self._last_error_msg))
+            return
+        self._log_panel.append_log(tr("flasher_tool_opening_log"))
+        self._runner = FlasherToolLaunchRunner(path, parent=self)
+        self._runner.error.connect(self._on_flasher_tool_failed)
+        self._runner.launched.connect(self._on_flasher_tool_launched)
+        self._runner.start()
+
+    def _on_flasher_tool_failed(self, code: str, msg: str) -> None:
+        self._set_catalogue_install_busy(False)
+        self._log_panel.finish_error(friendly_error_message(code), details=error_log_detail(code, msg))
+
+    def _on_flasher_tool_launched(self, folder: str) -> None:
+        self._set_catalogue_install_busy(False)
+        entry = getattr(self, "_flasher_tool_entry", None)
+        if entry is not None and entry.first_boot_note_key:
+            self._log_panel.append_log(tr(entry.first_boot_note_key))
+        # Rien n'a été écrit sur la carte par R36S Studio : pas d'éjection proposée.
+        self._log_panel.finish_success(tr("flasher_tool_success", path=folder), allow_eject=False, reveal_path=folder)
 
     def _on_auto_download_failed(self, code: str, msg: str) -> None:
         self._set_catalogue_install_busy(False)

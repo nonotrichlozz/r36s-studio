@@ -693,7 +693,7 @@ STRINGS = {
     "file_firmware_r36droid_title": "R36Droid (Android)",
     "file_firmware_r36droid_desc": "Portage communautaire d'Android (LineageOS) pour R36S/RK3326.",
     "file_firmware_andr36oid_title": "andr36oid (Android)",
-    "file_firmware_andr36oid_desc": "Autre portage communautaire d'Android (LineageOS) pour R36S/RK3326.",
+    "file_firmware_andr36oid_desc": "Portage communautaire d'Android (LineageOS) pour R36S. R36S Studio télécharge et ouvre son outil officiel, qui prépare la carte (place pour Android et pour les jeux, écran de la console). Pas encore essayé avec R36S Studio.",
     # Avertissement après un flash Android (§4.6) : contrairement au reste
     # de l'interface (§5, jamais de jargon), ce message nomme volontairement
     # le vrai texte de la fenêtre Windows -- c'est une vraie fenêtre système
@@ -778,6 +778,12 @@ STRINGS = {
     "error_archive_corrupt": "L'archive est abîmée ou incomplète. Supprime ses morceaux et télécharge-la de nouveau.",
     "error_archive_locked": "Le fichier du système est ouvert par un autre programme (souvent l'antivirus qui l'analyse). Attends une minute, puis recommence : les morceaux déjà téléchargés ne seront pas repris.",
     "error_archive_cancelled": "Décompression annulée. Rien n'a été écrit sur la carte.",
+    "file_flasher_tool_button": "Télécharger et ouvrir l'outil officiel d'andr36oid",
+    "execute_title_flasher_tool": "Outil officiel de {firmware}",
+    "flasher_tool_opening_log": "Outil vérifié. Ouverture…",
+    "flasher_tool_success": "L'outil officiel d'andr36oid est ouvert. C'est lui qui prépare la carte : suis ses étapes. Il est rangé ici : {path}",
+    "andr36oid_tool_note": "Dans l'outil : garde ta carte d'origine de côté et mets une autre carte SD dans l'ordinateur. Choisis la dernière version d'andr36oid (l'outil la télécharge), puis la console : pour une R36S d'origine, prends une ligne « R36S ». Si tu ne sais pas laquelle, choisis « Use my console's own DTB file… » et prends le fichier .dtb de ta carte d'origine (R36S Studio en garde une copie dans Documents\\R36S Studio\\Ecrans d'origine). Choisis la place pour Android et pour les jeux, lance l'écriture et attends la fin de la vérification. Mets ensuite la carte dans l'emplacement TF1 et laisse le premier démarrage d'Android se terminer. Écran noir : refais la carte avec une autre ligne « R36S ».",
+    "error_flasher_tool_failed": "L'outil officiel n'a pas pu être ouvert. Rien n'a été écrit sur ta carte. Réessaie ; s'il ne s'ouvre toujours pas, ouvre la page des versions d'andr36oid.",
     "file_rocknix_download_button": "Télécharger la dernière version",
     # Fenêtre de choix entre plusieurs variantes ROCKNIX (§5, étape de
     # flash) -- une vraie release peut en publier plusieurs (ex. -a/-b),
@@ -1856,6 +1862,7 @@ _ERROR_MESSAGE_KEYS = {
     "ROCKNIX_ASSET_NOT_FOUND": "error_rocknix_asset_not_found",
     "ROCKNIX_CHECKSUM_MISMATCH": "error_rocknix_checksum_mismatch",
     "ROCKNIX_DOWNLOAD_FAILED": "error_rocknix_download_failed",
+    "FLASHER_TOOL_FAILED": "error_flasher_tool_failed",
     "FIRMWARE_NOT_FOUND": "error_firmware_not_found",
     "GAMES_PARTITION_NOT_FOUND": "error_games_partition_not_found",
     "INSUFFICIENT_DISK_SPACE": "error_insufficient_disk_space",

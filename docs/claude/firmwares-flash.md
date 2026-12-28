@@ -557,3 +557,32 @@ KNULLI avant la Confirmation).
   annoncée par l'archive est réutilisée (relecture ~1 min au lieu de
   5 min 30). Image ouverte ailleurs : `ARCHIVE_LOCKED`. Flash de l'image
   obtenue pas encore vu.
+
+
+## andr36oid : outil officiel téléchargé et ouvert (2026-12-28)
+
+andr36oid ne s'installe plus par un simple flash d'image (mise en page
+« Project Treble » : la carte doit être partagée entre Android et EASYROMS,
+l'écran choisi par profil ou par le `.dtb` d'origine). Son outil officiel
+(`andr36oid/andr36oid_sdflasher`, GPL-3.0) le fait et relit ce qu'il écrit.
+
+- `FirmwareEntry.flasher_tool` (seule entrée : `andr36oid`). Sous Windows,
+  la fenêtre Choix du fichier montre « Télécharger et ouvrir l'outil
+  officiel d'andr36oid » à la place du lien manuel ; macOS/Linux gardent
+  `releases_url` (`andr36oid_flasher.asset_pattern` renvoie None).
+- `MainWindow._on_flasher_tool_requested` : `FirmwareResolveRunner`
+  (dernière release, `digest` SHA-256 exigé, aucune somme de repli),
+  `RocknixDownloadRunner` (`reuse_existing`), puis
+  `gui/flasher_tool_runner.py` : décompression sûre (aucun chemin absolu
+  ni `..`, dossier `.incomplet` renommé à la fin) dans
+  `~/Documents/R36S Studio/Outils/andr36oid SD Flasher/<nom du zip>/`,
+  ouverture détachée, à privilèges normaux (l'outil demande l'UAC).
+- R36S Studio n'écrit rien sur la carte dans ce parcours : pas de
+  Confirmation rouge, l'outil a les siennes. Consigne `andr36oid_tool_note`
+  dans le journal (profil « R36S », ou `.dtb` d'origine gardé dans
+  `Ecrans d'origine`, carte en TF1).
+- Rien n'est embarqué dans le paquet (licence GPL-3.0 de l'outil).
+- Fichier relevé dans le `build.yml` de l'outil (v1.0.4) :
+  `andr36oid-sdflasher-v<version>-windows-<x64|arm64>-portable.zip`.
+  Jamais lancé depuis l'app ; premier essai prévu sur la R36S noire
+  d'origine (V12).

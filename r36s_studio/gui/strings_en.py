@@ -481,7 +481,7 @@ STRINGS_EN = {
     "file_firmware_r36droid_title": "R36Droid (Android)",
     "file_firmware_r36droid_desc": "Community port of Android (LineageOS) for R36S/RK3326.",
     "file_firmware_andr36oid_title": "andr36oid (Android)",
-    "file_firmware_andr36oid_desc": "Another community port of Android (LineageOS) for R36S/RK3326.",
+    "file_firmware_andr36oid_desc": "Community port of Android (LineageOS) for the R36S. R36S Studio downloads and opens its official tool, which prepares the card (space for Android and for games, console screen). Not yet tried with R36S Studio.",
     "flash_android_format_prompt_warning": (
         "Windows will probably offer to format your card (\"You need to format the disk…\"), "
         "sometimes several times in a row — click Cancel every time, this is normal: Windows simply "
@@ -538,6 +538,12 @@ STRINGS_EN = {
     "error_archive_corrupt": "The archive is damaged or incomplete. Delete its parts and download it again.",
     "error_archive_locked": "The system file is open in another program (often the antivirus scanning it). Wait a minute, then try again: the parts already downloaded will not be fetched again.",
     "error_archive_cancelled": "Extraction cancelled. Nothing was written to the card.",
+    "file_flasher_tool_button": "Download and open andr36oid's official tool",
+    "execute_title_flasher_tool": "{firmware} official tool",
+    "flasher_tool_opening_log": "Tool verified. Opening…",
+    "flasher_tool_success": "andr36oid's official tool is open. It prepares the card itself: follow its steps. It is stored here: {path}",
+    "andr36oid_tool_note": "In the tool: keep your original card aside and put another SD card in the computer. Pick the latest andr36oid version (the tool downloads it), then the console: for a genuine R36S, take an “R36S” line. If you're not sure which, choose “Use my console's own DTB file…” and pick the .dtb file from your original card (R36S Studio keeps a copy in Documents\\R36S Studio\\Ecrans d'origine). Choose the space for Android and for games, start writing and wait for the check to finish. Then put the card in slot TF1 and let Android's first start finish. Black screen: make the card again with another “R36S” line.",
+    "error_flasher_tool_failed": "The official tool could not be opened. Nothing was written to your card. Try again; if it still won't open, open andr36oid's versions page.",
     "file_rocknix_download_button": "Download the latest version",
     "rocknix_variant_consoles": "For: {consoles}",
     "rocknix_variant_r36s": "★ Recommended for an R36S",

@@ -94,6 +94,7 @@ from r36s_studio.devices import Device
 from r36s_studio.doublons.normalize import extract_tags, region_rank
 from r36s_studio.doublons.scan import ExactDuplicateGroup, ExclusionWarning, ScanResult, Unit, VersionGroup
 from r36s_studio.identify import IdentifyFailureReason, IdentifyResult
+from r36s_studio import andr36oid_flasher
 from r36s_studio.identify.firmware_catalog import FIRMWARE_BY_ID, FIRMWARE_CATALOG
 from r36s_studio.partitions.archives import parse_archive_timestamp
 
@@ -1952,6 +1953,7 @@ class FileDialog(Dialog):
     file_chosen = Signal(str)
     releases_requested = Signal(str)  # firmware sélectionné à l'instant du clic (arkos/emuelec)
     rocknix_download_requested = Signal()
+    flasher_tool_requested = Signal(str)  # firmware dont l'outil officiel est à ouvrir (andr36oid)
     firmware_changed = Signal(str)
     source_verify_toggled = Signal(bool)  # case « double lecture », mode expert
 
@@ -2071,6 +2073,13 @@ class FileDialog(Dialog):
         self._rocknix_download_button.clicked.connect(self.rocknix_download_requested.emit)
         layout.addWidget(self._rocknix_download_button)
 
+        # andr36oid : son outil officiel installe lui-même le système (partage
+        # de la carte, écran) -- R36S Studio le télécharge et l'ouvre
+        # (Windows seulement, `andr36oid_flasher.asset_pattern`).
+        self._flasher_tool_button = QPushButton(tr("file_flasher_tool_button"))
+        self._flasher_tool_button.clicked.connect(lambda: self.flasher_tool_requested.emit(self._firmware))
+        layout.addWidget(self._flasher_tool_button)
+
         self._archive_list = QListWidget()
         self._archive_list.setSelectionMode(QListWidget.SingleSelection)
         self._archive_list.itemSelectionChanged.connect(self._on_archive_selected)
@@ -2149,6 +2158,7 @@ class FileDialog(Dialog):
         else:
             self._releases_button.setVisible(False)
             self._rocknix_download_button.setVisible(False)
+            self._flasher_tool_button.setVisible(False)
             self._download_hint.setVisible(False)
 
         is_archive_mode = mode in _ARCHIVE_MODES
@@ -2187,10 +2197,12 @@ class FileDialog(Dialog):
         for firmware_id, desc in self._firmware_descs.items():
             desc.setVisible(is_flash and firmware_id == self._firmware)
         entry = FIRMWARE_BY_ID[self._firmware]
-        is_manual_link = entry.releases_url is not None
+        uses_tool = entry.flasher_tool and andr36oid_flasher.asset_pattern() is not None
+        is_manual_link = entry.releases_url is not None and not uses_tool
         self._releases_button.setVisible(is_flash and is_manual_link)
         self._download_hint.setVisible(is_flash and is_manual_link)
-        self._rocknix_download_button.setVisible(is_flash and not is_manual_link)
+        self._rocknix_download_button.setVisible(is_flash and not is_manual_link and not uses_tool)
+        self._flasher_tool_button.setVisible(is_flash and uses_tool)
 
     def _on_firmware_toggled(self, checked: bool) -> None:
         if not checked:

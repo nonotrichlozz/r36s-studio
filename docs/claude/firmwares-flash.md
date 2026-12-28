@@ -586,7 +586,9 @@ l'écran choisi par profil ou par le `.dtb` d'origine). Son outil officiel
   `andr36oid_flasher.telechargement()`, jamais lu depuis une fiche JSON) :
   le filtre `nom_fichier_sur` (images flashables) écartait l'archive au
   premier essai sous Windows (2026-12-28, « Aucun fichier correspondant »).
-- Fichier relevé dans le `build.yml` de l'outil (v1.0.4) :
-  `andr36oid-sdflasher-v<version>-windows-<x64|arm64>-portable.zip`.
+- Fichier relevé sur la vraie release v1.1.1 (API GitHub) :
+  `andr36oid-sdflasher-v<version>-windows-<amd64|arm64>-portable.zip`
+  (`x64` dans le `build.yml` de la v1.0.4, accepté aussi -- c'est ce nom
+  seul qui faisait échouer le deuxième essai).
   Jamais lancé depuis l'app ; premier essai prévu sur la R36S noire
   d'origine (V12).

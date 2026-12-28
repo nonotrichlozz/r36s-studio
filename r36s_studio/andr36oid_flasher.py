@@ -19,9 +19,9 @@ Studio n'écrit rien sur la carte dans ce parcours.
 Rien n'est embarqué dans le paquet de R36S Studio (licence GPL-3.0 de
 l'outil, CLAUDE.md §5 Licences) : téléchargé à la demande seulement.
 
-Nom des fichiers relevé dans `.github/workflows/build.yml` du dépôt de
-l'outil (v1.0.4, 2026-12-17) :
-`andr36oid-sdflasher-v<version>-windows-<x64|arm64>-portable.zip`,
+Nom des fichiers relevé sur la vraie release v1.1.1 (API GitHub,
+2026-12-28) : `andr36oid-sdflasher-v<version>-windows-<amd64|arm64>-portable.zip`
+(`x64` dans la v1.0.4, accepté aussi),
 contenant `andr36oid-sdflasher.exe`, `andr36oid-sdflasher-helper.exe`,
 `opengl32.dll` et `licenses/`.
 
@@ -60,7 +60,9 @@ def asset_pattern(system: Optional[str] = None, machine: Optional[str] = None) -
     if system != "Windows":
         return None
     machine = (machine if machine is not None else platform.machine()).lower()
-    arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
+    # `amd64` depuis la v1.1 (vraie release v1.1.1 lue sur l'API GitHub le
+    # 2026-12-28), `x64` dans le build.yml de la v1.0.4 : les deux acceptés.
+    arch = "arm64" if machine in ("arm64", "aarch64") else "(?:amd64|x64)"
     return rf"^andr36oid-sdflasher-v\d+\.\d+\.\d+-windows-{arch}-portable\.zip$"
 
 

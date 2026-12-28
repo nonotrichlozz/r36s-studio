@@ -17,12 +17,20 @@ from r36s_studio import andr36oid_flasher
 from r36s_studio.andr36oid_flasher import EXE_NAME, FlasherToolError, asset_pattern, extract, launch
 from r36s_studio.identify.firmware_catalog import FIRMWARE_BY_ID
 
-# Noms relevés dans `.github/workflows/build.yml` de l'outil (v1.0.4).
+# Vraie liste de la release v1.1.1 (API GitHub, 2026-12-28).
 _RELEASE_ASSETS = [
-    "andr36oid-sdflasher-v1.0.4-windows-x64-portable.zip",
-    "andr36oid-sdflasher-v1.0.4-windows-arm64-portable.zip",
-    "andr36oid-sdflasher-v1.0.4-linux-x64.flatpak",
-    "andr36oid-sdflasher-v1.0.4-linux-arm64.flatpak",
+    "andr36oid-sdflasher-v1.1.1-windows-amd64-portable.zip",
+    "andr36oid-sdflasher-v1.1.1-windows-arm64-portable.zip",
+    "andr36oid-sdflasher-1.1.1-linux-amd64.AppImage",
+    "andr36oid-sdflasher-1.1.1-linux-amd64.deb",
+    "andr36oid-sdflasher-1.1.1-linux-arm64.AppImage",
+    "andr36oid-sdflasher-1.1.1-linux-arm64.deb",
+    "andr36oid-sdflasher-v1.1.1-android-mapping.txt",
+    "andr36oid-sdflasher-v1.1.1-android-universal.apk",
+    "andr36oid-sdflasher-v1.1.1-linux-amd64.flatpak",
+    "andr36oid-sdflasher-v1.1.1-linux-arm64.flatpak",
+    "andr36oid-sdflasher-v1.1.1-macos-amd64.zip",
+    "andr36oid-sdflasher-v1.1.1-macos-arm64.zip",
     "SHA256SUMS",
 ]
 
@@ -34,6 +42,8 @@ def _matching(pattern):
 def test_windows_gets_the_portable_zip_of_its_processor():
     assert _matching(asset_pattern("Windows", "AMD64")) == [_RELEASE_ASSETS[0]]
     assert _matching(asset_pattern("Windows", "ARM64")) == [_RELEASE_ASSETS[1]]
+    # Nom de la v1.0.4 (`x64`) toujours accepté.
+    assert re.search(asset_pattern("Windows", "AMD64"), "andr36oid-sdflasher-v1.0.4-windows-x64-portable.zip")
 
 
 def test_other_computers_keep_the_versions_page():
@@ -54,7 +64,7 @@ def test_extract_puts_the_tool_in_a_folder_named_after_the_zip(tmp_path):
         {EXE_NAME: b"exe", "andr36oid-sdflasher-helper.exe": b"helper", "opengl32.dll": b"dll", "licenses/GPL.txt": b"gpl"},
     )
     exe = extract(zip_path, tmp_path / "Outils")
-    assert exe == tmp_path / "Outils" / "andr36oid-sdflasher-v1.0.4-windows-x64-portable" / EXE_NAME
+    assert exe == tmp_path / "Outils" / "andr36oid-sdflasher-v1.1.1-windows-amd64-portable" / EXE_NAME
     assert exe.read_bytes() == b"exe"
     assert (exe.parent / "licenses" / "GPL.txt").read_bytes() == b"gpl"
     assert not list((tmp_path / "Outils").glob("*.incomplet"))
@@ -190,17 +200,12 @@ def _asset(name, digest="sha256:" + "ab" * 32):
 def test_button_download_finds_the_windows_zip_of_the_real_release():
     from r36s_studio.consoles_diverses.telechargement import resoudre
 
-    names = [
-        "andr36oid-sdflasher-v1.1.1-linux-x64.flatpak",
-        "andr36oid-sdflasher-v1.1.1-windows-arm64-portable.zip",
-        "andr36oid-sdflasher-v1.1.1-windows-x64-portable.zip",
-        "SHA256SUMS",
-    ]
+    names = _RELEASE_ASSETS
     fichier = resoudre(
         andr36oid_flasher.telechargement("Windows", "AMD64"),
         opener=_latest_release_opener([_asset(n) for n in names]),
     )
-    assert fichier.nom == "andr36oid-sdflasher-v1.1.1-windows-x64-portable.zip"
+    assert fichier.nom == "andr36oid-sdflasher-v1.1.1-windows-amd64-portable.zip"
     assert fichier.sha256 == "ab" * 32
 
 
@@ -210,7 +215,7 @@ def test_button_download_refuses_a_zip_without_checksum():
     with pytest.raises(TelechargementErreur):
         resoudre(
             andr36oid_flasher.telechargement("Windows", "AMD64"),
-            opener=_latest_release_opener([_asset("andr36oid-sdflasher-v1.1.1-windows-x64-portable.zip", digest=None)]),
+            opener=_latest_release_opener([_asset("andr36oid-sdflasher-v1.1.1-windows-amd64-portable.zip", digest=None)]),
         )
 
 
@@ -221,7 +226,7 @@ def test_firmware_downloads_still_refuse_zips():
 
     ordinaire = Telechargement(depot=andr36oid_flasher.REPO, motif_fichier=r"\.zip$", exiger_sha256=True)
     with pytest.raises(TelechargementErreur):
-        resoudre(ordinaire, opener=_latest_release_opener([_asset("andr36oid-sdflasher-v1.1.1-windows-x64-portable.zip")]))
+        resoudre(ordinaire, opener=_latest_release_opener([_asset("andr36oid-sdflasher-v1.1.1-windows-amd64-portable.zip")]))
 
 
 def test_no_button_download_outside_windows():

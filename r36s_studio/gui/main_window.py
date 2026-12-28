@@ -2671,19 +2671,12 @@ class MainWindow(QMainWindow):
         ouverture. R36S Studio n'écrit rien sur la carte : l'outil a ses
         propres confirmations et demande lui-même l'élévation."""
         entry = FIRMWARE_BY_ID.get(firmware)
-        pattern = andr36oid_flasher.asset_pattern()
-        if entry is None or not entry.flasher_tool or pattern is None:
+        telechargement = andr36oid_flasher.telechargement()
+        if entry is None or not entry.flasher_tool or telechargement is None:
             return
         self._file_dialog.close()
         title = tr(entry.title_key)
         self._flasher_tool_entry = entry
-        telechargement = Telechargement(
-            depot=andr36oid_flasher.REPO,
-            motif_fichier=pattern,
-            url_directe=None,
-            sha256_connus=(),
-            exiger_sha256=True,
-        )
         self._log_panel.start_operation(tr("execute_title_flasher_tool", firmware=title))
         self._set_catalogue_install_busy(True)
         self._last_error_code = None

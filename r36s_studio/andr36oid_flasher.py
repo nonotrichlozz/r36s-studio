@@ -37,6 +37,8 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Callable, Optional
 
+from r36s_studio.consoles_diverses.telechargement import Telechargement
+
 REPO = "andr36oid/andr36oid_sdflasher"
 RELEASES_URL = "https://github.com/andr36oid/andr36oid_sdflasher/releases"
 EXE_NAME = "andr36oid-sdflasher.exe"
@@ -60,6 +62,23 @@ def asset_pattern(system: Optional[str] = None, machine: Optional[str] = None) -
     machine = (machine if machine is not None else platform.machine()).lower()
     arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
     return rf"^andr36oid-sdflasher-v\d+\.\d+\.\d+-windows-{arch}-portable\.zip$"
+
+
+def telechargement(system: Optional[str] = None, machine: Optional[str] = None) -> Optional[Telechargement]:
+    """Ce que le bouton télécharge : dernière release, `.zip` accepté
+    (`outil_zip`), SHA-256 du `digest` GitHub exigée, aucune somme de repli.
+    None quand l'outil n'est pas proposé sur cet ordinateur."""
+    pattern = asset_pattern(system, machine)
+    if pattern is None:
+        return None
+    return Telechargement(
+        depot=REPO,
+        motif_fichier=pattern,
+        url_directe=None,
+        sha256_connus=(),
+        exiger_sha256=True,
+        outil_zip=True,
+    )
 
 
 def tools_dir(documents_root: Optional[Path] = None) -> Path:
@@ -159,5 +178,6 @@ __all__ = [
     "extract",
     "launch",
     "prepare_and_launch",
+    "telechargement",
     "tools_dir",
 ]

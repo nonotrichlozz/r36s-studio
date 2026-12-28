@@ -111,6 +111,10 @@ class Telechargement:
     # (dArkOSen) : `resoudre_morceaux`, puis décompression avant le flash
     # (`imaging/archive_7z.py`).
     archive_morceaux: bool = False
+    # Outil livré en `.zip` et ouvert, pas flashé (andr36oid SD Flasher,
+    # `andr36oid_flasher.py`, 2026-12-28). Réservé au code : jamais lu
+    # depuis une fiche JSON du catalogue distant (`telechargement_depuis_json`).
+    outil_zip: bool = False
 
 
 @dataclass(frozen=True)
@@ -199,6 +203,13 @@ def nom_fichier_sur(nom: str) -> bool:
     return nom.lower().endswith(_EXTENSIONS_FLASHABLES)
 
 
+def _nom_accepte(tel: "Telechargement", nom: str) -> bool:
+    """Image flashable, ou archive `.zip` d'un outil (`outil_zip`)."""
+    if tel.outil_zip:
+        return bool(nom) and "/" not in nom and "\\" not in nom and not nom.startswith(".") and nom.lower().endswith(".zip")
+    return nom_fichier_sur(nom)
+
+
 def _default_opener(url: str, data: Optional[bytes] = None):
     """GET (API GitHub) ou POST JSON (API MEGA, `data`)."""
     headers = {"User-Agent": f"R36S-Studio/{__version__}"}
@@ -256,7 +267,7 @@ def _depuis_derniere_release(tel: Telechargement, opener: Opener) -> Optional[Fi
         url = asset.get("browser_download_url")
         if not (isinstance(nom, str) and isinstance(url, str)):
             continue
-        if not motif.search(nom) or not nom_fichier_sur(nom) or not url_github_sure(url):
+        if not motif.search(nom) or not _nom_accepte(tel, nom) or not url_github_sure(url):
             continue
         taille = asset.get("size")
         if not _taille_acceptable(taille):
@@ -389,7 +400,7 @@ def resoudre(tel: Telechargement, *, opener: Opener = _default_opener) -> Fichie
         trouve = None
     if trouve is None and tel.url_directe:
         nom = unquote(urlparse(tel.url_directe).path.rsplit("/", 1)[-1])
-        if nom_fichier_sur(nom):
+        if _nom_accepte(tel, nom):
             trouve = FichierFirmware(nom=nom, url=tel.url_directe, sha256=_sha256_connu(tel, nom))
     if trouve is not None:
         if tel.exiger_sha256 and not trouve.sha256:

@@ -151,3 +151,78 @@ def test_file_dialog_keeps_the_versions_page_elsewhere(qapp, monkeypatch):
     dialog.set_mode("flash", firmware="andr36oid")
     assert dialog._flasher_tool_button.isVisible() is False
     assert dialog._releases_button.isVisible() is True
+
+
+# --- Le vrai parcours du bouton (bug du 2026-12-28 : le `.zip` de l'outil
+# était écarté par le filtre des images flashables) ---------------------
+
+class _FakeResponse:
+    def __init__(self, body: bytes):
+        self._body = body
+
+    def read(self, n=-1):
+        data, self._body = (self._body, b"") if n is None or n < 0 else (self._body[:n], self._body[n:])
+        return data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _latest_release_opener(assets):
+    import json
+
+    body = json.dumps({"tag_name": "v1.1.1", "draft": False, "prerelease": False, "body": "", "assets": assets}).encode()
+    return lambda url, data=None: _FakeResponse(body)
+
+
+def _asset(name, digest="sha256:" + "ab" * 32):
+    return {
+        "name": name,
+        "browser_download_url": f"https://github.com/andr36oid/andr36oid_sdflasher/releases/download/v1.1.1/{name}",
+        "size": 40_000_000,
+        "digest": digest,
+    }
+
+
+def test_button_download_finds_the_windows_zip_of_the_real_release():
+    from r36s_studio.consoles_diverses.telechargement import resoudre
+
+    names = [
+        "andr36oid-sdflasher-v1.1.1-linux-x64.flatpak",
+        "andr36oid-sdflasher-v1.1.1-windows-arm64-portable.zip",
+        "andr36oid-sdflasher-v1.1.1-windows-x64-portable.zip",
+        "SHA256SUMS",
+    ]
+    fichier = resoudre(
+        andr36oid_flasher.telechargement("Windows", "AMD64"),
+        opener=_latest_release_opener([_asset(n) for n in names]),
+    )
+    assert fichier.nom == "andr36oid-sdflasher-v1.1.1-windows-x64-portable.zip"
+    assert fichier.sha256 == "ab" * 32
+
+
+def test_button_download_refuses_a_zip_without_checksum():
+    from r36s_studio.consoles_diverses.telechargement import TelechargementErreur, resoudre
+
+    with pytest.raises(TelechargementErreur):
+        resoudre(
+            andr36oid_flasher.telechargement("Windows", "AMD64"),
+            opener=_latest_release_opener([_asset("andr36oid-sdflasher-v1.1.1-windows-x64-portable.zip", digest=None)]),
+        )
+
+
+def test_firmware_downloads_still_refuse_zips():
+    """Le `.zip` n'est accepté que pour l'outil : un firmware ordinaire (ou
+    une fiche du catalogue distant) ne télécharge toujours que des images."""
+    from r36s_studio.consoles_diverses.telechargement import Telechargement, TelechargementErreur, resoudre
+
+    ordinaire = Telechargement(depot=andr36oid_flasher.REPO, motif_fichier=r"\.zip$", exiger_sha256=True)
+    with pytest.raises(TelechargementErreur):
+        resoudre(ordinaire, opener=_latest_release_opener([_asset("andr36oid-sdflasher-v1.1.1-windows-x64-portable.zip")]))
+
+
+def test_no_button_download_outside_windows():
+    assert andr36oid_flasher.telechargement("Linux", "x86_64") is None

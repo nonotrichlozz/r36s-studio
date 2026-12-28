@@ -582,6 +582,10 @@ l'écran choisi par profil ou par le `.dtb` d'origine). Son outil officiel
   dans le journal (profil « R36S », ou `.dtb` d'origine gardé dans
   `Ecrans d'origine`, carte en TF1).
 - Rien n'est embarqué dans le paquet (licence GPL-3.0 de l'outil).
+- `.zip` accepté seulement par `Telechargement.outil_zip` (construit par
+  `andr36oid_flasher.telechargement()`, jamais lu depuis une fiche JSON) :
+  le filtre `nom_fichier_sur` (images flashables) écartait l'archive au
+  premier essai sous Windows (2026-12-28, « Aucun fichier correspondant »).
 - Fichier relevé dans le `build.yml` de l'outil (v1.0.4) :
   `andr36oid-sdflasher-v<version>-windows-<x64|arm64>-portable.zip`.
   Jamais lancé depuis l'app ; premier essai prévu sur la R36S noire

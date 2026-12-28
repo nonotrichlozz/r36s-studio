@@ -2519,7 +2519,12 @@ def test_file_dialog_selecting_emuelec_swaps_buttons_and_emits_firmware_changed(
 
 
 @pytest.mark.parametrize("firmware_id", ["amberelec", "minui", "r36droid", "andr36oid"])
-def test_file_dialog_selecting_new_catalog_entry_is_manual_link(qapp, firmware_id):
+def test_file_dialog_selecting_new_catalog_entry_is_manual_link(qapp, firmware_id, monkeypatch):
+    # andr36oid : lien manuel seulement là où son outil officiel n'est pas
+    # proposé (macOS, Linux) -- sous Windows, voir tests/test_andr36oid_flasher.py.
+    from r36s_studio import andr36oid_flasher
+
+    monkeypatch.setattr(andr36oid_flasher, "asset_pattern", lambda *a, **k: None)
     dialog = FileDialog()
     dialog.show()
     dialog.set_mode("flash")

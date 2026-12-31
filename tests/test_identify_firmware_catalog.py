@@ -173,7 +173,7 @@ def test_muos_entry_downloads_the_card_image_only():
     """muOS / MustardOS R36S (2026-12-27) : portage communautaire, une image
     pour tous les modèles ; seule l'image complète `.img.xz` est visée (pas
     le paquet de mise à jour, les sommes ni les sources) ; SHA-256 du
-    `digest` GitHub uniquement, jamais d'image non vérifiée."""
+    `digest` GitHub, ou somme de la v2.0.0 (Supernova) pour le repli."""
     import re
 
     entry = FIRMWARE_BY_ID["muos"]
@@ -192,6 +192,9 @@ def test_muos_entry_downloads_the_card_image_only():
     ]
     assert [n for n in names if re.search(download.motif_fichier, n)] == names[:1]
     assert re.search(download.motif_fichier, "MustardOS-R36S-port-v1.3.2.1.img.xz")
-    assert download.url_directe == "" and download.sha256_connus == ()
+    assert re.search(download.motif_fichier, "MustardOS-R36S-port-v2.0.0.img.xz")
+    fallback = download.url_directe.rsplit("/", 1)[-1]
+    assert re.search(download.motif_fichier, fallback)
+    assert dict(download.sha256_connus)[fallback] == "e851186852c7baa473920db5ce923fff0a5ad7a692f2f4722c2d7cfc573e6e25"
     note = tr(entry.first_boot_note_key)
     assert "select-model" in note and "TF1" in note and "exFAT" in note

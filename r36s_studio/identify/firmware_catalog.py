@@ -148,17 +148,21 @@ ZYPEROS_R36S_DOWNLOAD = AutoDownload(
 # `MustardOS-R36S-port-v<version>.img.xz` (+ `.sha256`, + paquet de mise à
 # jour `.p2.img.gz` et sources `-source-N.zip`, exclus par le motif). Nommage
 # relevé dans `docs/release-notes.md` du dépôt. SHA-256 = `digest` GitHub de
-# l'asset (aucune somme relevée à la main : pas de repli `url_directe`, rien
-# n'est téléchargé si l'API ne répond pas). Modèle autre que « Panel 0 » :
+# l'asset ; repli `url_directe` si l'API ne répond pas : v2.0.0 (MustardOS 2612
+# Supernova, 2026-12-31), somme recalculée sur le fichier téléchargé, identique
+# au `.sha256` publié. Modèle autre que « Panel 0 » :
 # `select-model` sur la petite partition MUOSDIAG, avant le premier démarrage.
 # Composants non commerciaux (cœurs, thèmes CC BY-NC) : ne jamais le vendre.
 MUOS_R36S_RELEASES_URL = "https://github.com/laurorual/MustardOS-R36S-port/releases"
+MUOS_R36S_FALLBACK_TAG = "v2.0.0"
+MUOS_R36S_FILE = "MustardOS-R36S-port-v2.0.0.img.xz"
+MUOS_R36S_SHA256 = "e851186852c7baa473920db5ce923fff0a5ad7a692f2f4722c2d7cfc573e6e25"
 
 MUOS_R36S_DOWNLOAD = AutoDownload(
     depot="laurorual/MustardOS-R36S-port",
     motif_fichier=r"^MustardOS-R36S-port-v\d+(\.\d+)+\.img\.xz$",
-    url_directe="",
-    sha256_connus=(),
+    url_directe=f"{MUOS_R36S_RELEASES_URL}/download/{MUOS_R36S_FALLBACK_TAG}/{MUOS_R36S_FILE}",
+    sha256_connus=((MUOS_R36S_FILE, MUOS_R36S_SHA256),),
 )
 
 

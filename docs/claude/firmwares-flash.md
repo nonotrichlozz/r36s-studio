@@ -611,3 +611,15 @@ l'écran choisi par profil ou par le `.dtb` d'origine). Son outil officiel
   amovible par l'outil (« Show all drives (advanced) » nécessaire) ; un
   disque USB de 2 To est listé en premier (« not a card ») : la consigne
   ne doit jamais faire choisir une ligne sans vérifier taille et nom.
+
+**muOS / MustardOS pour R36S** (`laurorual/MustardOS-R36S-port`, portage non
+officiel, 2026-12-27 ; v2.0.0 « 2612 Supernova » contrôlée le 2026-12-31) :
+la dernière release GitHub est prise automatiquement ; repli fixe et SHA-256
+de la v2.0.0 si l'API ne répond pas. Image v2.0.0 : 441 827 364 octets
+compressés, 2,1 Gio décompressés, MBR à trois partitions (`MUOSDIAG` FAT32
+100 Mio, `ROOTFS`, `MUOSDATA`) ; stockage agrandi et formaté par la console
+au premier démarrage. Modèle : `select-model.bat` sur `MUOSDIAG`. Non pris
+en charge d'après son auteur : R36S-V20 2025-05-18, Y3506, R50S, RK3326-S
+(PX30S), écrans 720p et 1024x768. Mise à jour sans effacer : depuis la
+console (« Check for Online Update ») ; R36S Studio ne fait que
+l'installation complète.

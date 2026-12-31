@@ -346,6 +346,10 @@ Détail et bancs de test : `docs/claude/testing.md`.
   identique octet pour octet au `panel-0.dtbo` de ZyperOS pour le même
   écran, démarrage sur la console à constater ; « Copier des jeux » ne reconnaît pas la
   partition `ZYPEROS` (`firmwares-flash.md`).
+- muOS sur R36S (portage `laurorual/MustardOS-R36S-port`, v2.0.0 Supernova,
+  2026-12-31) : image téléchargée, SHA-256, partitions et `select-model.bat`
+  vérifiés ; jamais flashée sur une vraie R36S depuis l'app
+  (`firmwares-flash.md`).
 - andr36oid par son outil officiel (`andr36oid_flasher.py`) : **démarre
   sur la R36S noire d'origine (V12)** le 2026-12-28, carte écrite par
   l'outil v1.1.1 avec le `.dtb` d'origine converti (« Use my console's own
